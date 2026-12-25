@@ -16,13 +16,25 @@ const NEXT_HINT = "Ab tum batao. Apne words mein.";
 const MESSAGES: Record<string, string> = {
   silent: "Kuch sunai nahi diya. Mic ke paas aake phir se bolo?",
   mic_blocked: "Mic band hai. Browser ki settings mein mic allow karo, phir tap karo.",
-  mic_missing: "Is phone par mic nahi mila. Chrome ya Safari mein kholke dekho.",
+  mic_missing: "Koi mic nahi mila. Sound settings mein mic check karo, phir tap karo.",
+  mic_busy: "Mic khul nahi raha. Doosre app ya call band karke phir tap karo.",
+  mic_unsupported: "Is browser mein mic nahi chalta. Link ko Chrome ya Safari mein kholo.",
   offline: "Internet chala gaya. Wapas aaye toh phir se bhejo.",
   busy: "Chiku abhi thoda busy hai. Ek minute baad phir se bhejo.",
   no_key: "Setup baaki hai: SARVAM_API_KEY jodo, phir redeploy karo.",
   bad_key: "Sarvam key kaam nahi kar rahi. SARVAM_API_KEY check karo.",
   failed: "Kuch atak gaya. Tumhari baat yaad hai, phir se bhejo.",
   no_voice: "Awaaz nahi aayi, par Chiku ka sawaal upar likha hai.",
+  sound_blocked: "Awaaz nahi chali. “Phir se suno” dabao.",
+};
+
+// The browser's name for each mic problem, matched to advice that fixes it.
+const MIC_ERRORS: Record<string, string> = {
+  NotAllowedError: "mic_blocked",
+  SecurityError: "mic_blocked",
+  NotFoundError: "mic_missing",
+  OverconstrainedError: "mic_missing",
+  NotSupportedError: "mic_unsupported",
 };
 
 async function post<T>(url: string, body: Blob | object, signal: AbortSignal): Promise<T> {
@@ -57,6 +69,7 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
   const [mouth, setMouth] = useState<Mouth>("closed");
   const [grin, setGrin] = useState(false);
   const [retry, setRetry] = useState<(() => void) | null>(null);
+  const [lastVoice, setLastVoice] = useState<string | null>(null); // for "Phir se suno"
 
   const asked = useRef(opening); // Chiku's latest question
   const recording = useRef<Recording | null>(null);
@@ -84,6 +97,7 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
         const reply = await post<Reply>("/api/reply", { ...input, asked: asked.current }, signal);
         if (signal.aborted) return;
         asked.current = reply.text;
+        setLastVoice(reply.kind === "safety" ? null : reply.audio);
         setBubble(reply.text);
         setGrin(reply.kind === "dontKnow");
         setPhase("speaking");
@@ -95,7 +109,7 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
           setCaption("");
         } else {
           setPhase("ready");
-          setCaption(heard ? NEXT_HINT : MESSAGES.no_voice);
+          setCaption(heard ? NEXT_HINT : reply.audio ? MESSAGES.sound_blocked : MESSAGES.no_voice);
         }
       } catch (e) {
         if (!signal.aborted) fail((e as Error).message, () => getReply(input));
@@ -148,9 +162,18 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
       setCaption("Sun raha hoon. Aaram se bolo.");
     } catch (e) {
       if (signal.aborted) return;
-      const name = (e as Error).name;
-      fail(name === "NotAllowedError" || name === "SecurityError" ? "mic_blocked" : "mic_missing");
+      console.warn("Mic problem:", (e as Error).name);
+      fail(MIC_ERRORS[(e as Error).name] ?? "mic_busy");
     }
+  }
+
+  async function sayAgain(voice: string) {
+    const { signal } = run.current;
+    setPhase("speaking");
+    const heard = await player.current!.play(voice, setMouth);
+    if (signal.aborted) return;
+    setPhase("ready");
+    setCaption(heard ? NEXT_HINT : MESSAGES.sound_blocked);
   }
 
   function startOver() {
@@ -166,6 +189,7 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
     setGrin(false);
     setMouth("closed");
     setRetry(null);
+    setLastVoice(null);
   }
 
   // Move the bars with the student's voice, and warn before time runs out.
@@ -246,6 +270,21 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
               }}
             >
               Phir se bhejo
+            </button>
+          )}
+          {phase === "ready" && !retry && lastVoice && (
+            <button type="button" className="pill" onClick={() => sayAgain(lastVoice)}>
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M2 7 H6 L11 3 V17 L6 13 H2 Z" fill="currentColor" />
+                <path
+                  d="M14 7 C15.6 8.6 15.6 11.4 14 13"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+              Phir se suno
             </button>
           )}
           {((phase === "ready" && !retry) || phase === "listening") && (

@@ -2,7 +2,7 @@
 
 **You learn a topic by teaching it aloud to Chiku, a curious 8-year-old AI sibling. If Chiku gets it, you've got it.**
 
-Live link: coming with the first deploy
+**Try it: [samjhao-sarvam.vercel.app](https://samjhao-sarvam.vercel.app)**
 
 ![Chiku listening on the talk screen](docs/talk-screen.png)
 
@@ -24,7 +24,7 @@ This is the first version, with one lesson: fixed deposit.
 
 1. Tap the mic and explain in Hindi, English or a mix. Tap again to stop.
 2. Your words appear on screen while Chiku thinks.
-3. Chiku asks one question back, aloud and in writing.
+3. Chiku asks one question back, aloud and in writing. Tap "Phir se suno" to hear him again.
 
 An example we wrote, to show the idea:
 
@@ -55,10 +55,10 @@ These are simple word checks, so they catch the common slips and not every possi
 
 | What happens | What the student gets |
 |---|---|
-| Mic is blocked or missing | How to fix it, in simple Hinglish |
+| Mic is blocked, missing, busy or not supported | A different fix for each, in simple Hinglish |
 | Silence, or nothing understood | A nudge to move closer and try again |
 | Internet drops, or a reply fails | "Phir se bhejo" sends the same answer again, with no need to repeat it |
-| Chiku's voice fails | His question is still on screen |
+| Chiku's voice fails, or the browser blocks sound | His question is still on screen, and "Phir se suno" plays it if the sound was blocked |
 | A long answer | Recording stops at 25 seconds, with a warning 5 seconds before |
 | A mention of danger or serious distress | The model is asked to flag it. The game then stops and points them to a trusted adult |
 
