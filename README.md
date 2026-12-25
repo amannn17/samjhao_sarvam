@@ -22,9 +22,10 @@ Samjhao is for students aged about 11 to 17, learning alone on a shared or low-c
 
 This is the first version, with one lesson: fixed deposit.
 
-1. Tap the mic and explain in Hindi, English or a mix. Tap again to stop.
-2. Your words appear on screen while Chiku thinks.
-3. Chiku asks one question back, aloud and in writing. Tap "Phir se suno" to hear him again.
+1. Tap "Shuru karo" and Chiku asks his first question aloud.
+2. When the mic bounces, tap it and explain in Hindi, English or a mix. It stops by itself after 3 seconds of silence, or when you tap again.
+3. Your words appear on screen while Chiku thinks.
+4. Chiku asks one question back, aloud and in writing. Tap "Phir se suno" to hear him again.
 
 An example we wrote, to show the idea:
 
@@ -56,7 +57,9 @@ These are simple word checks, so they catch the common slips and not every possi
 | What happens | What the student gets |
 |---|---|
 | Mic is blocked, missing, busy or not supported | A different fix for each, in simple Hinglish |
-| Silence, or nothing understood | A nudge to move closer and try again |
+| The student is still thinking | The mic switches off, nothing is sent, and there is no error: "Aaram se socho. Ready ho toh tap karo." |
+| Nothing understood | A nudge to move closer and try again |
+| Background noise, such as a fan | The mic learns how loud the room is, so steady noise is less likely to count as speech |
 | Internet drops, or a reply fails | "Phir se bhejo" sends the same answer again, with no need to repeat it |
 | Chiku's voice fails, or the browser blocks sound | His question is still on screen, and "Phir se suno" plays it if the sound was blocked |
 | A long answer | Recording stops at 25 seconds, with a warning 5 seconds before |
@@ -79,6 +82,7 @@ To change what Chiku says, edit [`lessons/fixed-deposit.ts`](lessons/fixed-depos
 ## Design decisions
 
 - **Tap, not hold.** Holding a button through a long explanation is tiring, and easy to let go of by accident.
+- **The mic invites, and never rushes.** It bounces once when it is your turn. Before it stops, it warns you for a second, and speaking again cancels that.
 - **"Pata nahi" is always there on the student's turn.** Not knowing is a normal place to start, not an error.
 - **Chiku's hair shows his mood.** It curls into a "?" when he is curious and winds into a coil when he thinks.
 - **No scores and no comments on accent.**

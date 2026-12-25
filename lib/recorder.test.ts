@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { SILENCE_MS, watchForSilence } from "./recorder.ts";
+
+/** Plays a list of [seconds, loudness] in a room, and reports what happened and when. */
+function listen(parts: [number, number][], room = 0.004) {
+  let t = 0;
+  let level = 0;
+  const events: string[] = [];
+  const tick = watchForSilence(
+    () => level,
+    {
+      onFading: (f) => events.push(f ? "fading" : "back"),
+      onQuiet: (spoke) => events.push(`${spoke ? "send" : "notStarted"} at ${(t / 1000).toFixed(1)}`),
+    },
+    () => t,
+  );
+  for (const [seconds, loud] of parts) {
+    for (let i = 0; i < seconds * 10; i++) {
+      t += 100;
+      // Real speech rises and falls, so every fourth check is a gap between words.
+      level = loud > 0.02 && i % 4 === 3 ? room : loud;
+      tick();
+    }
+  }
+  return events;
+}
+const wait = SILENCE_MS / 1000;
+
+test("sends the answer after the pause", () => {
+  const events = listen([[2, 0.1], [wait + 1, 0.003]]);
+  assert.equal(events[0], "fading");
+  assert.match(events[1], /^send/);
+});
+
+test("speaking again during the cue carries on", () => {
+  assert.deepEqual(listen([[2, 0.1], [wait - 0.5, 0.003], [2, 0.1]]), ["fading", "back"]);
+});
+
+test("a short thinking pause does not cut the student off", () => {
+  assert.deepEqual(listen([[2, 0.1], [1.5, 0.003], [2, 0.1]]), []);
+});
+
+test("nothing said is never sent", () => {
+  assert.deepEqual(listen([[wait + 1, 0.003]]).length, 1);
+  assert.match(listen([[wait + 1, 0.003]])[0], /^notStarted/);
+});
+
+test("a click or a cough is not an answer", () => {
+  assert.match(listen([[1, 0.003], [0.1, 0.3], [wait + 1, 0.003]])[0], /^notStarted/);
+});
+
+test("a quiet voice still counts, even when it starts at once", () => {
+  assert.match(listen([[3, 0.03], [wait + 1, 0.002]]).at(-1)!, /^send/);
+});
+
+test("a steady fan does not keep the mic open", () => {
+  assert.match(listen([[2, 0.12], [wait + 1, 0.015]], 0.015).at(-1)!, /^send/);
+});
+
+test("a mic that only reports zero is left alone", () => {
+  assert.deepEqual(listen([[10, 0]]), []);
+});

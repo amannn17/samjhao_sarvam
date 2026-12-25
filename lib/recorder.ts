@@ -2,33 +2,51 @@
 
 export const MAX_SECONDS = 25; // Sarvam accepts up to 30 seconds per request
 
+// How long the student can be quiet before the mic stops itself.
+// Raise this if people get cut off while they are still thinking.
+export const SILENCE_MS = 3000;
+const WARN_MS = 1000; // the "about to send" cue shows for this long before that
+
+export type Result =
+  | { kind: "audio"; audio: Blob }
+  | { kind: "silent" } // stopped by hand, but nothing was heard
+  | { kind: "notStarted" }; // the student hasn't said anything yet
+
 export type Recording = { stop: () => void; cancel: () => void; level: () => number };
 
 export async function startRecording(
-  onDone: (audio: Blob, silent: boolean) => void,
+  onDone: (result: Result) => void,
+  onFading: (fading: boolean) => void,
 ): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined")
     throw new DOMException("No microphone support", "NotSupportedError");
 
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-  });
-
-  let meter: { ctx: AudioContext; analyser: AnalyserNode; data: Uint8Array<ArrayBuffer> } | null = null;
+  // iPhones only start this inside the tap, so it comes before asking for the mic.
+  let ctx: AudioContext | null = null;
   try {
-    const ctx = new AudioContext();
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 512;
-    ctx.createMediaStreamSource(stream).connect(analyser);
-    meter = { ctx, analyser, data: new Uint8Array(analyser.fftSize) };
+    ctx = new AudioContext();
+    ctx.resume().catch(() => {});
   } catch {
-    // The moving bars are only decoration, so recording carries on without them.
+    // Without it there are no moving bars or automatic stop. Tapping still works.
   }
 
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+    });
+  } catch (e) {
+    ctx?.close().catch(() => {});
+    throw e;
+  }
+
+  let analyser: AnalyserNode | null = null;
+  let watcher: ReturnType<typeof setInterval> | undefined;
   const release = () => {
+    clearInterval(watcher);
     stream.getTracks().forEach((t) => t.stop());
-    meter?.ctx.close().catch(() => {});
-    meter = null;
+    ctx?.close().catch(() => {});
+    ctx = analyser = null;
   };
 
   let recorder: MediaRecorder;
@@ -39,41 +57,109 @@ export async function startRecording(
     throw e;
   }
 
+  if (ctx) {
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+  }
+  const samples = new Float32Array(2048);
+  /** Average loudness right now, from 0 to 1. */
+  const loudness = () => {
+    if (!analyser) return 0;
+    analyser.getFloatTimeDomainData(samples);
+    let sum = 0;
+    for (const s of samples) sum += s * s;
+    return Math.sqrt(sum / samples.length);
+  };
+
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const stop = () => {
     if (recorder.state !== "inactive") recorder.stop();
   };
-  let cancelled = false;
+
+  let ending: "send" | "cancel" | "notStarted" = "send";
   const timer = setTimeout(stop, MAX_SECONDS * 1000);
   recorder.onstop = async () => {
     clearTimeout(timer);
     release();
-    if (cancelled) return;
+    if (ending === "cancel") return;
+    if (ending === "notStarted") return onDone({ kind: "notStarted" });
     const original = new Blob(chunks, { type: recorder.mimeType });
     try {
       const { wav, peak } = await toWav(original);
-      onDone(wav, peak < 0.01);
+      onDone(peak < 0.01 ? { kind: "silent" } : { kind: "audio", audio: wav });
     } catch {
       // Sarvam also reads the phone's own format, so send that instead.
-      onDone(original, original.size === 0);
+      onDone(original.size ? { kind: "audio", audio: original } : { kind: "silent" });
     }
   };
   recorder.start();
 
+  watcher = setInterval(
+    watchForSilence(loudness, {
+      onFading,
+      onQuiet: (spoke) => {
+        if (!spoke) ending = "notStarted";
+        stop();
+      },
+    }),
+    100,
+  );
+
   return {
     stop,
     cancel: () => {
-      cancelled = true;
+      ending = "cancel";
       stop();
     },
-    level: () => {
-      if (!meter) return 0;
-      meter.analyser.getByteTimeDomainData(meter.data);
-      let max = 0;
-      for (const v of meter.data) max = Math.max(max, Math.abs(v - 128) / 128);
-      return Math.min(1, max * 2.5);
-    },
+    level: () => Math.min(1, loudness() * 6),
+  };
+}
+
+/**
+ * Returns a function to call every 100 ms. It learns how noisy the room is, so
+ * a fan isn't mistaken for a voice.
+ */
+export function watchForSilence(
+  loudness: () => number,
+  on: { onFading: (fading: boolean) => void; onQuiet: (spoke: boolean) => void },
+  now: () => number = () => performance.now(),
+) {
+  const started = now();
+  let lastVoice = started;
+  let voiceChecks = 0;
+  let room = 0.01; // background noise: drops at once, rises slowly
+  let micWorks = false;
+  let fading = false;
+  let done = false;
+
+  return () => {
+    if (done) return;
+    const t = now();
+    const level = loudness();
+    // Some phones report exact zero while the mic warms up. Never stop on that.
+    if (level > 0) micWorks = true;
+    if (!micWorks) {
+      lastVoice = t;
+      return;
+    }
+    if (t - started < 300) return; // skip the sound of the tap itself
+
+    if (level > 0) room = Math.min(level, room * 1.02);
+    if (level > Math.min(0.04, Math.max(0.012, room * 2.5))) {
+      voiceChecks++;
+      lastVoice = t;
+    }
+    const spoke = voiceChecks >= 3; // about a third of a second, so not a cough or a click
+    const quiet = t - lastVoice;
+
+    const shouldFade = spoke && quiet >= SILENCE_MS - WARN_MS;
+    if (shouldFade !== fading) on.onFading((fading = shouldFade));
+    if (quiet >= SILENCE_MS) {
+      done = true;
+      on.onQuiet(spoke);
+    }
   };
 }
 

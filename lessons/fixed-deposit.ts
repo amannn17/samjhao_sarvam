@@ -10,7 +10,11 @@ export const fixedDeposit: Lesson = {
   title: "Fixed deposit",
   language: "hi-IN",
 
-  opening: "FD kya hota hai? Samjhao na!",
+  // Chiku says this first, as soon as the student taps "Shuru karo".
+  opening: {
+    show: "FD kya hota hai? Samjhao na!",
+    speak: "FD क्या होता है? समझाओ ना!",
+  },
 
   // Things Chiku can be curious about. These are questions, never answers.
   curiousAbout: [

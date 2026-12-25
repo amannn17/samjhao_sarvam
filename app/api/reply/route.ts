@@ -7,7 +7,10 @@ import { chat, SarvamError, speak, type Message } from "@/lib/sarvam";
 
 export const maxDuration = 60;
 
-type Kind = "question" | "dontKnow" | "safety";
+type Kind = "question" | "opening" | "dontKnow" | "safety";
+
+// Lines that never change are only voiced once per server, so they start faster.
+const voiced = new Map<string, string>();
 
 async function writeQuestion(transcript: string, asked: string): Promise<{ line: Line; kind: Kind }> {
   const messages: Message[] = [
@@ -34,23 +37,28 @@ export async function POST(req: Request) {
   if (!fromOurPage(req)) return Response.json({ error: "forbidden" }, { status: 403 });
 
   const body = await req.json().catch(() => null);
-  const dontKnow = body?.dontKnow === true;
+  const fixed: { line: Line; kind: Kind } | null =
+    body?.opening === true
+      ? { line: lesson.opening, kind: "opening" }
+      : body?.dontKnow === true
+        ? { line: lesson.dontKnow, kind: "dontKnow" }
+        : null;
   const transcript = typeof body?.transcript === "string" ? body.transcript.trim().slice(0, 1500) : "";
-  const asked = typeof body?.asked === "string" ? body.asked.slice(0, 300) : lesson.opening;
-  if (!dontKnow && !transcript) return Response.json({ error: "bad_request" }, { status: 400 });
+  const asked = typeof body?.asked === "string" ? body.asked.slice(0, 300) : lesson.opening.show;
+  if (!fixed && !transcript) return Response.json({ error: "bad_request" }, { status: 400 });
 
   try {
-    const { line, kind } = dontKnow
-      ? { line: lesson.dontKnow, kind: "dontKnow" as Kind }
-      : await writeQuestion(transcript, asked);
+    const { line, kind } = fixed ?? (await writeQuestion(transcript, asked));
 
     // If only the voice fails, the words still reach the student.
     // A missing or wrong key is a setup problem, so that one is shown.
-    const audio = await speak(line.speak, lesson.language).catch((e) => {
+    const speaking = voiced.get(line.speak) ?? speak(line.speak, lesson.language);
+    const audio = await Promise.resolve(speaking).catch((e) => {
       if (e instanceof SarvamError && (e.code === "no_key" || e.code === "bad_key")) throw e;
       console.error("Voice failed:", e instanceof Error ? e.message : "");
       return null;
     });
+    if (fixed && audio) voiced.set(line.speak, audio);
     return Response.json({ text: line.show, kind, audio });
   } catch (e) {
     return errorResponse(e);

@@ -7,13 +7,16 @@ import { Notebook } from "./Notebook";
 import { Player } from "@/lib/player";
 import { MAX_SECONDS, startRecording, type Recording } from "@/lib/recorder";
 
-type Phase = "ready" | "opening-mic" | "listening" | "thinking" | "speaking" | "stopped";
-type Reply = { text: string; kind: "question" | "dontKnow" | "safety"; audio: string | null };
+type Phase = "start" | "greeting" | "ready" | "opening-mic" | "listening" | "thinking" | "speaking" | "stopped";
+type Reply = { text: string; kind: "question" | "opening" | "dontKnow" | "safety"; audio: string | null };
 
+const HELLO = "Hi! Main Chiku.";
+const START_HINT = "Mujhe FD samajhna hai. Sikhaoge?";
 const HINT = "Apne words mein bolo. Hindi, English, sab chalega.";
 const NEXT_HINT = "Ab tum batao. Apne words mein.";
 
 const MESSAGES: Record<string, string> = {
+  not_started: "Aaram se socho. Ready ho toh tap karo.",
   silent: "Kuch sunai nahi diya. Mic ke paas aake phir se bolo?",
   mic_blocked: "Mic band hai. Browser ki settings mein mic allow karo, phir tap karo.",
   mic_missing: "Koi mic nahi mila. Sound settings mein mic check karo, phir tap karo.",
@@ -36,6 +39,9 @@ const MIC_ERRORS: Record<string, string> = {
   OverconstrainedError: "mic_missing",
   NotSupportedError: "mic_unsupported",
 };
+
+/** A tiny buzz on phones that support it. */
+const buzz = () => navigator.vibrate?.(15);
 
 async function post<T>(url: string, body: Blob | object, signal: AbortSignal): Promise<T> {
   const isBlob = body instanceof Blob;
@@ -63,11 +69,12 @@ async function post<T>(url: string, body: Blob | object, signal: AbortSignal): P
 }
 
 export function TalkScreen({ title, opening }: { title: string; opening: string }) {
-  const [phase, setPhase] = useState<Phase>("ready");
-  const [bubble, setBubble] = useState(opening);
-  const [caption, setCaption] = useState(HINT);
+  const [phase, setPhase] = useState<Phase>("start");
+  const [bubble, setBubble] = useState(HELLO);
+  const [caption, setCaption] = useState(START_HINT);
   const [mouth, setMouth] = useState<Mouth>("closed");
   const [grin, setGrin] = useState(false);
+  const [fading, setFading] = useState(false); // the mic is about to stop by itself
   const [retry, setRetry] = useState<(() => void) | null>(null);
   const [lastVoice, setLastVoice] = useState<string | null>(null); // for "Phir se suno"
 
@@ -137,8 +144,37 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
     [fail, getReply],
   );
 
+  // Browsers only allow sound after a tap, so "Shuru karo" lets Chiku speak first.
+  async function begin() {
+    unlockSound();
+    buzz();
+    const { signal } = run.current;
+    setPhase("greeting");
+    setCaption("");
+    let note = MESSAGES.no_voice;
+    try {
+      const reply = await post<Reply>("/api/reply", { opening: true }, signal);
+      if (signal.aborted) return;
+      setBubble(reply.text);
+      setLastVoice(reply.audio);
+      if (reply.audio) {
+        setPhase("speaking");
+        note = (await player.current!.play(reply.audio, setMouth)) ? HINT : MESSAGES.sound_blocked;
+      }
+    } catch (e) {
+      const code = (e as Error).message;
+      if (code === "no_key" || code === "bad_key") note = MESSAGES[code];
+    }
+    if (signal.aborted) return;
+    // Even without his voice, the question shows and the student can carry on.
+    setBubble(opening);
+    setPhase("ready");
+    setCaption(note);
+  }
+
   async function tapMic() {
     unlockSound();
+    buzz();
     if (phase === "listening") {
       recording.current?.stop();
       return;
@@ -147,12 +183,12 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
     setRetry(null);
     setPhase("opening-mic");
     try {
-      const rec = await startRecording((audio, silent) => {
+      const rec = await startRecording((result) => {
         recording.current = null;
         if (signal.aborted) return;
-        if (silent) fail("silent");
-        else sendAudio(audio);
-      });
+        if (result.kind === "audio") sendAudio(result.audio);
+        else fail(result.kind === "silent" ? "silent" : "not_started");
+      }, setFading);
       if (signal.aborted) {
         rec.cancel();
         return;
@@ -183,9 +219,9 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
     recording.current = null;
     player.current?.stop();
     asked.current = opening;
-    setPhase("ready");
-    setBubble(opening);
-    setCaption(HINT);
+    setPhase("start");
+    setBubble(HELLO);
+    setCaption(START_HINT);
     setGrin(false);
     setMouth("closed");
     setRetry(null);
@@ -204,6 +240,7 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
     return () => {
       clearInterval(meter);
       clearTimeout(warning);
+      setFading(false);
     };
   }, [phase]);
 
@@ -227,9 +264,11 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
           : "wait";
 
   const micLabel: Record<Phase, string> = {
+    start: "Shuru karo",
+    greeting: "Chiku aa raha hai",
     ready: "Tap karke samjhao",
     "opening-mic": "Mic khul raha hai",
-    listening: "Ho gaya? Tap karo",
+    listening: fading ? "Bas? Bhej raha hoon…" : "Ho gaya? Tap karo",
     thinking: "Chiku soch raha hai",
     speaking: "Chiku bol raha hai",
     stopped: "Khel ruk gaya hai",
@@ -303,9 +342,11 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
           )}
         </div>
         <MicButton
-          state={phase === "ready" ? "ready" : phase === "listening" ? "listening" : "busy"}
+          state={phase === "start" || phase === "ready" || phase === "listening" ? phase : "busy"}
+          invite={phase === "start" || (phase === "ready" && !retry)}
+          fading={fading}
           label={micLabel[phase]}
-          onTap={tapMic}
+          onTap={phase === "start" ? begin : tapMic}
           barsRef={bars}
         />
       </div>
