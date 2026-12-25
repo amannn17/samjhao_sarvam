@@ -1,0 +1,331 @@
+:root {
+  --yellow: #ffc928;
+  --blue: #2450d8;
+  --blue-edge: #16369c;
+  --red: #d93a20;
+  --red-edge: #a02612;
+  --navy: #1b2350;
+  --rule: #a9c8ef;
+
+  /* Sizes follow the screen height, so it also fits short phones. */
+  --stage: clamp(176px, 32.7dvh, 276px);
+  --row: clamp(31px, 5.45dvh, 46px);
+  --mic: clamp(76px, 12.55dvh, 106px);
+}
+
+@media (max-height: 600px) {
+  :root {
+    --stage: 150px;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--yellow);
+  color: var(--navy);
+  font-family: var(--font-ui), system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--navy);
+  outline-offset: 3px;
+}
+
+.screen {
+  position: relative;
+  max-width: 430px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Blue edge while Chiku listens */
+.screen.listening::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 6px var(--blue),
+    inset 0 0 14px 6px #6d8cf0;
+}
+
+header {
+  height: clamp(44px, 7.1dvh, 60px);
+  padding: 4px 12px 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+h1 {
+  font-size: 21px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.close {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+
+.stage {
+  position: relative;
+  height: var(--stage);
+}
+
+.chiku {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 95%;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+
+.bubble {
+  position: absolute;
+  left: 18px;
+  top: 4%;
+  /* Fills the space beside Chiku, whatever size he is */
+  width: calc(100% - var(--stage) * 0.95 + 8px);
+  max-width: 190px;
+  padding: 11px 13px;
+  border-radius: 20px 20px 5px 20px;
+  background: #fff;
+  font-size: 17px;
+  line-height: 1.25;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.bubble.long {
+  padding: 9px 11px;
+  font-size: 15px;
+}
+
+.notebook {
+  position: relative;
+  background: #fff;
+  border-radius: 22px 22px 0 0;
+  overflow: hidden;
+}
+
+.notebook::before {
+  content: "";
+  position: absolute;
+  left: 48px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #f08a8a;
+}
+
+.notebook h2 {
+  height: clamp(32px, 4.75dvh, 40px);
+  padding-left: 62px;
+  display: flex;
+  align-items: center;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.notebook ul {
+  list-style: none;
+}
+
+.notebook li {
+  height: var(--row);
+  padding-left: 62px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dots {
+  height: 8px;
+  border-bottom: 3px dotted #8b94bd;
+}
+
+.mark {
+  font-family: var(--font-hand), cursive;
+  font-size: 24px;
+  line-height: 1;
+  color: #5a5f78;
+}
+
+.controls {
+  flex: 1;
+  padding: 10px 20px max(16px, env(safe-area-inset-bottom));
+  background: #fff;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.caption {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 500;
+  text-align: center;
+}
+
+/* The space stays, so nothing jumps when the button hides */
+.choice {
+  min-height: 44px;
+}
+
+/* While Chiku thinks and speaks, the student's words use the button's space.
+   A long answer scrolls here and doesn't push the mic off the screen. */
+.thinking .caption,
+.speaking .caption {
+  display: block;
+  height: 86px;
+  overflow-y: auto;
+}
+
+.thinking .choice,
+.speaking .choice {
+  min-height: 0;
+}
+
+.pill {
+  min-height: 44px;
+  padding: 0 22px;
+  border: 2px solid var(--navy);
+  border-radius: 22px;
+  background: #fff;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.mic {
+  width: 100%;
+  height: var(--mic);
+  flex: none;
+  padding: 0 0 8px;
+  border: 0;
+  border-radius: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(2px, 0.9dvh, 8px);
+  font-size: 17px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: #fff;
+}
+
+.mic svg,
+.bars {
+  height: clamp(30px, 5.2dvh, 44px);
+}
+
+.mic.ready {
+  background: var(--red);
+  box-shadow: inset 0 -7px 0 var(--red-edge);
+}
+
+.mic.listening {
+  background: var(--blue);
+  box-shadow: inset 0 -7px 0 var(--blue-edge);
+}
+
+.mic.busy {
+  background: #dfe3f2;
+  box-shadow: inset 0 -7px 0 #c3c9e0;
+  color: #3a426b;
+  cursor: default;
+}
+
+.mic:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.bars {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform 80ms linear;
+}
+
+.bars i {
+  width: 8px;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.wait-dots {
+  display: flex;
+  gap: 8px;
+  padding: 4px;
+}
+
+.wait-dots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #47507d;
+  animation: pulse 1.2s infinite ease-in-out;
+}
+
+.wait-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.wait-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.stopped .wait-dots {
+  display: none;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wait-dots i {
+    animation: none;
+  }
+  .bars {
+    transition: none;
+  }
+}

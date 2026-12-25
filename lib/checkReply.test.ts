@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fixedDeposit } from "../lessons/fixed-deposit.ts";
+import { brokenRule, parseReply } from "./checkReply.ts";
+
+const said = "FD matlab bank mein paise rakhna.";
+const check = (show: string, speak = "बैंक क्यों?", student = said) =>
+  brokenRule({ show, speak }, student, fixedDeposit);
+
+test("a good question passes", () => {
+  assert.equal(check("Woh toh gullak mein bhi rakh sakta hoon. Bank kyun?"), null);
+  assert.equal(check("Bank? Gullak mein kyun nahi rakhte?"), null);
+});
+
+test("the prepared backup line passes the same rules", () => {
+  assert.equal(brokenRule(fixedDeposit.backup, said, fixedDeposit), null);
+});
+
+test("two questions, no question and long lines are caught", () => {
+  assert.match(check("Bank mein kyun rakhte hain? Aur kitne din ke liye rakhte hain?")!, /one question/);
+  assert.match(check("Achha samajh gaya.")!, /end with/);
+  assert.match(check(`${"accha ".repeat(20)}kyun?`)!, /fewer/);
+});
+
+test("calling the student wrong is caught", () => {
+  assert.match(check("Yeh toh galat hai na?")!, /wrong/);
+});
+
+test("giving the answer away is caught, unless the student said it first", () => {
+  assert.match(check("Kya bank interest deta hai?")!, /gives the answer/);
+  assert.equal(check("Interest kya hota hai?", "इंटरेस्ट क्या होता है?", "Bank interest deta hai"), null);
+});
+
+test("the wrong script is caught", () => {
+  assert.match(check("बैंक क्यों?")!, /English letters/);
+  assert.match(check("Bank kyun?", "Bank kyun?")!, /Devanagari/);
+});
+
+test("JSON is read even with text around it, and rubbish is rejected", () => {
+  assert.equal(parseReply('Sure!\n{"show":"Kyun?","speak":"क्यों?","safety":false}')?.show, "Kyun?");
+  assert.equal(parseReply('{"safety":true}')?.safety, true);
+  assert.equal(parseReply("Kyun?"), null);
+  assert.equal(parseReply('{"show": 4}'), null);
+});
