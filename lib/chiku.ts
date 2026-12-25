@@ -3,7 +3,7 @@ import type { Lesson, Line } from "../lessons/types.ts";
 // Chiku's voice. Pick another speaker from the Sarvam voices page:
 // https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/voices
 export const VOICE = {
-  speaker: "shubh_enhi_companion",
+  speaker: "kunal_hi_kids",
   pitch: 0.25, // -0.5 (deeper) to 0.5 (higher)
   pace: 1.0, // 0.5 (slower) to 2.0 (faster)
 };
