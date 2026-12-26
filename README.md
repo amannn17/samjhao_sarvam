@@ -39,14 +39,20 @@ An example we wrote, to show the idea:
 | Student | "Bank mein ek saal ke liye rakhte hain, phir thode zyada paise milte hain." |
 | Chiku | "Ohhh!" *(writes)* "Par bank apni taraf se zyada paise kyun deta hai?" |
 
-**Stuck?** Tap "Pata nahi", or just say it. Chiku is relieved, not disappointed: "Mujhe bhi nahi pata! Chalo saath mein sochte hain." Then he asks something easy from daily life. If you are stuck again, he moves on to another part. It never uses up a follow-up.
+**Stuck?** Tap "Pata nahi", or just say it. Chiku is relieved, not disappointed: "Mujhe bhi nahi pata! Chalo saath mein sochte hain." Then he helps in small steps:
+
+1. He asks something easy from daily life: "Tum paise kahan rakhte ho? Gullak mein?" Whatever you answer, he builds on it.
+2. If you are still stuck, a short hint about that one idea appears on his notebook. Take your time to read it. It closes when you start explaining, so you use your own words.
+3. If that doesn't help, he leaves it kindly and asks about something else.
+
+None of this uses up a follow-up. Reading the hint back does not earn a tick.
 
 ## Sarvam products
 
 | Product | What it does here | Where |
 |---|---|---|
-| Saaras (`saaras:v4`), live | Shows the student's words while they speak, then gives the finished text | `openLiveListening` in [`lib/sarvam.ts`](lib/sarvam.ts), passed on by [`lib/relay.ts`](lib/relay.ts) |
-| Saaras (`saaras:v4`), full recording | The backup, if the live line isn't available or drops | `transcribe` in [`lib/sarvam.ts`](lib/sarvam.ts) |
+| Saaras (`saaras:v4`), live | Shows the student's words while they speak | `openLiveListening` in [`lib/sarvam.ts`](lib/sarvam.ts), passed on by [`lib/relay.ts`](lib/relay.ts) |
+| Saaras (`saaras:v4`), full recording | Gives the finished text that Chiku goes by. It is told which lesson words to expect, but never the answer words | `transcribe` in [`lib/sarvam.ts`](lib/sarvam.ts) |
 | Sarvam-105B (`sarvam-105b`) | Checks which ideas the student has explained | [`lib/marking.ts`](lib/marking.ts) |
 | Sarvam-105B for conversations (`sarvam-105b-conversations`) | Writes Chiku's next line. It is the same model, tuned for live talk. If it isn't available, `sarvam-105b` takes over | prompt in [`lib/chiku.ts`](lib/chiku.ts), both called from `chat` in [`lib/sarvam.ts`](lib/sarvam.ts) |
 | Bulbul (`bulbul:v4-flash`) | Speaks as Chiku, including his short "Hmm…" while he thinks | `speak` in [`lib/sarvam.ts`](lib/sarvam.ts) |
@@ -58,7 +64,7 @@ One model call checks the answer, and a separate one writes Chiku's line. The on
 The model only suggests marks. Code in [`lib/marking.ts`](lib/marking.ts) then decides:
 
 - **Every clear or shaky mark needs a quote**, and the quote must really be in what the student said. If it isn't, the model gets one more try, and then the idea stays open.
-- **Repeating Chiku's words back does not count.**
+- **Repeating Chiku's words, or reading out the hint, does not count.**
 - **A mistaken idea is never clear.** Chiku gets curious about it before anything else.
 - **A clear idea stays clear**, unless the student later says something wrong about it.
 - Language, accent and grammar are not part of any mark.
@@ -82,7 +88,7 @@ These are simple word checks, so they catch the common slips and not every possi
 | Nothing understood | A nudge to move closer and try again |
 | Background noise, such as a fan | The mic learns how loud the room is, so steady noise is less likely to count as speech |
 | The student jokes or goes off topic | Chiku giggles and slides back to his question. It doesn't use up a follow-up, up to three times |
-| The live words stop or never start | The student just keeps talking. The whole recording is sent at the end instead |
+| The live words stop or never start | The student just keeps talking. The whole recording is sent at the end anyway |
 | Internet drops, or a reply fails | "Phir se bhejo" sends the same answer again, with no need to repeat it |
 | Chiku's voice fails, or the browser blocks sound | His question is still on screen, and "Phir se suno" plays it if the sound was blocked |
 | A long answer | Recording stops at 25 seconds, with a warning 5 seconds before |
@@ -124,5 +130,4 @@ To change what Chiku says, edit [`lessons/fixed-deposit.ts`](lessons/fixed-depos
 ## Next
 
 - A fairness test: our own marks on sample answers, compared with Chiku's
-- A fuller path for students who start with "Pata nahi", with the right bit of a short recap
 - The notebook as a map at the end, with a retry for shaky ideas

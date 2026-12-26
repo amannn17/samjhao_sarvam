@@ -10,7 +10,7 @@ const SIGNS = {
   shaky: { path: "M2 15 C6 6 10 6 13 13 C16 20 20 20 24 11", colour: "#6a6f85", says: "Thoda samjha:" },
 };
 
-export function Notebook({ lines, marks }: { lines: number; marks: Mark[] }) {
+export function Notebook({ lines, marks, hint }: { lines: number; marks: Mark[]; hint: string | null }) {
   return (
     <section className="notebook" aria-label="Chiku ki copy">
       <h2>Chiku ki copy</h2>
@@ -40,6 +40,12 @@ export function Notebook({ lines, marks }: { lines: number; marks: Mark[] }) {
           );
         })}
       </ul>
+      {hint && (
+        <div className="hint" role="note">
+          <h3>Ek hint</h3>
+          <p>{hint}</p>
+        </div>
+      )}
     </section>
   );
 }

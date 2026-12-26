@@ -75,6 +75,9 @@ const WAYS = [
   "Bring back a person or thing they mentioned earlier in the chat, inside your question. If there is none, just ask.",
 ];
 
+/** He never sees the recap, so he can't give it away. */
+const chat = (memory: Memory) => memory.turns.filter((t) => t.who !== "recap");
+
 /** What Chiku gets for one line: the chat, his mood, and what to wonder about. */
 export function turnPrompt(memory: Memory, plan: Plan, justUnderstood: boolean): string {
   const quote = memory.marks.find((m) => m.id === plan.idea.id)?.quote;
@@ -82,14 +85,16 @@ export function turnPrompt(memory: Memory, plan: Plan, justUnderstood: boolean):
     mistaken: `Something they said does not add up for you: "${quote}". Do not say it back. Ask how that would really work.`,
     shaky: `You only half get this: "${quote}". Do not say it back. Ask for a bit more, or for an example.`,
     missing: "You are curious.",
+    bridge:
+      "They were stuck, so you asked something easy from daily life, and they answered. Use that to take one small step closer to what you are curious about. Keep it very easy.",
     dig: "You love what they just told you, and now you want to know why.",
   }[plan.why];
   return JSON.stringify({
-    conversation: memory.turns,
+    conversation: chat(memory),
     how_you_feel: justUnderstood
       ? `You just understood something new and have already said "Ohhh!", so do not say it again. ${mood}`
       : `${mood} Do not say "Ohhh".`,
-    how_to_say_it: justUnderstood ? WAYS[2] : WAYS[memory.followUps % WAYS.length],
+    how_to_say_it: justUnderstood ? WAYS[2] : plan.why === "bridge" ? WAYS[0] : WAYS[memory.followUps % WAYS.length],
     you_are_curious_about: plan.why === "dig" ? plan.idea.dig!.curious : plan.idea.curious,
   });
 }
@@ -97,7 +102,7 @@ export function turnPrompt(memory: Memory, plan: Plan, justUnderstood: boolean):
 /** The student said something that has nothing to do with the topic. */
 export function steerPrompt(memory: Memory, curious: string): string {
   return JSON.stringify({
-    conversation: memory.turns,
+    conversation: chat(memory),
     how_you_feel:
       memory.offTopic > 1
         ? "They keep going off topic. You are giggling, but you really want to know about the topic."

@@ -14,6 +14,7 @@ type Reply = {
   text: string;
   kind: "question" | "opening" | "dontKnow" | "done" | "safety";
   understood: boolean; // an idea has just become clear
+  recap: string | null; // a hint to read, if they are stuck
   memory: Memory;
   audio: string | null;
 };
@@ -22,6 +23,7 @@ type Sounds = { wow: string | null; thinking: string[] };
 const HELLO = "Hi! Main Chiku.";
 const START_HINT = "Mujhe FD samajhna hai. Sikhaoge?";
 const HINT = "Mic khul raha hai. Phone pooche toh allow karo.";
+const READ_HINT = "Aaram se padho. Phir apne words mein batao.";
 const NEXT_HINT = "Ab tum batao. Apne words mein.";
 
 // Shown at the end, by how many ideas became clear. Never as a score.
@@ -98,6 +100,7 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
   const [lastVoice, setLastVoice] = useState<string | null>(null); // for "Phir se suno"
 
   const [face, setFace] = useState<Pose | null>(null); // a reaction, over his usual pose
+  const [recap, setRecap] = useState<string | null>(null);
   const [words, setWords] = useState(""); // what the student is saying, live
   const [hurry, setHurry] = useState(false); // the recording is nearly full
   const [marks, setMarks] = useState<Mark[]>([]);
@@ -128,6 +131,7 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
   /** Resolves once his short "Hmm…" is over, so that it never cuts into his answer. */
   function startThinking(caption: string, aloud: boolean): Promise<unknown> {
     setRetry(null);
+    setRecap(null);
     setPhase("thinking");
     setBubble("Hmm… ruko, sochne do.");
     setCaption(caption);
@@ -140,8 +144,17 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
     const { signal } = run.current;
     const hum = startThinking("", true); // the live words stay up until the finished ones come
     try {
-      const transcript =
-        (await live?.finish()) ?? (await post<{ transcript: string }>("/api/listen", audio, signal)).transcript;
+      // The full recording gives the most reliable text, so the marks rest on that.
+      // The live line's own text is only the backup.
+      const backup = live?.finish();
+      let transcript = "";
+      try {
+        ({ transcript } = await post<{ transcript: string }>("/api/listen", audio, signal));
+      } catch (e) {
+        transcript = (!signal.aborted && (await backup)) || "";
+        if (!transcript) throw e;
+      }
+      transcript ||= (await backup) ?? "";
       if (signal.aborted) return;
       if (transcript) await getReply({ said: transcript }, hum);
       else fail("silent");
@@ -166,6 +179,7 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
       if (signal.aborted) return;
 
       setLastVoice(reply.kind === "safety" ? null : reply.audio);
+      setRecap(reply.recap);
       setBubble(reply.text);
       const happy = reply.kind === "done" || (reply.kind === "dontKnow" && reply.memory.stuck === 1);
       setFace(happy ? "grin" : null);
@@ -180,7 +194,10 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
         setPhase("done");
         setCaption(DONE[reply.memory.marks.filter((m) => m.status === "clear").length] ?? DONE[0]);
       } else {
-        await yourTurn(heard ? NEXT_HINT : reply.audio ? MESSAGES.sound_blocked : MESSAGES.no_voice, heard);
+        // With a hint on screen the mic waits, so there is no rush to read it.
+        const hint = reply.recap ? READ_HINT : NEXT_HINT;
+        const note = heard ? hint : reply.audio ? MESSAGES.sound_blocked : MESSAGES.no_voice;
+        await yourTurn(note, heard && !reply.recap);
       }
     } catch (e) {
       if (!signal.aborted) fail((e as Error).message, () => getReply(input));
@@ -255,6 +272,7 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
     const { signal } = run.current;
     let live: Live | null = null;
     setRetry(null);
+    setRecap(null); // so that they explain it, and don't read it out
     setWords("");
     setPhase("opening-mic");
     try {
@@ -303,7 +321,7 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
     const { signal } = run.current;
     setPhase("speaking");
     const heard = await player.current!.play(voice, setMouth);
-    if (!signal.aborted) await yourTurn(heard ? NEXT_HINT : MESSAGES.sound_blocked, heard);
+    if (!signal.aborted) await yourTurn(heard ? (recap ? READ_HINT : NEXT_HINT) : MESSAGES.sound_blocked, heard && !recap);
   }
 
   function startOver() {
@@ -318,6 +336,7 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
     setCaption(START_HINT);
     setFace(null);
     setMarks([]);
+    setRecap(null);
     setMouth("closed");
     setRetry(null);
     setLastVoice(null);
@@ -357,7 +376,7 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
   const micLabel: Record<Phase, string> = {
     start: "Shuru karo",
     greeting: "Chiku aa raha hai",
-    ready: "Tap karke samjhao",
+    ready: recap ? "Padh liya? Ab samjhao" : "Tap karke samjhao",
     "opening-mic": "Mic khul raha hai",
     listening: fading ? "Bas? Bhej raha hoon…" : hurry ? "Bas 5 second aur…" : "Ho gaya? Tap karo",
     thinking: "Chiku soch raha hai",
@@ -385,7 +404,7 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
         </p>
       </div>
 
-      <Notebook lines={ideas} marks={marks} />
+      <Notebook lines={ideas} marks={marks} hint={recap} />
 
       <div className="controls">
         {live ? (

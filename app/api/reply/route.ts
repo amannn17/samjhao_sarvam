@@ -24,8 +24,8 @@ export async function POST(req: Request) {
             write: (messages, options) => chat(CHIKU_MODEL, messages, options),
           });
     const audio = await voice(turn.line.speak, lesson.language, turn.prepared);
-    const { line, kind, understood, memory } = turn;
-    return Response.json({ text: line.show, kind, understood, memory, audio });
+    const { line, kind, understood, recap = null, memory } = turn;
+    return Response.json({ text: line.show, kind, understood, recap, memory, audio });
   } catch (e) {
     return errorResponse(e);
   }

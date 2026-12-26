@@ -2,13 +2,16 @@
 // with each answer, so nothing is stored on the server.
 import type { Idea, Lesson } from "../lessons/types.ts";
 
-export type Turn = { who: "chiku" | "student"; text: string };
+// "recap" is the lesson's own text, shown on screen. Reading it back doesn't count.
+export type Turn = { who: "chiku" | "student" | "recap"; text: string };
 export type Status = "clear" | "shaky" | "notyet";
 export type Mark = { id: string; status: Status; quote: string; mistaken: boolean };
 export type Memory = {
   turns: Turn[];
   marks: Mark[]; // one for each idea, in lesson order
   asked: string[]; // the ideas he has asked about, in order. "dig:" is a bonus question.
+  now: string | null; // the idea his latest question was about
+  helped: string[]; // each time he helped with an idea they were stuck on
   followUps: number;
   stuck: number; // how many times the student didn't know
   offTopic: number; // how many answers had nothing to do with the topic
@@ -16,13 +19,15 @@ export type Memory = {
 
 export const MAX_FOLLOW_UPS = 4;
 export const FREE_OFF_TOPIC = 3; // after this, off-topic answers use up follow-ups, so the chat still ends
-const MAX_ASKS = 2; // about one idea, so nobody gets trapped
+export const MAX_ASKS = 2; // about one idea, so nobody gets trapped
 
 export function newMemory(lesson: Lesson): Memory {
   return {
     turns: [{ who: "chiku", text: lesson.opening.show }],
     marks: lesson.ideas.map(({ id }) => ({ id, status: "notyet", quote: "", mistaken: false })),
     asked: [],
+    now: null,
+    helped: [],
     followUps: 0,
     stuck: 0,
     offTopic: 0,
@@ -34,12 +39,13 @@ export function readMemory(value: unknown, lesson: Lesson): Memory {
   const fresh = newMemory(lesson);
   if (!value || typeof value !== "object") return fresh;
   const v = value as Partial<Record<keyof Memory, unknown>>;
+  const ids = (x: unknown): string[] => (Array.isArray(x) ? x.filter((a) => typeof a === "string").slice(-40) : []);
   const list = (x: unknown): Record<string, unknown>[] =>
     Array.isArray(x) ? x.filter((i) => i && typeof i === "object") : [];
   const count = (x: unknown) => (Number.isInteger(x) && (x as number) > 0 ? Math.min(x as number, 50) : 0);
 
   const turns = list(v.turns)
-    .filter((t) => (t.who === "chiku" || t.who === "student") && typeof t.text === "string")
+    .filter((t) => (t.who === "chiku" || t.who === "student" || t.who === "recap") && typeof t.text === "string")
     .slice(-40)
     .map((t) => ({ who: t.who, text: (t.text as string).slice(0, 1500) }) as Turn);
   const marks = list(v.marks);
@@ -50,14 +56,16 @@ export function readMemory(value: unknown, lesson: Lesson): Memory {
       if (!m || (m.status !== "clear" && m.status !== "shaky") || typeof m.quote !== "string") return blank;
       return { id: blank.id, status: m.status, quote: m.quote.slice(0, 300), mistaken: m.mistaken === true };
     }),
-    asked: Array.isArray(v.asked) ? v.asked.filter((a) => typeof a === "string").slice(-40) : [],
+    asked: ids(v.asked),
+    now: lesson.ideas.some((i) => i.id === v.now) ? (v.now as string) : null,
+    helped: ids(v.helped),
     followUps: count(v.followUps),
     stuck: count(v.stuck),
     offTopic: count(v.offTopic),
   };
 }
 
-export type Plan = { idea: Idea; why: "mistaken" | "missing" | "shaky" | "dig" };
+export type Plan = { idea: Idea; why: "mistaken" | "missing" | "shaky" | "dig" | "bridge" };
 
 /** What Chiku should ask about next, or null if it is time to finish. */
 export function planNext(memory: Memory, lesson: Lesson, justClear: string[] = []): Plan | null {

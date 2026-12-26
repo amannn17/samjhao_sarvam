@@ -53,7 +53,7 @@ ${lesson.ideas
 Rules:
 - "clear": correct, in their own words or with a fitting example. It does not need to be complete or well put.
 - "shaky": partly right, vague, or mixed with a mistake.
-- "notyet": not mentioned, or they only repeated or agreed with what Chiku said.
+- "notyet": not mentioned, or they only repeated or agreed with what Chiku said, or read out a "recap", which is a note that was shown to them.
 - "quote": for clear and shaky, copy the student's exact words, 3 to 10 words in a row from one answer, with their spelling. Never translate, fix or join words. For notyet, use "".
 - "mistaken": true only if what they last said about that idea is wrong. A mistaken idea is never clear.
 - When you are not sure between two marks, pick the lower one.
@@ -91,9 +91,20 @@ export function quoteProblem(quote: string, status: string, turns: Turn[]): stri
     // Saying Chiku's own words back to him is not an explanation.
     const before = turns.slice(0, i).findLast((t) => t.who === "chiku");
     const his = new Set(plain(before?.text ?? "").split(" "));
-    if (!words.every((w) => his.has(w))) return null;
+    if (words.every((w) => his.has(w))) continue;
+    // Neither is reading out the recap.
+    if (turns.slice(0, i).some((t) => t.who === "recap" && readsOut(words, plain(t.text)))) continue;
+    return null;
   }
-  return found ? "they only repeated Chiku's words" : "the student did not say those exact words";
+  return found ? "they only repeated what they had just heard or read" : "the student did not say those exact words";
+}
+
+/** Five words in a row from the recap, or the whole quote if it is shorter. */
+function readsOut(words: string[], recap: string): boolean {
+  const run = Math.min(5, words.length);
+  for (let i = 0; i + run <= words.length; i++)
+    if (` ${recap} `.includes(` ${words.slice(i, i + run).join(" ")} `)) return true;
+  return false;
 }
 
 type Marking = { marks: Mark[]; stuck: boolean; offTopic: boolean; safety: boolean };

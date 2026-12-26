@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "bad_request" }, { status: 400 });
 
   try {
-    return Response.json({ transcript: await transcribe(audio, fixedDeposit.language) });
+    return Response.json({ transcript: await transcribe(audio, fixedDeposit.language, fixedDeposit.listenFor) });
   } catch (e) {
     return errorResponse(e);
   }

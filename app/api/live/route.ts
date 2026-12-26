@@ -1,5 +1,5 @@
 import { upgradeWebSocket } from "@vercel/functions";
-import { fixedDeposit } from "@/lessons/fixed-deposit";
+import { fixedDeposit as lesson } from "@/lessons/fixed-deposit";
 import { fromOurPage } from "@/lib/http";
 import { relay } from "@/lib/relay";
 import { openLiveListening } from "@/lib/sarvam";
@@ -10,7 +10,7 @@ export const maxDuration = 60;
 export async function GET(req: Request) {
   if (!fromOurPage(req)) return Response.json({ error: "forbidden" }, { status: 403 });
   try {
-    return await upgradeWebSocket((student) => relay(student, openLiveListening(fixedDeposit.language)));
+    return await upgradeWebSocket((student) => relay(student, openLiveListening(lesson.language, lesson.listenFor)));
   } catch (e) {
     console.error("Live words are off:", e instanceof Error ? e.message : "");
     return Response.json({ error: "failed" }, { status: 501 });

@@ -1,6 +1,7 @@
 // Shows the student's words while they speak. The mic's sound goes to our
-// server in small pieces, and the words come back. If any of this fails, the
-// app carries on without it: the whole recording is sent at the end instead.
+// server in small pieces, and the words come back. They are only for showing:
+// the whole recording is sent at the end, and Chiku goes by that. If the live
+// line fails, the app carries on without it.
 
 const FINISH_MS = 2500; // how long to wait for the finished text
 const MAX_WAITING = 80; // pieces kept while the line opens, about 8 seconds
@@ -17,7 +18,7 @@ export function prepareLive(ctx: AudioContext) {
 }
 
 export type Live = {
-  /** The finished text, or null if the recording should be sent instead. */
+  /** The live line's own finished text, in case the recording can't be read. */
   finish: () => Promise<string | null>;
   cancel: () => void;
 };

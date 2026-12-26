@@ -52,12 +52,13 @@ async function call(path: string, body: FormData | object, timeoutMs: number) {
 }
 
 /** Saaras: speech to text. "translit" writes Hindi in English letters, like the rest of the app. */
-export async function transcribe(audio: Blob, language: string): Promise<string> {
+export async function transcribe(audio: Blob, language: string, listenFor: string[]): Promise<string> {
   const form = new FormData();
   form.append("file", audio, audio.type.includes("wav") ? "speech.wav" : "speech");
   form.append("model", "saaras:v4");
   form.append("mode", "translit");
   form.append("language_code", language);
+  form.append("keyterms", JSON.stringify(listenFor));
   const data = await call("/speech-to-text", form, 20_000);
   return typeof data?.transcript === "string" ? data.transcript.trim() : "";
 }
@@ -67,14 +68,15 @@ export async function transcribe(audio: Blob, language: string): Promise<string>
  * script. The finished text comes in English letters, like the rest of the app.
  * https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/realtime-streaming
  */
-export function openLiveListening(language: string): WebSocket {
+export function openLiveListening(language: string, listenFor: string[]): WebSocket {
   const key = process.env.SARVAM_API_KEY?.trim();
   if (!key) throw new SarvamError("no_key", "SARVAM_API_KEY is not set");
   const settings = new URLSearchParams({
     model: "saaras:v4",
     language_code: language,
     mode: "translit",
-    stream_type: "fast",
+    stream_type: "balanced", // "fast" is quicker but gets more words wrong
+    keyterms: JSON.stringify(listenFor),
     endpointing: "manual",
     encoding: "linear16",
     sample_rate: "16000",

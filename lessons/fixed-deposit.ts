@@ -14,6 +14,10 @@ export const fixedDeposit: Lesson = {
   title: "Fixed deposit",
   language: "hi-IN",
 
+  // Words that Saaras should expect to hear. Leave out answer words such as
+  // "interest", so it never hears one that the student didn't say.
+  listenFor: ["FD", "fixed deposit", "bank", "savings account", "gullak", "गुल्लक", "Chiku", "pata nahi"],
+
   // Chiku says this first, as soon as the student taps "Shuru karo".
   opening: {
     show: "FD kya hota hai? Samjhao na!",
@@ -29,6 +33,12 @@ export const fixedDeposit: Lesson = {
       shaky: "Only says that money is kept in a bank, or is vague about the time.",
       mistakes: "Says an FD is money you put in and take out whenever you like, as its normal use.",
       curious: "how this is different from keeping money in a gullak at home",
+      everyday: {
+        show: "Tum paise kahan rakhte ho? Gullak mein?",
+        speak: "तुम पैसे कहाँ रखते हो? गुल्लक में?",
+      },
+      recap:
+        "FD mein tum bank ko kuch paise dete ho, ek tay time ke liye. Jaise 1 saal. Tab tak paise wahin rehte hain.",
       asks: [
         {
           show: "Gullak mein bhi toh paise rakh sakte hain. FD alag kaise hai?",
@@ -47,6 +57,12 @@ export const fixedDeposit: Lesson = {
       shaky: "Only says there is some benefit, or says the word interest without what it means.",
       mistakes: "Says you pay the bank extra, or that you get back only what you put in.",
       curious: "what the person gets out of leaving their money there",
+      everyday: {
+        show: "Dost ko apni cycle ek hafte ke liye doge, toh badle mein kya chahoge?",
+        speak: "दोस्त को अपनी cycle एक हफ़्ते के लिए दोगे, तो बदले में क्या चाहोगे?",
+      },
+      recap:
+        "Bank un paison ko apne kaam mein laga sakta hai. Isliye time poora hone par woh tumhe thoda extra deta hai. Ise interest kehte hain.",
       asks: [
         {
           show: "Paise bank mein chhod diye. Isse mujhe kya milega?",
@@ -69,6 +85,12 @@ export const fixedDeposit: Lesson = {
       shaky: "Only says you get more than in an ordinary account, or is vague about when it is decided.",
       mistakes: "Says nobody knows until the end how much you will get, or that it is always the same everywhere.",
       curious: "when the person finds out how much money will come back",
+      everyday: {
+        show: "Dukaan se kuch lete ho, toh daam pehle poochte ho ya baad mein?",
+        speak: "दुकान से कुछ लेते हो, तो दाम पहले पूछते हो या बाद में?",
+      },
+      recap:
+        "Kitna extra milega, yeh aam taur par pehle din hi tay ho jaata hai. Yeh aksar normal savings account se zyada hota hai.",
       asks: [
         {
           show: "Wapas kitne paise milenge, yeh kab pata chalta hai?",
@@ -87,6 +109,12 @@ export const fixedDeposit: Lesson = {
       shaky: "Only says that you can, or that you should not, without what happens.",
       mistakes: "Says you lose all your money, or that taking it out early changes nothing.",
       curious: "what happens if the person suddenly needs their money before it is time",
+      everyday: {
+        show: "Kaccha aam time se pehle tod liya, toh kaisa lagega?",
+        speak: "कच्चा आम time से पहले तोड़ लिया, तो कैसा लगेगा?",
+      },
+      recap:
+        "Kai FD mein paise time se pehle nikaal sakte ho, par phir extra kam milta hai. Kuch FD mein beech mein nikaalna allowed nahi hota.",
       asks: [
         {
           show: "Agar beech mein hi paise chahiye ho gaye, toh kya hoga?",
@@ -110,13 +138,15 @@ export const fixedDeposit: Lesson = {
     ["penalty", "kam paise", "kam milega", "kam milenge", "कम पैसे", "कम मिलेगा", "कम मिलेंगे"],
   ],
 
-  // The first "Pata nahi".
+  // When the student doesn't know. He says one of these, then a question:
+  // first an everyday one, then an easier one with the recap on screen.
   dontKnow: {
-    show: "Mujhe bhi nahi pata! Chalo saath mein sochte hain. Tum paise kahan rakhte ho? Gullak mein?",
-    speak: "मुझे भी नहीं पता! चलो साथ में सोचते हैं। तुम पैसे कहाँ रखते हो? गुल्लक में?",
+    first: { show: "Mujhe bhi nahi pata! Chalo saath mein sochte hain.", speak: "मुझे भी नहीं पता! चलो साथ में सोचते हैं।" },
+    again: { show: "Koi baat nahi, aise socho!", speak: "कोई बात नहीं, ऐसे सोचो!" },
+    recap: { show: "Dekho, ek hint mila! Padhke batao na.", speak: "देखो, एक hint मिला! पढ़के बताओ ना।" },
   },
 
-  // After that, he says this and then asks about something else.
+  // If they are still stuck, he leaves it and asks about something else.
   moveOn: { show: "Koi baat nahi, yeh baad mein!", speak: "कोई बात नहीं, यह बाद में!" },
 
   // Used when an answer is off topic and the live line breaks a rule. He says
