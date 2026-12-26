@@ -119,6 +119,16 @@ export const fixedDeposit: Lesson = {
   // After that, he says this and then asks about something else.
   moveOn: { show: "Koi baat nahi, yeh baad mein!", speak: "कोई बात नहीं, यह बाद में!" },
 
+  // Used when an answer is off topic and the live line breaks a rule. He says
+  // one of these and goes back to his question. "start" is for the first one.
+  steer: {
+    back: [
+      { show: "Hehe, tum bhi na!", speak: "हेहे, तुम भी ना!" },
+      { show: "Arre, mazaak chhodo na!", speak: "अरे, मज़ाक छोड़ो ना!" },
+    ],
+    start: { show: "Mujhe toh yeh jaanna hai, FD hoti kya hai?", speak: "मुझे तो यह जानना है, FD होती क्या है?" },
+  },
+
   // How he ends the chat.
   closing: {
     all: {

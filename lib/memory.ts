@@ -11,9 +11,11 @@ export type Memory = {
   asked: string[]; // the ideas he has asked about, in order. "dig:" is a bonus question.
   followUps: number;
   stuck: number; // how many times the student didn't know
+  offTopic: number; // how many answers had nothing to do with the topic
 };
 
 export const MAX_FOLLOW_UPS = 4;
+export const FREE_OFF_TOPIC = 3; // after this, off-topic answers use up follow-ups, so the chat still ends
 const MAX_ASKS = 2; // about one idea, so nobody gets trapped
 
 export function newMemory(lesson: Lesson): Memory {
@@ -23,6 +25,7 @@ export function newMemory(lesson: Lesson): Memory {
     asked: [],
     followUps: 0,
     stuck: 0,
+    offTopic: 0,
   };
 }
 
@@ -50,6 +53,7 @@ export function readMemory(value: unknown, lesson: Lesson): Memory {
     asked: Array.isArray(v.asked) ? v.asked.filter((a) => typeof a === "string").slice(-40) : [],
     followUps: count(v.followUps),
     stuck: count(v.stuck),
+    offTopic: count(v.offTopic),
   };
 }
 

@@ -1,9 +1,9 @@
 // One turn of the chat: mark the answer, choose what to ask, write the line.
 import type { Lesson, Line } from "../lessons/types.ts";
-import { brokenRule, parseReply } from "./checkReply.ts";
-import { REPLY_SCHEMA, SAFETY, systemPrompt, turnPrompt } from "./chiku.ts";
+import { brokenRule, ECHO, onlyQuestion, parseReply } from "./checkReply.ts";
+import { REPLY_SCHEMA, SAFETY, steerPrompt, systemPrompt, turnPrompt } from "./chiku.ts";
 import { markChat } from "./marking.ts";
-import { MAX_FOLLOW_UPS, planNext, type Memory, type Plan } from "./memory.ts";
+import { FREE_OFF_TOPIC, MAX_FOLLOW_UPS, planNext, type Memory, type Plan } from "./memory.ts";
 import type { Ask, Message } from "./sarvam.ts";
 
 export type Kind = "question" | "opening" | "dontKnow" | "done" | "safety";
@@ -42,12 +42,13 @@ export async function takeTurn(
   const changed = marking.marks.some((m, i) => m !== memory.marks[i]);
   memory.marks = marking.marks;
   if (marking.stuck && !changed) return notSure(memory, lesson);
+  if (marking.offTopic && !changed) return steerBack(memory, lesson, ask.write);
 
   const understood = clearNow.length > 0;
   const plan = planNext(memory, lesson, clearNow.map((m) => m.id));
   if (!plan) return finish(memory, lesson, understood);
 
-  const written = await writeLine(memory, plan, understood, lesson, ask.write);
+  const written = await writeLine(memory, turnPrompt(memory, plan, understood), lesson, ask.write);
   if (written === "safety")
     return { line: SAFETY, kind: "safety", understood: false, prepared: true, memory: before };
 
@@ -58,23 +59,47 @@ export async function takeTurn(
 }
 
 /** Every line is checked before Chiku says it. One second chance, then a prepared one. */
-async function writeLine(memory: Memory, plan: Plan, understood: boolean, lesson: Lesson, ask: Ask) {
+async function writeLine(memory: Memory, prompt: string, lesson: Lesson, ask: Ask, askAgain = false) {
   const messages: Message[] = [
     { role: "system", content: systemPrompt(lesson) },
-    { role: "user", content: turnPrompt(memory, plan, understood) },
+    { role: "user", content: prompt },
   ];
+  const check = (line: Line) => brokenRule(line, memory.turns, lesson, askAgain);
   for (let attempt = 0; attempt < 2; attempt++) {
     const raw = await ask(messages, { schema: REPLY_SCHEMA, temperature: 0.7 });
     const reply = parseReply(raw);
     if (reply?.safety) return "safety";
-    const problem = reply ? brokenRule(reply, memory.turns, lesson) : "Reply with the JSON only.";
+    const problem = reply ? check(reply) : "Reply with the JSON only.";
     if (reply && !problem) return { show: reply.show, speak: reply.speak };
+    // If only his opening repeats the student, the question alone is often fine.
+    const question = reply && problem === ECHO ? onlyQuestion(reply) : null;
+    if (question && !check(question)) return question;
     messages.push(
       { role: "assistant", content: raw || "{}" },
       { role: "user", content: `That line can't be used. ${problem} Try again, JSON only.` },
     );
   }
   return null;
+}
+
+/** An off-topic answer: a giggle, and then back to the same question. */
+async function steerBack(memory: Memory, lesson: Lesson, ask: Ask): Promise<TurnResult> {
+  memory.offTopic++;
+  if (memory.offTopic > FREE_OFF_TOPIC && ++memory.followUps > MAX_FOLLOW_UPS) return finish(memory, lesson, false);
+  const last = memory.asked.findLast((a) => !a.startsWith("dig:"));
+  const idea = lesson.ideas.find((i) => i.id === last);
+  const curious = idea?.curious ?? `what ${lesson.title} even is, because they have not told you yet`;
+  const written = await writeLine(memory, steerPrompt(memory, curious), lesson, ask, true);
+  if (written === "safety") return { line: SAFETY, kind: "safety", understood: false, prepared: true, memory };
+
+  const { back, start } = lesson.steer;
+  const opener = back[(memory.offTopic - 1) % back.length];
+  const question = idea ? preparedAsk(memory, { idea, why: "missing" }) : start;
+  const line = written ?? {
+    show: `${opener.show} ${question.show}`,
+    speak: `${opener.speak} ${question.speak}`,
+  };
+  return { line, kind: "question", understood: false, prepared: !written, memory: say(memory, line) };
 }
 
 /** A prepared question that he hasn't used yet in this chat, if there is one. */

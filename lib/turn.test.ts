@@ -40,7 +40,7 @@ test("a chat builds up: shaky, then clear, then a bonus why, then the next idea"
     newMemory(lesson),
     A,
     script(marking({ time: ["shaky", "bank mein paise rakhna"] })).ask,
-    script(line("Achha, mummy bhi! Par gullak mein bhi toh rakh sakte hain. Bank kyun?")).ask,
+    script(line("Achha! Gullak mein bhi toh paise aa jaate hain. Bank kyun?")).ask,
   );
   assert.equal(status(one.memory), "shaky notyet notyet notyet");
   assert.equal(one.understood, false);
@@ -143,6 +143,48 @@ test("saying pata nahi works like the button, but not inside an explanation", ()
     assert.equal(saysDontKnow(yes), true, yes);
   for (const no of ["Pata nahi par shayad bank paise deta hai", "Rate pehle din pata hota hai"])
     assert.equal(saysDontKnow(no), false, no);
+});
+
+test("he does not say the student's words back to them", async () => {
+  const mark = marking({ time: ["shaky", "bank mein paise rakhna"] });
+  const reply = (show: string, speak: string) => JSON.stringify({ show, speak, safety: false });
+
+  // Only the opening repeats them, so he keeps just the question.
+  const trimmed = await answer(
+    newMemory(lesson),
+    A,
+    script(mark).ask,
+    script(reply("Mummy bank mein paise rakhti hain! Par gullak kyun nahi?", "मम्मी बैंक में पैसे रखती हैं! पर गुल्लक क्यों नहीं?")).ask,
+  );
+  assert.equal(trimmed.line.show, "Par gullak kyun nahi?");
+
+  // The question itself repeats them, so he has to try again.
+  const write = script(line("Bank mein paise rakhna kyun zaroori hai?"), line("Achha, aur gullak kyun nahi?"));
+  const again = await answer(newMemory(lesson), A, script(mark).ask, write.ask);
+  assert.match(write.seen[1], /repeated what the student said/);
+  assert.equal(again.line.show, "Achha, aur gullak kyun nahi?");
+});
+
+test("an off-topic answer is steered back, without using up a follow-up", async () => {
+  const off = marking({}, { offTopic: true });
+  const write = script(line("Hehe, woh toh mujhe bhi pata hai! Par FD kya hota hai?"));
+  const one = await answer(newMemory(lesson), "Car ke 4 wheels hote hai", script(off).ask, write.ask);
+  assert.match(one.line.show, /^Hehe.*FD kya hota hai\?$/, "he may ask the same thing again here");
+  assert.match(write.seen[0], /nothing to do with your question/);
+  assert.equal(one.memory.followUps, 0);
+  assert.equal(status(one.memory), "notyet notyet notyet notyet");
+
+  // With no usable line from the model, he still steers back.
+  let { memory } = one;
+  const lines: string[] = [];
+  let kind = "";
+  for (let i = 0; i < 12 && kind !== "done"; i++) {
+    const turn = await answer(memory, "Mera phone blue hai", script(off).ask);
+    ({ memory, kind } = turn);
+    lines.push(turn.line.show);
+  }
+  assert.match(lines[0], /FD hoti kya hai\?$/);
+  assert.equal(kind, "done", "and the chat still ends");
 });
 
 test("safety stops the game", async () => {

@@ -35,7 +35,7 @@ An example we wrote, to show the idea:
 | Who | Says |
 |---|---|
 | Student | "FD matlab bank mein paise rakhna, jaise meri mummy rakhti hain." |
-| Chiku | "Achha, mummy bhi! Par gullak mein bhi toh rakh sakte hain. Bank kyun?" |
+| Chiku | "Achha! Gullak mein bhi toh rakh sakta hoon. Bank kyun?" |
 | Student | "Bank mein ek saal ke liye rakhte hain, phir thode zyada paise milte hain." |
 | Chiku | "Ohhh!" *(writes)* "Par bank apni taraf se zyada paise kyun deta hai?" |
 
@@ -69,7 +69,7 @@ We have not yet compared these marks with a person's. That test is next, and its
 
 ## Chiku's rules are checked, not only requested
 
-Before Chiku says a line that the model wrote, the server checks it in [`lib/checkReply.ts`](lib/checkReply.ts). It must be one question, 20 words or fewer, and not one he has already asked. It must not call the student wrong, or use an answer word such as "interest" before the student has. If a line fails, the model gets one more try. After that, Chiku uses a prepared question about the same idea.
+Before Chiku says a line that the model wrote, the server checks it in [`lib/checkReply.ts`](lib/checkReply.ts). It must be one question, 20 words or fewer, and not one he has already asked. It must not just say the student's own words back to them. It must not call the student wrong, or use an answer word such as "interest" before the student has. If a line fails, the model gets one more try. After that, Chiku uses a prepared question about the same idea.
 
 These are simple word checks, so they catch the common slips and not every possible one.
 
@@ -81,6 +81,7 @@ These are simple word checks, so they catch the common slips and not every possi
 | The student is still thinking | The mic waits 7 seconds when it opened by itself, then switches off. Nothing is sent, and there is no error: "Aaram se socho. Ready ho toh tap karo." |
 | Nothing understood | A nudge to move closer and try again |
 | Background noise, such as a fan | The mic learns how loud the room is, so steady noise is less likely to count as speech |
+| The student jokes or goes off topic | Chiku giggles and slides back to his question. It doesn't use up a follow-up, up to three times |
 | The live words stop or never start | The student just keeps talking. The whole recording is sent at the end instead |
 | Internet drops, or a reply fails | "Phir se bhejo" sends the same answer again, with no need to repeat it |
 | Chiku's voice fails, or the browser blocks sound | His question is still on screen, and "Phir se suno" plays it if the sound was blocked |

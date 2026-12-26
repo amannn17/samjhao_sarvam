@@ -20,5 +20,6 @@ export type Lesson = {
   giveaways: string[][];
   dontKnow: Line;
   moveOn: Line;
+  steer: { back: Line[]; start: Line }; // for off-topic answers
   closing: { all: Line; some: Line; none: Line };
 };

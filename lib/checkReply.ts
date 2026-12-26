@@ -2,6 +2,8 @@ import type { Lesson, Line } from "../lessons/types.ts";
 import { MAX_WORDS } from "./chiku.ts";
 import type { Turn } from "./memory.ts";
 
+export const ECHO = "You repeated what the student said. Leave that out, and only move the chat forward.";
+
 export type ModelReply = Line & { safety: boolean };
 
 /** Read the model's JSON, even if it wrapped it in extra text. */
@@ -46,8 +48,37 @@ function mentions(text: string, phrase: string): boolean {
   return ` ${words(text).join(" ")} `.includes(` ${words(phrase).join(" ")} `);
 }
 
+// Little sounds and words that are fine at the start of any line.
+const REACTIONS = new Set(
+  "achha accha acha arre are haan han hmm hm wah wow oho hehe haha ruko sach sachi pakka theek ek do bas phir ab".split(" "),
+);
+
+/** The line without its opening reaction, if it has one. */
+export function onlyQuestion(line: Line): Line | null {
+  const split = (text: string) => text.split(/(?<=[?!.…।])\s+/);
+  const [show, speak] = [split(line.show), split(line.speak)];
+  if (show.length < 2 || show.length !== speak.length) return null;
+  return { show: show.at(-1)!, speak: speak.at(-1)! };
+}
+
+/** Is he only saying the student's own words back to them? */
+export function echoes(show: string, answer: string): boolean {
+  const line = words(show);
+  const said = ` ${words(answer).join(" ")} `;
+  // Three of their words in a row, anywhere in the line.
+  for (let i = 0; i + 3 <= line.length; i++) {
+    const three = line.slice(i, i + 3);
+    if (three.some((w) => !COMMON.has(w)) && said.includes(` ${three.join(" ")} `)) return true;
+  }
+  // Or an opening made mostly of their words, such as "Mummy wale paise!"
+  const question = lastQuestion(show.toLowerCase());
+  const opening = words(show.slice(0, show.length - question.length)).filter((w) => !COMMON.has(w) && !REACTIONS.has(w));
+  const theirs = opening.filter((w) => said.includes(` ${w} `));
+  return theirs.length > 0 && theirs.length >= opening.length / 2;
+}
+
 /** Return the rule that Chiku broke, or null if the line is fine to say. */
-export function brokenRule(reply: Line, turns: Turn[], lesson: Lesson): string | null {
+export function brokenRule(reply: Line, turns: Turn[], lesson: Lesson, askAgain = false): string | null {
   const show = reply.show.toLowerCase();
   const said = turns.filter((t) => t.who === "student").map((t) => t.text).join(" . ");
   const his = turns.filter((t) => t.who === "chiku").map((t) => t.text);
@@ -62,7 +93,9 @@ export function brokenRule(reply: Line, turns: Turn[], lesson: Lesson): string |
   if (show.split(/\s+/).length > MAX_WORDS) return `Use fewer than ${MAX_WORDS} words.`;
   if (/\b(galat|wrong|incorrect)\b/.test(show)) return "Never say the student is wrong.";
   if (/^o+h{2,}/.test(show)) return 'Do not start with "Ohhh".';
-  if (his.some((line) => sameQuestion(line, show))) return "You already asked that. Ask it in a new way.";
+  if (!askAgain && his.some((line) => sameQuestion(line, show))) return "You already asked that. Ask it in a new way.";
+
+  if (turns.at(-1)?.who === "student" && echoes(reply.show, turns.at(-1)!.text)) return ECHO;
 
   for (const group of lesson.giveaways) {
     const saysIt = group.some((w) => mentions(reply.show, w) || mentions(reply.speak, w));
