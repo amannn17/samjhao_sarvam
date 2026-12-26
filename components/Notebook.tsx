@@ -1,5 +1,6 @@
 // Chiku's notebook. Each idea gets its own page: his question with a "?", the
-// student's words under it in pencil, and blue ink with a tick once it is clear.
+// student's words under it in pencil, and blue ink with a tick once it is clear,
+// with the school-book term beside it.
 // When he explains the topic, he draws it on a page of its own. Then the page flips,
 // so that his question starts on a clean one, and flips back if they need another
 // look. The last page has everything he understood.
@@ -14,7 +15,8 @@ const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 type Props = {
   topic: string;
-  labels: Record<string, string>; // the open question for each idea
+  labels: Record<string, string>; // the open question for each fact
+  terms: Record<string, string | undefined>; // the word for it in school books
   notes: Memory;
   started: boolean; // before that, the page only has the topic
   ended: boolean; // show the last page
@@ -55,7 +57,7 @@ export function Notebook(props: Props) {
 
 const isClear = (m: Mark) => m.status === "clear";
 
-function Page({ topic, labels, notes, started, ended, pencil, drawing, flipping, back }: Props & { flipping?: boolean; back?: boolean }) {
+function Page({ topic, labels, terms, notes, started, ended, pencil, drawing, flipping, back }: Props & { flipping?: boolean; back?: boolean }) {
   const list = useRef<HTMLUListElement | null>(null);
   const clear = notes.marks.filter(isClear);
   // What was already clear is on an earlier page
@@ -67,18 +69,21 @@ function Page({ topic, labels, notes, started, ended, pencil, drawing, flipping,
     if (pencil && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [pencil]);
 
+  const term = ({ id }: Mark) => terms[id] && <span className="term">{terms[id]}</span>;
   const row = (mark: Mark, question: string) =>
     isClear(mark) ? (
       // A new key makes a changed line write itself again
       <li key={mark.id + mark.quote} className="clear">
         <Tick className="sign" />
         <span className="unseen">Samajh aa gaya:</span>
-        <span className="words">{upper(mark.quote)}</span>
+        <span className="words">{upper(mark.quote)}</span>{" "}
+        {term(mark)}
       </li>
     ) : (
       <li key={mark.id}>
         <span className="sign">?</span>
-        <span className="words">{upper(question)}</span>
+        <span className="words">{upper(question)}</span>{" "}
+        {ended && notes.explained && term(mark)}
       </li>
     );
 
@@ -102,7 +107,7 @@ function Page({ topic, labels, notes, started, ended, pencil, drawing, flipping,
         )}
       </h2>
       {started && !drawing && (
-        <ul ref={list}>
+        <ul ref={list} className={ended ? "all" : ""}>
           {rows}
           {pencil?.text && !ended && (
             // Screen readers wait for the finished text

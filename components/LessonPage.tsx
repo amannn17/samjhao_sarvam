@@ -11,6 +11,7 @@ export function LessonPage({ name }: { name: string }) {
       invite={lesson.invite}
       opening={lesson.opening.show}
       labels={Object.fromEntries(lesson.ideas.map((i) => [i.id, i.label.show]))}
+      terms={Object.fromEntries(lesson.ideas.map((i) => [i.id, i.term?.name]))}
       fresh={newMemory(lesson)}
     />
   );

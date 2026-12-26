@@ -1,4 +1,4 @@
-import type { Idea, Lesson, Line } from "../lessons/types.ts";
+import type { Lesson, Line } from "../lessons/types.ts";
 import type { Memory } from "./memory.ts";
 
 // Chiku's voice. Pick another speaker from the Sarvam voices page:
@@ -42,7 +42,7 @@ How you talk:
 - Get straight to the point: ONE short, direct question about the thing you are curious about. No story and no build-up.
 - The whole line is under ${MAX_WORDS} words. 6 to 10 is best.
 - Follow "how_to_say_it", so that your lines don't all sound alike. Do not start two lines the same way.
-- Never ask something you already asked, and never invent things they did not say.
+- Never invent things they did not say.
 - If they asked you something, answer like a child who does not know, then ask your question.
 
 Rules:
@@ -68,32 +68,8 @@ Student, off topic: "Mera phone blue hai."
 Good: {"show": "Hehe, mujhe bhi chahiye! Par bina paani ke paudha kitne din chalega?", "speak": "हेहे, मुझे भी चाहिए! पर बिना पानी के पौधा कितने दिन चलेगा?", "safety": false}`;
 }
 
-// He takes these in turn, so that his lines don't all have the same shape.
-const WAYS = [
-  "One or two words of reaction, then the question.",
-  "No reaction at all. Just ask, the way a child blurts something out.",
-  "Bring back a person or thing they mentioned earlier in the chat, inside your question. If there is none, just ask.",
-];
-
 /** The lines he writes never see the answer, so they can't give it away. */
 const chat = (memory: Memory) => memory.turns.filter((t) => t.who !== "answer");
-
-/** What Chiku gets for one line: the chat, his mood, and what to wonder about. */
-export function askPrompt(memory: Memory, idea: Idea, justUnderstood: boolean): string {
-  const mark = memory.marks.find((m) => m.id === idea.id);
-  const mood = mark?.mistaken
-    ? `Something they said does not add up for you: "${mark.quote}". Do not say it back. Ask how that would really work.`
-    : "You are curious about something new.";
-  const his = memory.turns.filter((t) => t.who === "chiku").length;
-  return JSON.stringify({
-    conversation: chat(memory),
-    how_you_feel: justUnderstood
-      ? `You just understood something new and have already said "Ohhh!", so do not say it again. ${mood}`
-      : `${mood} Do not say "Ohhh".`,
-    how_to_say_it: WAYS[his % WAYS.length],
-    you_are_curious_about: idea.curious,
-  });
-}
 
 /** The student said something that has nothing to do with the topic. */
 export function steerPrompt(memory: Memory, curious: string): string {

@@ -122,10 +122,11 @@ type Props = {
   invite: string; // what he says he wants to learn, before the chat starts
   opening: string;
   labels: Record<string, string>; // the open questions in his notebook
+  terms: Record<string, string | undefined>; // and the school-book words
   fresh: Memory; // a chat that hasn't started
 };
 
-export function TalkScreen({ lesson, topic, invite, opening, labels, fresh }: Props) {
+export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fresh }: Props) {
   const [phase, setPhase] = useState<Phase>("start");
   const [bubble, setBubble] = useState(HELLO);
   const [caption, setCaption] = useState(invite);
@@ -255,6 +256,8 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, fresh }: Pr
       asked.current = reply.text;
 
       setPencil(null);
+      await nameTerms(reply.terms, spoken.terms, signal);
+      if (signal.aborted) return;
       if (reply.explain) await explain(reply.explain, spoken.steps, signal);
       if (signal.aborted) return;
       await sayLine(spoken, signal);
@@ -314,9 +317,23 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, fresh }: Pr
     await wait(700);
   }
 
+  /** The word for what they just explained, while it still stands in his notebook. */
+  async function nameTerms(terms: string[], voices: Sound[], signal: AbortSignal) {
+    for (const [i, text] of terms.entries()) {
+      setPhase("speaking");
+      setFace("grin");
+      setBubble(text);
+      const heard = await player.current!.play(voices[i], setMouth, showTimes);
+      if (signal.aborted) return;
+      await wait(heard ? 250 : 2500); // without his voice, leave time to read
+      if (signal.aborted) return;
+    }
+  }
+
   /** He explains the topic step by step, and draws each step as he says it. */
   async function explain({ whole, steps, drawing }: Explanation, voices: Sound[], signal: AbortSignal) {
     setPhase("speaking");
+    setFace(null);
     setCaption("");
     const last = drawing.length - 1;
     for (const [i, { text, part }] of steps.entries()) {
@@ -549,6 +566,7 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, fresh }: Pr
         <Notebook
           topic={topic}
           labels={labels}
+          terms={terms}
           notes={notes}
           started={phase !== "start"}
           ended={closing}

@@ -5,8 +5,8 @@ import { lessons } from "../lessons/index.ts";
 import { brokenRule, parseReply } from "./checkReply.ts";
 
 const said = "FD matlab bank mein paise rakhna.";
-const check = (show: string, speak = "बैंक क्यों?", student = said, chiku = fixedDeposit.opening.show) =>
-  brokenRule({ show, speak }, [{ who: "chiku", text: chiku }, { who: "student", text: student }], fixedDeposit);
+const check = (show: string, speak = "बैंक क्यों?", student = said) =>
+  brokenRule({ show, speak }, [{ who: "chiku", text: fixedDeposit.opening.show }, { who: "student", text: student }], fixedDeposit);
 
 test("a good question passes", () => {
   assert.equal(check("Woh toh gullak mein bhi rakh sakta hoon. Bank kyun?"), null);
@@ -15,8 +15,8 @@ test("a good question passes", () => {
 
 test("every prepared question passes the same rules, even if the student has said nothing yet", () => {
   for (const lesson of Object.values(lessons))
-    for (const { asks, hint, easy, check: last } of lesson.ideas)
-      for (const line of [hint, last, easy, ...asks])
+    for (const { hint, easy, check: last } of lesson.ideas)
+      for (const line of [hint, last, easy])
         assert.equal(
           brokenRule(line, [{ who: "chiku", text: lesson.opening.show }, { who: "student", text: "Haan" }], lesson),
           null,
@@ -38,12 +38,6 @@ test("giving the answer away is caught, unless the student said it first", () =>
   assert.match(check("Kya bank interest deta hai?")!, /gives the answer/);
   assert.equal(check("Interest kya hota hai?", "इंटरेस्ट क्या होता है?", "Bank interest deta hai"), null);
   assert.equal(check("Karate class ki fees ka kya?"), null);
-});
-
-test("asking the same thing twice is caught, even with a new reaction in front", () => {
-  const before = "Achha! Bank wale paise wapas kab milte hain?";
-  assert.match(check("Arre wah! Paise wapas kab milte hain?", undefined, said, before)!, /already asked/);
-  assert.equal(check("Achha! Bank hi kyun?", undefined, said, before), null);
 });
 
 test("repeating the student is caught, but sharing a word or two is fine", () => {

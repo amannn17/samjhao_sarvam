@@ -27,37 +27,37 @@ Two lessons, each a full spoken conversation: [fixed deposit](https://samjhao-sa
 1. Tap "Shuru karo" and Chiku asks his first question aloud.
 2. When he finishes speaking, the mic opens by itself. The first time, your browser asks if it may use it.
 3. Explain in Hindi, English or a mix. Your words appear in pencil in Chiku's notebook while you speak, with Hindi in its own script, and change to English letters when you finish. The mic stops after 2 seconds of silence, or when you tap it.
-4. Chiku reacts to what you said and stays on one idea until it is settled, with one question at a time. He remembers the whole chat, so he can bring back an example you gave earlier.
-5. When an idea becomes clear he goes "Ohhh!" and writes it in his notebook, **in your own words**, in blue ink with a tick. Then the page flips to his next question.
-6. The last page shows everything at once. He says what he understood and what is still open. If something is, he offers to try it again.
+4. Each lesson has 3 to 5 key facts. Chiku ticks every fact you explain, in any order, and gives you a hint for one that is missing.
+5. When a fact becomes clear he goes "Ohhh!" and writes it in his notebook, **in your own words**, in blue ink with a tick. If you didn't use the proper term for it, he tells you: "Is extra paise ko interest kehte hain."
+6. When you have explained them all, he has understood, and so have you. The last page shows your words and the terms together. If something is still open, he offers to try it again.
 
 An example we wrote, to show the idea:
 
 | Who | Says |
 |---|---|
 | Student | "FD matlab bank mein paise rakhna, jaise meri mummy rakhti hain." |
-| Chiku | "Achha! Gullak mein bhi toh rakh sakta hoon. Bank kyun?" |
-| Student | "Bank mein ek saal ke liye rakhte hain, phir thode zyada paise milte hain." |
-| Chiku | "Ohhh!" *(writes)* "Aur kitne paise milenge, yeh kab pata chalta hai?" |
+| Chiku | "Hmm, thoda aur! Dost ko kitaab di, mahine baad lautana. Bank ko paise diye, toh wapas kab?" |
+| Student | "Ek saal baad, aur thode zyada paise milte hain." |
+| Chiku | "Ohhh!" *(writes)* "Is tay time ko fixed period kehte hain. Is extra paise ko interest kehte hain." |
 
 ### One set of rules for every lesson
 
-What Chiku does next depends only on the reply, never on the topic. The rules are in [`lib/rules.ts`](lib/rules.ts), and each lesson is one file.
+For each key fact there is only one question: **has the student explained it, yes or no?** What Chiku does next depends only on that, never on the topic. The rules are in [`lib/rules.ts`](lib/rules.ts), and each lesson is one file.
 
-| The reply is | Chiku |
+| After an answer | Chiku |
 |---|---|
-| Clear | Goes "Ohhh!", ticks it and moves to the next idea |
-| Partly there, wrong, or "Pata nahi" | Gives the next bit of help, below |
+| Every fact is explained | "Ab mujhe sab samajh aa gaya!" The chat is over |
+| Some facts are missing | Gives one direct hint for a missing fact, then for the next one |
+| The hint wasn't enough | Explains the whole topic once, in one drawing that grows as he talks. Then he asks only about the missing facts |
 | Off topic | Giggles and asks again. No hint is used |
 
-**Stuck?** Tap "Pata nahi", or just say it. A wrong answer gets the same help, and Chiku never says that it was wrong:
+**The right idea counts, even without the right word.** "Baad mein thode zyada paise dete hain" is a full tick. Chiku then says the school-book term once, and writes it next to the student's words.
 
-1. **One direct hint:** "Bank un paison se apna kaam karta hai. Toh badle mein tumhe kya dega?"
-2. **The whole topic, drawn.** If the hint wasn't enough, Chiku explains all of it once, in four short steps. One drawing grows in his notebook as he talks.
-3. **Then he asks about it.** The page flips, so the drawing is out of sight, and he asks about one part at a time. The questions are new situations, to see if you can use the idea and not only repeat it.
-4. **An unexpected answer is not dropped.** He flips back to the drawing, shows the part that matters and asks in an easier way. If that doesn't work either, he tells you the answer, leaves a "?" and asks about the next part. After two like that in a row, he suggests a break.
+**Stuck?** Tap "Pata nahi", or just say it. A wrong or half-right answer gets the same help, and Chiku never says that it was wrong.
 
-Reciting his explanation does not earn a tick, but a short answer that shows the idea does.
+**After the drawing**, the page flips, so it is out of sight, and he asks about new situations, to see if you can use the idea and not only repeat it. If that doesn't work, he flips back, shows the part that matters and asks in an easier way. If that doesn't either, he tells you the answer, leaves a "?" and asks about the next missing fact. After two like that in a row, he suggests a break.
+
+Reciting his explanation does not earn a tick, but a short answer that shows the idea does, even if it is one word.
 
 ### Drawings that arrange themselves
 
@@ -74,29 +74,37 @@ A lesson never places its drawing by hand. It picks a layout and says which icon
 |---|---|---|
 | Saaras (`saaras:v4`), live | Shows the student's words while they speak | `openLiveListening` in [`lib/sarvam.ts`](lib/sarvam.ts), passed on by [`lib/relay.ts`](lib/relay.ts) |
 | Saaras (`saaras:v4`), full recording | Gives the finished text that Chiku goes by. It is told which lesson words to expect, but never the answer words | `transcribe` in [`lib/sarvam.ts`](lib/sarvam.ts) |
-| Sarvam-105B (`sarvam-105b`) | Checks which ideas the student has explained | [`lib/marking.ts`](lib/marking.ts) |
-| Sarvam-105B for conversations (`sarvam-105b-conversations`) | Writes Chiku's next line. It is the same model, tuned for live talk. If it isn't available, `sarvam-105b` takes over | prompt in [`lib/chiku.ts`](lib/chiku.ts), both called from `chat` in [`lib/sarvam.ts`](lib/sarvam.ts) |
+| Prism (`sarvam-prism`) | Answers yes or no for each key fact, with how sure it is | `decide` in [`lib/sarvam.ts`](lib/sarvam.ts), questions in [`lib/marking.ts`](lib/marking.ts) |
+| Sarvam-105B (`sarvam-105b`) | Finds the student's own words for the notebook, and decides when Prism is unsure or fails | [`lib/marking.ts`](lib/marking.ts) |
+| Sarvam-105B for conversations (`sarvam-105b-conversations`) | Writes Chiku's line when the student goes off topic. It is the same model, tuned for live talk. If it isn't available, `sarvam-105b` takes over | prompt in [`lib/chiku.ts`](lib/chiku.ts), both called from `chat` in [`lib/sarvam.ts`](lib/sarvam.ts) |
 | Bulbul (`bulbul:v4-flash`) | Speaks as Chiku, starting while the rest of the line is still being made. A short "Hmm…" plays only if a reply takes long | `speakLive` in [`lib/sarvam.ts`](lib/sarvam.ts) |
 
 ## Fair marking
 
-One model call checks the answer, and a separate one writes Chiku's line. The one that speaks is never told the key ideas, so it has less chance to give them away.
+For each missing fact we ask Prism one yes or no question, and it says how likely "yes" is. Sarvam-105B reads the same chat at the same moment.
 
-The model only suggests marks. Code in [`lib/marking.ts`](lib/marking.ts) then decides:
+| Prism's "yes" | What happens |
+|---|---|
+| 75% or more | It counts |
+| 30% or less | Not yet. Chiku gives a hint |
+| In between, or no answer from Prism | Sarvam-105B decides, and its yes needs a quote that the student really said |
 
-- **Every clear or partly clear mark needs a quote**, and the quote must really be in what the student said. If a tick's quote isn't, the model gets one more try, and then the idea stays open.
+Sarvam says Prism is [sure of itself less often in Indian languages](https://docs.sarvam.ai/api/token-factory/models/sarvam-prism) than in English, so it never decides the unsure ones. Which languages use it is one setting, `PRISM_LANGUAGES` in [`lib/sarvam.ts`](lib/sarvam.ts).
+
+Code in [`lib/marking.ts`](lib/marking.ts) then has the last word:
+
 - **Repeating Chiku's question, or reciting his explanation, does not count.**
-- **A mistaken idea is never clear.** The student gets a hint instead.
-- **A clear idea stays clear**, unless the student later says something wrong about it.
-- Language, accent and grammar are not part of any mark.
+- **A wrong or half-right answer is a "not yet".** The student gets a hint instead.
+- **If the marking itself fails, no hint is used.** The student can send the same answer again.
+- Language, accent, grammar and missing terms are not part of any mark.
 
-The key ideas and what counts as clear are in each lesson's file. [`lessons/fixed-deposit.ts`](lessons/fixed-deposit.ts) was checked against [RBI](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12825) and [NCFE](https://ncfe.org.in/faqs/banking/). [`lessons/water-cycle.ts`](lessons/water-cycle.ts) was checked against [NCERT's Class 6 Science book, chapter 8](https://ncert.nic.in/textbook/pdf/fecu108.pdf).
+The key facts and what counts for each are in the lesson's file. [`lessons/fixed-deposit.ts`](lessons/fixed-deposit.ts) was checked against [RBI](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12825) and [NCFE](https://ncfe.org.in/faqs/banking/). [`lessons/water-cycle.ts`](lessons/water-cycle.ts) was checked against [NCERT's Class 6 Science book, chapter 8](https://ncert.nic.in/textbook/pdf/fecu108.pdf). The key terms are the ones in NCERT books, except "penalty", which comes from the [Class 7 Financial Education Workbook](https://ncfe.org.in/wp-content/uploads/2023/12/Class_7th.pdf).
 
-We have not yet compared these marks with a person's. That test is next, and its real results will go here.
+**The fairness test** is at [/marking-test](https://samjhao-sarvam.vercel.app/marking-test). A person marks [eight answers we made up](lessons/samples.ts), and only then sees what Prism and Sarvam-105B say. We have not run it yet. Its real results will go here.
 
 ## Chiku's rules are checked, not only requested
 
-Before Chiku says a line that the model wrote, the server checks it in [`lib/checkReply.ts`](lib/checkReply.ts). It must be one question, 14 words or fewer, and not one he has already asked. It must not just say the student's own words back to them. It must not call the student wrong, or use an answer word such as "interest" before the student has. If a line fails, the model gets one more try. After that, Chiku uses a prepared question about the same idea.
+Hints, explanations and questions are written by us, in each lesson's file. When the student goes off topic, a model writes the line, and the server checks it in [`lib/checkReply.ts`](lib/checkReply.ts) before Chiku says it. It must be one question of 14 words or fewer. It must not just say the student's own words back to them. It must not call the student wrong, or use an answer word such as "interest" before the student has. If a line fails, the model gets one more try. After that, Chiku uses a prepared line.
 
 These are simple word checks, so they catch the common slips and not every possible one.
 
@@ -136,7 +144,7 @@ To change what Chiku says about the topic, edit its file in [`lessons`](lessons)
 - **Never hold a button.** Holding a button through a long explanation is tiring, and easy to let go of by accident.
 - **The mic invites, and never rushes.** It opens when it is your turn, and waits quietly if you are not ready. Before it stops, it warns you for a second, and speaking again cancels that.
 - **Hands-free, like a real chat.** You tap once to start. After that you and Chiku take turns, and a blue edge shows whenever the mic is on.
-- **One idea, one page.** The notebook starts with only the topic and fills in as you talk, so there is no list of blanks to get through. Small ticks at the top show what he already understands.
+- **One fact, one page.** The notebook starts with only the topic and fills in as you talk, so there is no list of blanks to get through. Small ticks at the top show what he already understands.
 - **Your words appear as you speak.** You can see that you are being heard. The API key stays on the server: the sound passes through it on the way to Sarvam.
 - **Little waiting.** Your recording is already sent while you pause, "Ohhh!" comes before his next line is ready, and the help you may need next is voiced while you talk. Add `?time` to the link to see how long each step took.
 - **"Pata nahi" is always there on the student's turn.** Not knowing is a normal place to start, not an error.
@@ -151,5 +159,5 @@ To change what Chiku says about the topic, edit its file in [`lessons`](lessons)
 
 ## Next
 
-- A fairness test: our own marks on sample answers, compared with Chiku's
+- Run the fairness test, and adjust when Prism decides alone
 - More lessons, and a way to choose one in the app

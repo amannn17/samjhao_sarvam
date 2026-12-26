@@ -5,26 +5,24 @@ import type { Lesson } from "../lessons/types.ts";
 // "answer" is the lesson's own text, which he reads out when they are stuck.
 // Saying it back doesn't count.
 export type Turn = { who: "chiku" | "student" | "answer"; text: string };
-export type Status = "clear" | "shaky" | "notyet";
+export type Status = "clear" | "notyet"; // explained, or not yet
 export type Mark = {
   id: string;
   status: Status;
   quote: string; // the student's own words
-  mistaken: boolean;
-  asked: boolean; // he has asked about this idea
   hinted: boolean; // he has given the hint
   again: boolean; // he has gone back to this part of his explanation
   left: boolean; // left open, with a "?" in his notebook
 };
 export type Memory = {
   turns: Turn[];
-  marks: Mark[]; // one for each idea, in lesson order
-  now: string; // the idea he is on
+  marks: Mark[]; // one for each key fact, in lesson order
+  now: string; // the fact he is on
   explained: boolean; // he has explained the whole topic
-  question: string; // what stands beside the "?" now. Empty: the idea's own label.
-  page: string[]; // ideas in his notebook, in the order they appeared
+  question: string; // what stands beside the "?" now. Empty: the fact's own label.
+  page: string[]; // facts in his notebook, in the order they appeared
   offTopic: number; // off-topic answers in a row
-  leftInRow: number; // ideas left open in a row
+  leftInRow: number; // facts left open in a row
 };
 
 const MAX_TURNS = 80;
@@ -36,8 +34,6 @@ export function newMemory(lesson: Lesson): Memory {
       id,
       status: "notyet",
       quote: "",
-      mistaken: false,
-      asked: false,
       hinted: false,
       again: false,
       left: false,
@@ -73,13 +69,11 @@ export function readMemory(value: unknown, lesson: Lesson): Memory {
     marks: fresh.marks.map((blank) => {
       const m = marks.find((x) => x.id === blank.id);
       if (!m) return blank;
-      const said = (m.status === "clear" || m.status === "shaky") && typeof m.quote === "string" && m.quote.trim();
+      const said = m.status === "clear" && typeof m.quote === "string" && m.quote.trim();
       return {
         id: blank.id,
-        status: said ? (m.status as Status) : "notyet",
+        status: said ? "clear" : "notyet",
         quote: said ? said.slice(0, 300) : "",
-        mistaken: !!said && m.mistaken === true,
-        asked: m.asked === true,
         hinted: m.hinted === true,
         again: m.again === true,
         left: m.left === true,
@@ -100,4 +94,13 @@ export const tooLong = (memory: Memory) => memory.turns.length >= MAX_TURNS - 5;
 export function helpLeft(memory: Memory): "hint" | "explain" | null {
   if (memory.explained) return null;
   return memory.marks.find((m) => m.id === memory.now)?.hinted ? "explain" : "hint";
+}
+
+/** Lower case, no punctuation, single spaces. Used only to compare words. */
+export function plain(text: string): string {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim();
 }

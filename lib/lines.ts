@@ -2,22 +2,22 @@
 // lesson file.
 import type { Lesson, Line } from "../lessons/types.ts";
 import type { Memory } from "./memory.ts";
-import { openIdea } from "./rules.ts";
+import { openFact } from "./rules.ts";
 
 export const LINES = {
   // Before the hint
   firstStuck: { show: "Mujhe bhi nahi pata! Ek hint lete hain.", speak: "मुझे भी नहीं पता! एक hint लेते हैं।" },
   stuck: { show: "Koi baat nahi!", speak: "कोई बात नहीं!" },
   tried: { show: "Hmm, thoda aur!", speak: "हम्म, थोड़ा और!" }, // wrong, or only partly there
+  more: { show: "Ek cheez aur!", speak: "एक चीज़ और!" }, // they have just explained another fact
 
   // Before he explains the whole topic
   explain: { show: "Chalo, poora samajhte hain. Dekho!", speak: "चलो, पूरा समझते हैं। देखो!" },
 
   // Before he goes back to one part of it
   again: { show: "Ruko, yeh wala phir se dekhte hain.", speak: "रुको, यह वाला फिर से देखते हैं।" },
-  almost: { show: "Achha, thoda samjha! Yahan dekho.", speak: "अच्छा, थोड़ा समझा! यहाँ देखो।" }, // half right
 
-  // Before he tells them an answer, and leaves the idea open
+  // Before he tells them an answer, and leaves the fact open
   tell: { show: "Koi baat nahi, main batata hoon.", speak: "कोई बात नहीं, मैं बताता हूँ।" },
 
   // Off topic
@@ -26,7 +26,7 @@ export const LINES = {
     { show: "Arre, mazaak chhodo na!", speak: "अरे, मज़ाक छोड़ो ना!" },
   ],
 
-  // Trying an open idea again
+  // Trying an open fact again
   retry: { show: "Chalo, phir se dekhte hain!", speak: "चलो, फिर से देखते हैं!" },
 } satisfies Record<string, Line | Line[]>;
 
@@ -46,7 +46,7 @@ const COUNT = [
 
 /** An honest ending: what he understood, what is still open, and an offer to try it again. */
 export function closing(memory: Memory, lesson: Lesson, tired: boolean): Line {
-  const open = openIdea(memory);
+  const open = openFact(memory);
   if (!open)
     return {
       show: "Ab mujhe sab samajh aa gaya! Kitna achha samjhaya tumne. Main sabko bataunga!",

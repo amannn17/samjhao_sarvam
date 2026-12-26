@@ -5,7 +5,7 @@ import type { ReplyEvent } from "@/lib/askChiku";
 import { errorCode, fromOurPage } from "@/lib/http";
 import { arrange } from "@/lib/layouts";
 import { newMemory, readMemory, type Memory } from "@/lib/memory";
-import { CHIKU_MODEL, chat, MARKING_MODEL } from "@/lib/sarvam";
+import { CHIKU_MODEL, chat, decide, MARKING_MODEL, PRISM_LANGUAGES } from "@/lib/sarvam";
 import { takeTurn, upNext, type Input, type TurnResult } from "@/lib/turn";
 import { keepVoice, voice } from "@/lib/voice";
 
@@ -45,18 +45,20 @@ export async function POST(req: Request) {
               lesson,
               {
                 mark: (messages, options) => chat(MARKING_MODEL, messages, options),
+                decide: PRISM_LANGUAGES.includes(lesson.language) ? decide : undefined,
                 write: (messages, options) => chat(CHIKU_MODEL, messages, options),
               },
               ({ marks, page }) => send({ understood: { marks, page } }),
             )
           : { line: lesson.opening, kind: "opening", prepared: true, memory: newMemory(lesson) };
-        const { line, kind, hint = false, explain, memory } = turn;
+        const { line, kind, hint = false, terms = [], explain, memory } = turn;
         if (kind !== "done" && kind !== "safety") next = memory;
         send({
           reply: {
             text: line.show,
             kind,
             hint,
+            terms: terms.map((t) => t.show),
             explain: explain
               ? {
                   whole: explain.whole,
@@ -70,7 +72,7 @@ export async function POST(req: Request) {
             memory,
           },
         });
-        await Promise.all([...(explain?.steps ?? []).map((s, i) => say(i, s.line, true)), say("line", line, turn.prepared)]);
+        await Promise.all([...[...terms, ...(explain?.steps ?? []).map((s) => s.line)].map((l, i) => say(i, l, true)), say("line", line, turn.prepared)]);
       } catch (e) {
         send({ error: errorCode(e) });
       }

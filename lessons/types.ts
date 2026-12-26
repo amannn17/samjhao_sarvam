@@ -16,18 +16,25 @@ export type Piece = { red?: boolean } & (
 // - "cycle": three or four steps that go round. Each one gets an arrow to the next.
 export type Layout = "steps" | "cycle";
 
+/** The word for a fact in school books. The student doesn't need it to be right. */
+export type Term = {
+  name: string; // as it stands in Chiku's notebook
+  words: string[]; // if the student or Chiku has said any of these, he doesn't bring it up again
+  line: Line; // how he says it, once they have explained the fact in their own words
+};
+
+// One key fact. The student has either explained it, or not yet.
 export type Idea = {
   id: string;
   label: Line; // the open question in Chiku's notebook, such as "badle mein kya milta hai"
-  idea: string; // the key idea itself. Only the marking sees this, never Chiku.
-  clear: string; // what counts as clear
-  shaky: string; // what is only partly there
-  mistakes: string; // common mix-ups, which must never be marked clear
+  term?: Term;
+  fact: string; // the fact itself. Only the marking sees this, never Chiku.
+  counts: string; // what is enough to show that they get it
+  not: string; // what isn't: vague answers and common mix-ups
   curious: string; // what Chiku wonders about. It must not contain the answer.
-  asks: Line[]; // prepared questions, used if the live one breaks a rule
   hint: Line; // one direct clue, which doesn't give the answer
 
-  // If the hint isn't enough, Chiku explains the whole topic. Each idea is one step
+  // If the hint isn't enough, Chiku explains the whole topic. Each fact is one step
   // of it, and adds its own parts to the same drawing.
   tell: Line; // one short sentence
   sketch: Piece[]; // left to right
@@ -48,6 +55,6 @@ export type Lesson = {
   listenFor: string[]; // helps Saaras hear the lesson's special words
   opening: Line;
   layout: Layout; // of the drawing
-  ideas: Idea[]; // in the order Chiku asks about them
+  ideas: Idea[]; // the 3 to 5 key facts, in the order Chiku asks about them
   giveaways: string[][]; // answer words he must not say before the student does
 };

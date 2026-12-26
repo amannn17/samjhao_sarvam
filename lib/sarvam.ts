@@ -135,6 +135,25 @@ export async function chat(model: string, messages: Message[], { schema, tempera
   }
 }
 
+/** One question for Prism. "noul" is Sarvam's name for yes or no. */
+export type Question =
+  | { type: "noul"; instructions: string; criteria?: { true: string; false: string } }
+  | { type: "choice"; instructions: string; criteria: Record<string, string> };
+type Answer = { noul?: number; choice?: string; probabilities?: Record<string, number> };
+export type Decide = (state: object, questions: Record<string, Question>) => Promise<Record<string, Answer>>;
+
+// The languages Prism decides in. In any other, 105B decides alone.
+export const PRISM_LANGUAGES = ["hi-IN"]; // Hindi, English and a mix
+
+/**
+ * Prism: yes or no, with how likely each is. It writes no text. All questions go
+ * in one request. https://docs.sarvam.ai/api/token-factory/decisions-api
+ */
+export const decide: Decide = async (state, questions) => {
+  const data = await call("/v2/systemone", { model: "sarvam-prism", state, questions }, 3_000); // then 105B decides
+  return data?.answers ?? {};
+};
+
 const voiceRequest = (text: string, language: string) => ({
   text,
   language_code: language,

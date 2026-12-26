@@ -7,9 +7,14 @@ import type { Lesson } from "./types.ts";
 // "speak" is what the voice reads. Hindi words must be in Devanagari and
 // English words in English letters, or the pronunciation suffers.
 //
-// The four ideas were checked on 26 December 2026 against:
+// The three facts were checked on 26 December 2026 against:
 // - RBI's directions on deposits: https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12825
 // - NCFE's banking guide: https://ncfe.org.in/faqs/banking/
+//
+// The key terms are the words in school books:
+// - "fixed period" and "interest": NCERT Social Science, Class 7 Part 2, chapter 8, "Banks and the
+//   Magic of Finance"
+// - "penalty": the CBSE and NCFE Financial Education Workbook, Class 7. NCERT doesn't cover this fact.
 export const fixedDeposit: Lesson = {
   title: "Fixed deposit",
   language: "hi-IN",
@@ -32,23 +37,27 @@ export const fixedDeposit: Lesson = {
 
   layout: "steps",
 
-  // The lines of Chiku's notebook, in order.
+  // The key facts, in order. Explaining all of them means that the student gets the topic.
   ideas: [
     {
       id: "time",
       label: { show: "paise kab tak rakhte hain", speak: "पैसे कब तक रखते हैं" },
-      idea: "You give a bank a sum of money for a fixed length of time.",
-      clear: "Says the money stays with the bank for a set time. An example such as one year counts.",
-      shaky: "Only says that money is kept in a bank, or is vague about the time.",
-      mistakes: "Says an FD is money you put in and take out whenever you like, as its normal use.",
+      term: {
+        name: "Fixed period",
+        words: ["fixed period"],
+        line: { show: "Is tay time ko fixed period kehte hain.", speak: "इस तय time को fixed period कहते हैं।" },
+      },
+      fact: "You give a bank a sum of money for a fixed length of time.",
+      counts: "Says the money stays with the bank for a set time. An example such as one year counts.",
+      not: "Only says that money is kept in a bank, or is vague about the time. Says an FD is money you put in and take out whenever you like, as its normal use.",
       curious: "how this is different from keeping money in a gullak at home",
       hint: {
         show: "Dost ko kitaab di, mahine baad lautana. Bank ko paise diye, toh wapas kab?",
         speak: "दोस्त को किताब दी, महीने बाद लौटाना। Bank को पैसे दिए, तो वापस कब?",
       },
       tell: {
-        show: "Tum bank ko paise dete ho, ek tay time ke liye. Jaise 1 saal.",
-        speak: "तुम bank को पैसे देते हो, एक तय time के लिए। जैसे एक साल।",
+        show: "Tum bank ko paise dete ho, ek fixed period ke liye. Jaise 1 saal.",
+        speak: "तुम bank को पैसे देते हो, एक fixed period के लिए। जैसे एक साल।",
       },
       sketch: [
         { icon: "person", label: "Tum" },
@@ -68,24 +77,18 @@ export const fixedDeposit: Lesson = {
         show: "Mere sau rupaye 1 saal bank ke paas rahenge. Phir wapas milenge.",
         speak: "मेरे सौ रुपये एक साल bank के पास रहेंगे। फिर वापस मिलेंगे।",
       },
-      asks: [
-        {
-          show: "Gullak mein bhi toh paise rakh sakte hain. FD alag kaise hai?",
-          speak: "गुल्लक में भी तो पैसे रख सकते हैं। FD अलग कैसे है?",
-        },
-        {
-          show: "Bank ko paise de diye, toh wapas kab milte hain?",
-          speak: "Bank को पैसे दे दिए, तो वापस कब मिलते हैं?",
-        },
-      ],
     },
     {
       id: "extra",
       label: { show: "badle mein kya milta hai", speak: "बदले में क्या मिलता है" },
-      idea: "The bank pays you extra, called interest, because it can use the money in that time.",
-      clear: "Says you get back more than you put in, or that the bank adds money. The reason is not needed.",
-      shaky: "Only says there is some benefit, or says the word interest without what it means.",
-      mistakes: "Says you pay the bank extra, or that you get back only what you put in.",
+      term: {
+        name: "Interest",
+        words: ["interest", "byaj", "byaaj", "ब्याज"],
+        line: { show: "Is extra paise ko interest kehte hain.", speak: "इस extra पैसे को interest कहते हैं।" },
+      },
+      fact: "The bank pays you extra, called interest, because it can use the money in that time.",
+      counts: "Says you get back more than you put in, or that the bank adds money. The reason is not needed.",
+      not: "Only says there is some benefit, or says the word interest without what it means. Says you pay the bank extra, or that you get back only what you put in.",
       curious: "what the person gets out of leaving their money there",
       hint: {
         show: "Bank un paison se apna kaam karta hai. Toh badle mein tumhe kya dega?",
@@ -114,75 +117,26 @@ export const fixedDeposit: Lesson = {
         show: "Mummy ko apne paise milenge, aur thode extra bhi. Kyunki bank ne unse apna kaam kiya.",
         speak: "मम्मी को अपने पैसे मिलेंगे, और थोड़े extra भी। क्योंकि bank ने उनसे अपना काम किया।",
       },
-      asks: [
-        {
-          show: "Paise bank mein chhod diye. Isse mujhe kya milega?",
-          speak: "पैसे bank में छोड़ दिए। इससे मुझे क्या मिलेगा?",
-        },
-        {
-          show: "Bank paise sambhalta hai, theek hai. Par mera kya fayda?",
-          speak: "Bank पैसे संभालता है, ठीक है। पर मेरा क्या फ़ायदा?",
-        },
-      ],
-    },
-    {
-      id: "rate",
-      label: { show: "kitna milega, kab pata chalta hai", speak: "कितना मिलेगा, कब पता चलता है" },
-      idea: "The rate is usually set at the start, and is usually higher than in an ordinary savings account.",
-      clear: "Says the rate, or how much extra you will get, is decided or known at the start.",
-      shaky: "Only says you get more than in an ordinary account, or is vague about when it is decided.",
-      mistakes: "Says nobody knows until the end how much you will get, or that it is always the same everywhere.",
-      curious: "when the person finds out how much money will come back",
-      hint: {
-        show: "Kiraye ki cycle ka daam pehle batate hain. FD mein kab pata chalta hai?",
-        speak: "किराये की cycle का दाम पहले बताते हैं। FD में कब पता चलता है?",
-      },
-      tell: {
-        show: "Kitna extra milega, yeh aam taur par pehle din hi tay hota hai.",
-        speak: "कितना extra मिलेगा, यह आम तौर पर पहले दिन ही तय होता है।",
-      },
-      sketch: [
-        { icon: "paper" },
-        { text: "Pehle din tay: kitna extra" },
-      ],
-      check: {
-        show: "Maine aaj FD karayi. Mujhe kaise pata chalega ki baad mein kitna milega?",
-        speak: "मैंने आज FD कराई। मुझे कैसे पता चलेगा कि बाद में कितना मिलेगा?",
-      },
-      easy: {
-        show: "Bank is kaagaz par pehle din kya likhta hai?",
-        speak: "Bank इस काग़ज़ पर पहले दिन क्या लिखता है?",
-      },
-      answer: {
-        show: "Bank pehle din hi bata deta hai. Aksar normal account se zyada milta hai.",
-        speak: "Bank पहले दिन ही बता देता है। अक्सर normal account से ज़्यादा मिलता है।",
-      },
-      asks: [
-        {
-          show: "Wapas kitne paise milenge, yeh kab pata chalta hai?",
-          speak: "वापस कितने पैसे मिलेंगे, यह कब पता चलता है?",
-        },
-        {
-          show: "FD aur normal bank khaate mein kya farak hai?",
-          speak: "FD और normal bank खाते में क्या फ़र्क है?",
-        },
-      ],
     },
     {
       id: "early",
       label: { show: "beech mein nikaala toh kya hota hai", speak: "बीच में निकाला तो क्या होता है" },
-      idea: "Taking the money out early is often possible but usually reduces what you earn. Some FDs do not allow it.",
-      clear: "Says that taking it out early means you earn less, or that some FDs do not let you.",
-      shaky: "Only says that you can, or that you should not, without what happens.",
-      mistakes: "Says you lose all your money, or that taking it out early changes nothing.",
+      term: {
+        name: "Penalty",
+        words: ["penalty"],
+        line: { show: "Jo paise kat jaate hain, use penalty kehte hain.", speak: "जो पैसे कट जाते हैं, उसे penalty कहते हैं।" },
+      },
+      fact: "Taking the money out early is often possible but usually reduces what you earn. Some FDs do not allow it.",
+      counts: "Says that taking it out early means you earn less, or that some FDs do not let you.",
+      not: "Only says that you can, or that you should not, without what happens. Says you lose all your money, or that taking it out early changes nothing.",
       curious: "what happens if the person suddenly needs their money before it is time",
       hint: {
         show: "Race beech mein chhodi, toh poora inaam nahi. FD beech mein todi toh?",
         speak: "Race बीच में छोड़ी, तो पूरा इनाम नहीं। FD बीच में तोड़ी तो?",
       },
       tell: {
-        show: "Beech mein nikaalo, toh aksar extra kam milta hai.",
-        speak: "बीच में निकालो, तो अक्सर extra कम मिलता है।",
+        show: "Beech mein nikaalo, toh aksar extra kam milta hai. Ise penalty kehte hain.",
+        speak: "बीच में निकालो, तो अक्सर extra कम मिलता है। इसे penalty कहते हैं।",
       },
       sketch: [
         { text: "Beech mein", red: true },
@@ -203,16 +157,6 @@ export const fixedDeposit: Lesson = {
         show: "Aksar paise mil jaate hain, par extra kam. Kuch FD mein beech mein nikaal hi nahi sakte.",
         speak: "अक्सर पैसे मिल जाते हैं, पर extra कम। कुछ FD में बीच में निकाल ही नहीं सकते।",
       },
-      asks: [
-        {
-          show: "Agar beech mein hi paise chahiye ho gaye, toh kya hoga?",
-          speak: "अगर बीच में ही पैसे चाहिए हो गए, तो क्या होगा?",
-        },
-        {
-          show: "Maan lo mujhe kal hi cycle leni hai. FD wale paise ka kya hoga?",
-          speak: "मान लो मुझे कल ही cycle लेनी है। FD वाले पैसे का क्या होगा?",
-        },
-      ],
     },
   ],
 
@@ -221,8 +165,7 @@ export const fixedDeposit: Lesson = {
   giveaways: [
     ["interest", "byaj", "byaaj", "ब्याज"],
     ["extra", "zyada paise", "zyada paisa", "ज़्यादा पैसे", "ज्यादा पैसे"],
-    ["fixed time", "fixed samay", "tay samay", "तय समय"],
-    ["rate", "रेट"],
+    ["fixed time", "fixed period", "fixed samay", "tay samay", "तय समय"],
     ["penalty", "kam paise", "kam milega", "kam milenge", "कम पैसे", "कम मिलेगा", "कम मिलेंगे"],
   ],
 };

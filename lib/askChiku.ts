@@ -16,22 +16,23 @@ export type Reply = {
   text: string;
   kind: Kind;
   hint: boolean;
-  explain: Explanation | null; // said and drawn before his line
+  terms: string[]; // the words for what they just explained. Said first
+  explain: Explanation | null; // then this is said and drawn, before his line
   memory: Memory;
 };
 /** One line of the response. The server sends these in this order. */
 export type ReplyEvent =
   | { understood: Understood }
   | { reply: Reply }
-  | { voice: number | "line"; part: string | null } // a step's number, or his line. null: that voice is complete
+  | { voice: number | "line"; part: string | null } // a number: the terms, then the steps. null: that voice is complete
   | { error: string };
 
-export type Spoken = { reply: Reply; line: Sound; steps: Sound[] };
+export type Spoken = { reply: Reply; line: Sound; terms: Sound[]; steps: Sound[] };
 
 export async function askChiku(lesson: string, body: object, signal: AbortSignal, onUnderstood: (now: Understood) => void): Promise<Spoken> {
   const line = new Sound();
-  const steps: Sound[] = [];
-  const voiceOf = (which: number | "line") => (which === "line" ? line : (steps[which] ??= new Sound()));
+  const first: Sound[] = [];
+  const voiceOf = (which: number | "line") => (which === "line" ? line : (first[which] ??= new Sound()));
   const timed = AbortSignal.any ? AbortSignal.any([signal, AbortSignal.timeout(60_000)]) : signal;
 
   let res: Response;
@@ -63,8 +64,9 @@ export async function askChiku(lesson: string, body: object, signal: AbortSignal
           const event = JSON.parse(json) as ReplyEvent;
           if ("understood" in event) onUnderstood(event.understood);
           else if ("reply" in event) {
-            event.reply.explain?.steps.forEach((_, i) => voiceOf(i));
-            resolve({ reply: event.reply, line, steps });
+            const { terms, explain } = event.reply;
+            const all = [...terms, ...(explain?.steps ?? [])].map((_, i) => voiceOf(i));
+            resolve({ reply: event.reply, line, terms: all.slice(0, terms.length), steps: all.slice(terms.length) });
           }
           else if ("error" in event) throw new Error(event.error);
           else if (event.part === null) voiceOf(event.voice).end();
@@ -74,7 +76,7 @@ export async function askChiku(lesson: string, body: object, signal: AbortSignal
       throw new Error("failed"); // only matters if his line never came
     };
     read().catch((e: Error) => {
-      for (const voice of [line, ...steps]) voice.end();
+      for (const voice of [line, ...first]) voice.end();
       const known = /^[a-z_]+$/.test(e.message);
       reject(new Error(known ? e.message : navigator.onLine ? "failed" : "offline"));
     });

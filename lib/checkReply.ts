@@ -24,25 +24,10 @@ export function parseReply(raw: string): ModelReply | null {
 const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
 const lastQuestion = (text: string) => text.split(/(?<=[?!.…])\s+/).findLast((s) => s.endsWith("?")) ?? "";
 
-// Small words that most questions share, so they don't show that two are the same.
+// Small words that most lines share, so they don't show that he is repeating the student.
 const COMMON = new Set(
   "kya kyun kyu kaise kab hai hain ho hota hoti hote toh to par aur mein me ka ke ki ko se na bhi hi yeh woh main mujhe".split(" "),
 );
-function topic(line: string): Set<string> {
-  const all = words(lastQuestion(line));
-  const main = all.filter((w) => !COMMON.has(w));
-  return new Set(main.length ? main : all);
-}
-
-/** Two questions count as the same if most of their main words match. */
-function sameQuestion(a: string, b: string): boolean {
-  const one = topic(a);
-  const two = topic(b);
-  if (!one.size || !two.size) return false;
-  const shared = [...one].filter((w) => two.has(w)).length;
-  return shared / Math.min(one.size, two.size) >= 0.75 && shared / Math.max(one.size, two.size) >= 0.6;
-}
-
 /** Whole words only, so "rate" is not found inside "karate". */
 function mentions(text: string, phrase: string): boolean {
   return ` ${words(text).join(" ")} `.includes(` ${words(phrase).join(" ")} `);
@@ -78,10 +63,9 @@ export function echoes(show: string, answer: string): boolean {
 }
 
 /** Return the rule that Chiku broke, or null if the line is fine to say. */
-export function brokenRule(reply: Line, turns: Turn[], lesson: Lesson, askAgain = false): string | null {
+export function brokenRule(reply: Line, turns: Turn[], lesson: Lesson): string | null {
   const show = reply.show.toLowerCase();
   const said = turns.filter((t) => t.who === "student").map((t) => t.text).join(" . ");
-  const his = turns.filter((t) => t.who === "chiku").map((t) => t.text);
 
   if (!show || !reply.speak) return "The line was empty.";
   if (/[\u0900-\u097F]/.test(reply.show)) return '"show" must use English letters only.';
@@ -93,7 +77,6 @@ export function brokenRule(reply: Line, turns: Turn[], lesson: Lesson, askAgain 
   if (show.split(/\s+/).length > MAX_WORDS) return `Use fewer than ${MAX_WORDS} words.`;
   if (/\b(galat|wrong|incorrect)\b/.test(show)) return "Never say the student is wrong.";
   if (/^o+h{2,}/.test(show)) return 'Do not start with "Ohhh".';
-  if (!askAgain && his.some((line) => sameQuestion(line, show))) return "You already asked that. Ask it in a new way.";
 
   if (turns.at(-1)?.who === "student" && echoes(reply.show, turns.at(-1)!.text)) return ECHO;
 

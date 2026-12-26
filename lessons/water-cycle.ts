@@ -2,7 +2,7 @@ import type { Lesson } from "./types.ts";
 
 // See fixed-deposit.ts for how "show" and "speak" are written.
 //
-// The four ideas were checked on 26 December 2026 against NCERT's Class 6 Science
+// The four facts and the key terms were checked on 26 December 2026 against NCERT's Class 6 Science
 // book, Curiosity, chapter 8, "A Journey through States of Water":
 // https://ncert.nic.in/textbook/pdf/fecu108.pdf
 export const waterCycle: Lesson = {
@@ -25,18 +25,22 @@ export const waterCycle: Lesson = {
     {
       id: "up",
       label: { show: "dhoop mein paani kahan jaata hai", speak: "धूप में पानी कहाँ जाता है" },
-      idea: "Heat from the sun turns water into vapour, which rises into the air. The water does not disappear.",
-      clear: "Says the water becomes vapour, steam or gas, or that it goes up into the air. An example such as drying clothes counts if it says where the water goes.",
-      shaky: "Only says that the sun heats water or that things dry, without where the water goes.",
-      mistakes: "Says the water is finished or gone for ever, or that it only happens when water boils.",
+      term: {
+        name: "Evaporation",
+        words: ["evaporation", "evaporate", "vashpikaran", "वाष्पीकरण"],
+        line: { show: "Paani ke bhaap banne ko evaporation kehte hain.", speak: "पानी के भाप बनने को evaporation कहते हैं।" },
+      },
+      fact: "Heat from the sun turns water into vapour, which rises into the air. The water does not disappear.",
+      counts: "Says the water becomes vapour, steam or gas, or that it goes up into the air. An example such as drying clothes counts if it says where the water goes.",
+      not: "Only says that the sun heats water or that things dry, without where the water goes. Says the water is finished or gone for ever, or that it only happens when water boils.",
       curious: "where the water goes when wet things dry in the sun",
       hint: {
         show: "Garam chai se kuch upar uthta hai. Dhoop mein paani ka kya hoga?",
         speak: "गरम चाय से कुछ ऊपर उठता है। धूप में पानी का क्या होगा?",
       },
       tell: {
-        show: "Dhoop se paani bhaap banta hai, aur hawa mein upar uthta hai.",
-        speak: "धूप से पानी भाप बनता है, और हवा में ऊपर उठता है।",
+        show: "Dhoop se paani bhaap banke upar uthta hai. Ise evaporation kehte hain.",
+        speak: "धूप से पानी भाप बनके ऊपर उठता है। इसे evaporation कहते हैं।",
       },
       sketch: [{ icon: "sun", red: true }, { icon: "sea" }, { text: "Dhoop aur paani" }, { arrow: "steam" }],
       check: {
@@ -51,32 +55,26 @@ export const waterCycle: Lesson = {
         show: "Kapdon ka paani bhaap banke hawa mein chala gaya. Khatam nahi hua!",
         speak: "कपड़ों का पानी भाप बनके हवा में चला गया। ख़त्म नहीं हुआ!",
       },
-      asks: [
-        {
-          show: "Sadak ka paani dhoop mein gayab ho jaata hai. Kahan jaata hai?",
-          speak: "सड़क का पानी धूप में ग़ायब हो जाता है। कहाँ जाता है?",
-        },
-        {
-          show: "Dhoop paani ke saath karti kya hai?",
-          speak: "धूप पानी के साथ करती क्या है?",
-        },
-      ],
     },
     {
       id: "cloud",
       label: { show: "baadal kaise bante hain", speak: "बादल कैसे बनते हैं" },
-      idea: "High up the air is cool, so the vapour turns into tiny drops of water. Many of them together make a cloud.",
-      clear: "Says the vapour cools high up, or that it turns back into small drops, and that this makes clouds.",
-      shaky: "Only says that water goes up and becomes a cloud, without the cooling or the drops.",
-      mistakes: "Says clouds are smoke or cotton, or that heat high up makes them.",
+      term: {
+        name: "Condensation",
+        words: ["condensation", "condense", "sanghanan", "संघनन"],
+        line: { show: "Bhaap ke boond banne ko condensation kehte hain.", speak: "भाप के बूँद बनने को condensation कहते हैं।" },
+      },
+      fact: "High up the air is cool, so the vapour turns into tiny drops of water. Many of them together make a cloud.",
+      counts: "Says the vapour cools high up, or that it turns back into small drops, and that this makes clouds.",
+      not: "Only says that water goes up and becomes a cloud, without the cooling or the drops. Says clouds are smoke or cotton, or that heat high up makes them.",
       curious: "what a cloud is really made of",
       hint: {
         show: "Fridge ki bottle bahar se geeli ho jaati hai. Toh aasmaan mein kya hoga?",
         speak: "Fridge की bottle बाहर से गीली हो जाती है। तो आसमान में क्या होगा?",
       },
       tell: {
-        show: "Upar thandi hawa mein bhaap se nanhi boondein banti hain. Yahi baadal hai.",
-        speak: "ऊपर ठंडी हवा में भाप से नन्ही बूँदें बनती हैं। यही बादल है।",
+        show: "Upar thand mein bhaap se nanhi boondein banti hain. Yeh condensation hai, aur yahi baadal hai.",
+        speak: "ऊपर ठंड में भाप से नन्ही बूँदें बनती हैं। यह condensation है, और यही बादल है।",
       },
       sketch: [{ icon: "cloud" }, { text: "Thandi hawa", red: true }],
       check: {
@@ -91,24 +89,13 @@ export const waterCycle: Lesson = {
         show: "Baadal paani ki nanhi boondon se bana hai. Isliye haath geela hua.",
         speak: "बादल पानी की नन्ही बूँदों से बना है। इसलिए हाथ गीला हुआ।",
       },
-      asks: [
-        {
-          show: "Baadal rui jaise dikhte hain. Asli mein kis cheez ke bane hain?",
-          speak: "बादल रुई जैसे दिखते हैं। असली में किस चीज़ के बने हैं?",
-        },
-        {
-          show: "Aasmaan mein itne saare baadal aate kahan se hain?",
-          speak: "आसमान में इतने सारे बादल आते कहाँ से हैं?",
-        },
-      ],
     },
     {
       id: "rain",
       label: { show: "baarish kab girti hai", speak: "बारिश कब गिरती है" },
-      idea: "The tiny drops join into bigger ones. When they get too heavy, they fall as rain.",
-      clear: "Says the drops join, grow or get heavy, and so they fall.",
-      shaky: "Only says that rain comes from clouds, without why it falls.",
-      mistakes: "Says it rains because clouds crash into each other or tear open.",
+      fact: "The tiny drops join into bigger ones. When they get too heavy, they fall as rain.",
+      counts: "Says the drops join, grow or get heavy, and so they fall.",
+      not: "Only says that rain comes from clouds, without why it falls. Says it rains because clouds crash into each other or tear open.",
       curious: "why it does not rain every time there are clouds",
       hint: {
         show: "Thaila bharte jao, toh ek waqt haath se chhoot jaata hai. Baadal mein?",
@@ -131,24 +118,13 @@ export const waterCycle: Lesson = {
         show: "Abhi boondein chhoti aur halki hain. Judkar bhaari hongi, tab girengi.",
         speak: "अभी बूँदें छोटी और हल्की हैं। जुड़कर भारी होंगी, तब गिरेंगी।",
       },
-      asks: [
-        {
-          show: "Baadal toh aksar dikhte hain. Phir har baar baarish kyun nahi hoti?",
-          speak: "बादल तो अक्सर दिखते हैं। फिर हर बार बारिश क्यों नहीं होती?",
-        },
-        {
-          show: "Paani itni der upar tika raha. Phir achanak neeche kyun aaya?",
-          speak: "पानी इतनी देर ऊपर टिका रहा। फिर अचानक नीचे क्यों आया?",
-        },
-      ],
     },
     {
       id: "back",
       label: { show: "baarish ka paani phir kahan jaata hai", speak: "बारिश का पानी फिर कहाँ जाता है" },
-      idea: "Rain water flows back to rivers, lakes, the ground and the sea, and then goes up again. It keeps going round.",
-      clear: "Says the water goes back to a river, lake, sea or the ground and that it can rise again, or says in any words that it all repeats.",
-      shaky: "Only says that the water falls on the ground or flows away.",
-      mistakes: "Says rain water is used up, or that every rain is made of brand new water.",
+      fact: "Rain water flows back to rivers, lakes, the ground and the sea, and then goes up again. It keeps going round.",
+      counts: "Says the water goes back to a river, lake, sea or the ground and that it can rise again, or says in any words that it all repeats.",
+      not: "Only says that the water falls on the ground or flows away. Says rain water is used up, or that every rain is made of brand new water.",
       curious: "what happens to all the water after it has rained",
       hint: {
         show: "Gali ka paani behkar kahin jama hota hai. Wahan phir dhoop nikli, toh?",
@@ -171,21 +147,11 @@ export const waterCycle: Lesson = {
         show: "Haan! Wahi paani baar baar upar jaata hai, aur baarish bankar lautta hai.",
         speak: "हाँ! वही पानी बार बार ऊपर जाता है, और बारिश बनकर लौटता है।",
       },
-      asks: [
-        {
-          show: "Itna paani zameen par gira. Uske baad woh kahan jaata hai?",
-          speak: "इतना पानी ज़मीन पर गिरा। उसके बाद वह कहाँ जाता है?",
-        },
-        {
-          show: "Itni baarish ke baad bhi baadal khatam kyun nahi hote?",
-          speak: "इतनी बारिश के बाद भी बादल ख़त्म क्यों नहीं होते?",
-        },
-      ],
     },
   ],
 
   giveaways: [
-    ["bhaap", "bhap", "vapour", "vapor", "steam", "evaporation", "भाप"],
+    ["bhaap", "bhap", "vapour", "vapor", "steam", "evaporation", "condensation", "भाप"],
     ["thanda", "thandi", "thande", "thandak", "ठंडा", "ठंडी", "ठंडे", "ठंडक"],
     ["boond", "boondein", "boonden", "boondon", "drops", "बूँद", "बूंद", "बूँदें", "बूंदें", "बूँदों", "बूंदों"],
     ["bhaari", "heavy", "भारी"],
