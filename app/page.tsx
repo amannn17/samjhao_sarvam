@@ -1,15 +1,6 @@
-import { TalkScreen } from "@/components/TalkScreen";
-import { lesson } from "@/lessons";
-import { newMemory } from "@/lib/memory";
+import { LessonPage } from "@/components/LessonPage";
+import { FIRST } from "@/lessons";
 
 export default function Page() {
-  return (
-    <TalkScreen
-      topic={lesson.title}
-      invite={lesson.invite}
-      opening={lesson.opening.show}
-      labels={Object.fromEntries(lesson.ideas.map((i) => [i.id, i.label.show]))}
-      fresh={newMemory(lesson)}
-    />
-  );
+  return <LessonPage name={FIRST} />;
 }

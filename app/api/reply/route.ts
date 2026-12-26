@@ -1,8 +1,9 @@
 import { after } from "next/server";
-import { lesson } from "@/lessons";
+import { lessonOf } from "@/lessons";
 import type { Line } from "@/lessons/types";
 import type { ReplyEvent } from "@/lib/askChiku";
 import { errorCode, fromOurPage } from "@/lib/http";
+import { arrange } from "@/lib/layouts";
 import { newMemory, readMemory, type Memory } from "@/lib/memory";
 import { CHIKU_MODEL, chat, MARKING_MODEL } from "@/lib/sarvam";
 import { takeTurn, upNext, type Input, type TurnResult } from "@/lib/turn";
@@ -14,6 +15,7 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   if (!fromOurPage(req)) return Response.json({ error: "forbidden" }, { status: 403 });
 
+  const lesson = lessonOf(req);
   const body = await req.json().catch(() => null);
   const said = typeof body?.said === "string" ? body.said.trim().slice(0, 1500) : "";
   const input: Input | null = said ? { said } : body?.retry === true ? { retry: true } : body?.dontKnow === true ? { dontKnow: true } : null;
@@ -62,7 +64,7 @@ export async function POST(req: Request) {
                     text: s.line.show,
                     part: s.part ? lesson.ideas.findIndex((i) => i.id === s.part) : null,
                   })),
-                  drawing: lesson.ideas.map((i) => i.sketch),
+                  drawing: arrange(lesson),
                 }
               : null,
             memory,

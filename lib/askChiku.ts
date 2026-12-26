@@ -1,6 +1,6 @@
 // Sends the student's answer and reads Chiku's reply as it is made: first that
 // an idea has become clear, then his line, then his voice in small pieces.
-import type { SketchPart } from "../lessons/types";
+import type { Part } from "./layouts";
 import type { Memory } from "./memory";
 import type { Kind } from "./turn";
 import { Sound } from "./sound";
@@ -10,7 +10,7 @@ export type Understood = Pick<Memory, "marks" | "page">;
 export type Explanation = {
   whole: boolean; // draw it all, step by step. Otherwise go back to one part of it.
   steps: { text: string; part: number | null }[];
-  drawing: SketchPart[][];
+  drawing: Part[][];
 };
 export type Reply = {
   text: string;
@@ -28,7 +28,7 @@ export type ReplyEvent =
 
 export type Spoken = { reply: Reply; line: Sound; steps: Sound[] };
 
-export async function askChiku(body: object, signal: AbortSignal, onUnderstood: (now: Understood) => void): Promise<Spoken> {
+export async function askChiku(lesson: string, body: object, signal: AbortSignal, onUnderstood: (now: Understood) => void): Promise<Spoken> {
   const line = new Sound();
   const steps: Sound[] = [];
   const voiceOf = (which: number | "line") => (which === "line" ? line : (steps[which] ??= new Sound()));
@@ -36,7 +36,7 @@ export async function askChiku(body: object, signal: AbortSignal, onUnderstood: 
 
   let res: Response;
   try {
-    res = await fetch("/api/reply", {
+    res = await fetch(`/api/reply?lesson=${lesson}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

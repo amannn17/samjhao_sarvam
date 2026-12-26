@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fixedDeposit } from "../lessons/fixed-deposit.ts";
+import { lessons } from "../lessons/index.ts";
 import { brokenRule, parseReply } from "./checkReply.ts";
 
 const said = "FD matlab bank mein paise rakhna.";
@@ -13,9 +14,14 @@ test("a good question passes", () => {
 });
 
 test("every prepared question passes the same rules, even if the student has said nothing yet", () => {
-  for (const { asks, hint, easy, check: last } of fixedDeposit.ideas)
-    for (const line of [hint, last, easy, ...asks])
-      assert.equal(check(line.show, line.speak, "Haan"), null, line.show);
+  for (const lesson of Object.values(lessons))
+    for (const { asks, hint, easy, check: last } of lesson.ideas)
+      for (const line of [hint, last, easy, ...asks])
+        assert.equal(
+          brokenRule(line, [{ who: "chiku", text: lesson.opening.show }, { who: "student", text: "Haan" }], lesson),
+          null,
+          line.show,
+        );
 });
 
 test("two questions, no question and long lines are caught", () => {

@@ -1,4 +1,4 @@
-import { lesson } from "@/lessons";
+import { lessonOf } from "@/lessons";
 import { errorResponse, fromOurPage } from "@/lib/http";
 import { transcribe } from "@/lib/sarvam";
 
@@ -15,6 +15,7 @@ export async function POST(req: Request) {
   if (!audio.size || audio.size > MAX_BYTES)
     return Response.json({ error: "bad_request" }, { status: 400 });
 
+  const lesson = lessonOf(req);
   try {
     return Response.json({ transcript: await transcribe(audio, lesson.language, lesson.listenFor) });
   } catch (e) {

@@ -30,6 +30,8 @@ export const fixedDeposit: Lesson = {
     speak: "FD क्या होता है? समझाओ ना!",
   },
 
+  layout: "steps",
+
   // The lines of Chiku's notebook, in order.
   ideas: [
     {
@@ -49,11 +51,10 @@ export const fixedDeposit: Lesson = {
         speak: "तुम bank को पैसे देते हो, एक तय time के लिए। जैसे एक साल।",
       },
       sketch: [
-        { icon: "person", x: 36, y: 108, label: "Tum" },
-        { icon: "bank", x: 270, y: 108, label: "Bank" },
-        { arrow: [70, 90, 224, 90], bend: 18 },
-        { icon: "coin", x: 147, y: 46 },
-        { icon: "clock", x: 147, y: 112, label: "1 saal" },
+        { icon: "person", label: "Tum" },
+        { arrow: "coin" },
+        { icon: "bank", label: "Bank" },
+        { icon: "clock", label: "1 saal" },
       ],
       check: {
         show: "Maan lo maine aaj sau rupaye FD mein daale. Ab aage kya hoga?",
@@ -95,11 +96,11 @@ export const fixedDeposit: Lesson = {
         speak: "Time पूरा होने पर पैसे वापस मिलते हैं, थोड़े extra के साथ। इसे interest कहते हैं।",
       },
       sketch: [
-        { arrow: [224, 160, 70, 160], bend: -18 },
-        { icon: "coin", x: 100, y: 202 },
-        { text: "+", x: 125, y: 208, red: true },
-        { icon: "coin", x: 150, y: 202, red: true },
-        { text: "thoda extra", x: 214, y: 208, red: true },
+        { text: "Wapas:" },
+        { icon: "coin" },
+        { text: "+", red: true },
+        { icon: "coin", red: true },
+        { text: "thoda extra", red: true },
       ],
       check: {
         show: "Meri mummy ne FD karayi. Time poora hone par unhe kya milega, aur kyun?",
@@ -141,9 +142,8 @@ export const fixedDeposit: Lesson = {
         speak: "कितना extra मिलेगा, यह आम तौर पर पहले दिन ही तय होता है।",
       },
       sketch: [
-        { icon: "paper", x: 296, y: 26, red: true },
-        { text: "Pehle din tay:", x: 222, y: 20, red: true },
-        { text: "kitna extra", x: 222, y: 40, red: true },
+        { icon: "paper" },
+        { text: "Pehle din tay: kitna extra" },
       ],
       check: {
         show: "Maine aaj FD karayi. Mujhe kaise pata chalega ki baad mein kitna milega?",
@@ -185,11 +185,11 @@ export const fixedDeposit: Lesson = {
         speak: "बीच में निकालो, तो अक्सर extra कम मिलता है।",
       },
       sketch: [
-        { text: "Beech mein", x: 44, y: 254, red: true },
-        { arrow: [92, 248, 132, 248], red: true },
-        { icon: "cross", x: 150, y: 248, red: true },
-        { icon: "coin", x: 184, y: 248 },
-        { text: "extra kam", x: 242, y: 254, red: true },
+        { text: "Beech mein", red: true },
+        { arrow: null, red: true },
+        { icon: "cross", red: true },
+        { icon: "coin" },
+        { text: "extra kam", red: true },
       ],
       check: {
         show: "Meri FD ek saal ki hai. Chhe mahine mein hi paise nikaal loon, toh?",

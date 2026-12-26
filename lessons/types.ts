@@ -1,14 +1,20 @@
+import type { Icon } from "../lib/icons.ts";
+
 // "show" is what appears on screen. "speak" is what the voice reads.
 export type Line = { show: string; speak: string };
 
-export type Icon = "person" | "bank" | "coin" | "clock" | "paper" | "cross";
-
-// Parts of a simple picture, on a page 320 wide and 268 high. Drawn in this order.
-export type SketchPart = { red?: boolean } & (
-  | { icon: Icon; x: number; y: number; label?: string }
-  | { arrow: [fromX: number, fromY: number, toX: number, toY: number]; bend?: number }
-  | { text: string; x: number; y: number }
+// One thing in Chiku's drawing. He draws in blue, or red for what matters most.
+// The layout decides where everything goes: see lib/layouts.ts.
+export type Piece = { red?: boolean } & (
+  | { icon: Icon; label?: string }
+  | { text: string }
+  | { arrow: Icon | null } // and what travels along it, if anything
 );
+
+// How the drawing is arranged:
+// - "steps": up to four rows, from top to bottom.
+// - "cycle": three or four steps that go round. Each one gets an arrow to the next.
+export type Layout = "steps" | "cycle";
 
 export type Idea = {
   id: string;
@@ -24,7 +30,7 @@ export type Idea = {
   // If the hint isn't enough, Chiku explains the whole topic. Each idea is one step
   // of it, and adds its own parts to the same drawing.
   tell: Line; // one short sentence
-  sketch: SketchPart[];
+  sketch: Piece[]; // left to right
 
   // Then he asks about it.
   check: Line; // a new situation, not the same words again
@@ -41,6 +47,7 @@ export type Lesson = {
   avoid: string;
   listenFor: string[]; // helps Saaras hear the lesson's special words
   opening: Line;
+  layout: Layout; // of the drawing
   ideas: Idea[]; // in the order Chiku asks about them
   giveaways: string[][]; // answer words he must not say before the student does
 };

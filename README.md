@@ -22,7 +22,7 @@ Samjhao is for students aged about 11 to 17, learning alone on a shared or low-c
 
 ## What works today
 
-One lesson, fixed deposit, as a full spoken conversation.
+Two lessons, each a full spoken conversation: [fixed deposit](https://samjhao-sarvam.vercel.app) and the [water cycle](https://samjhao-sarvam.vercel.app/water-cycle).
 
 1. Tap "Shuru karo" and Chiku asks his first question aloud.
 2. When he finishes speaking, the mic opens by itself. The first time, your browser asks if it may use it.
@@ -59,6 +59,15 @@ What Chiku does next depends only on the reply, never on the topic. The rules ar
 
 Reciting his explanation does not earn a tick, but a short answer that shows the idea does.
 
+### Drawings that arrange themselves
+
+A lesson never places its drawing by hand. It picks a layout and says which icons and words belong to each step, and [`lib/layouts.ts`](lib/layouts.ts) finds a place for everything. All lessons share the 25 icons in [`lib/icons.ts`](lib/icons.ts), so every drawing looks like Chiku's.
+
+| Layout | How it looks | Used by |
+|---|---|---|
+| `steps` | Up to four rows, from top to bottom | Fixed deposit |
+| `cycle` | Three or four steps that go round, back to the first | Water cycle |
+
 ## Sarvam products
 
 | Product | What it does here | Where |
@@ -71,7 +80,7 @@ Reciting his explanation does not earn a tick, but a short answer that shows the
 
 ## Fair marking
 
-One model call checks the answer, and a separate one writes Chiku's line. The one that speaks is never told the four ideas, so it has less chance to give them away.
+One model call checks the answer, and a separate one writes Chiku's line. The one that speaks is never told the key ideas, so it has less chance to give them away.
 
 The model only suggests marks. Code in [`lib/marking.ts`](lib/marking.ts) then decides:
 
@@ -81,7 +90,7 @@ The model only suggests marks. Code in [`lib/marking.ts`](lib/marking.ts) then d
 - **A clear idea stays clear**, unless the student later says something wrong about it.
 - Language, accent and grammar are not part of any mark.
 
-The key ideas and what counts as clear are in [`lessons/fixed-deposit.ts`](lessons/fixed-deposit.ts), checked against [RBI](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12825) and [NCFE](https://ncfe.org.in/faqs/banking/).
+The key ideas and what counts as clear are in each lesson's file. [`lessons/fixed-deposit.ts`](lessons/fixed-deposit.ts) was checked against [RBI](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12825) and [NCFE](https://ncfe.org.in/faqs/banking/). [`lessons/water-cycle.ts`](lessons/water-cycle.ts) was checked against [NCERT's Class 6 Science book, chapter 8](https://ncert.nic.in/textbook/pdf/fecu108.pdf).
 
 We have not yet compared these marks with a person's. That test is next, and its real results will go here.
 
@@ -120,7 +129,7 @@ Open http://localhost:3000. The live words need Vercel's connection: use `npx ve
 
 Checks: `npm test`, `npm run typecheck` and `npm run build`.
 
-To change what Chiku says about the topic, edit [`lessons/fixed-deposit.ts`](lessons/fixed-deposit.ts). What he says in every lesson is in [`lib/lines.ts`](lib/lines.ts). To change his voice, edit `VOICE` in [`lib/chiku.ts`](lib/chiku.ts).
+To change what Chiku says about the topic, edit its file in [`lessons`](lessons). To add a topic, write a file like those and list it in [`lessons/index.ts`](lessons/index.ts). Its name there becomes its link. What he says in every lesson is in [`lib/lines.ts`](lib/lines.ts). To change his voice, edit `VOICE` in [`lib/chiku.ts`](lib/chiku.ts).
 
 ## Design decisions
 
@@ -143,4 +152,4 @@ To change what Chiku says about the topic, edit [`lessons/fixed-deposit.ts`](les
 ## Next
 
 - A fairness test: our own marks on sample answers, compared with Chiku's
-- More lessons
+- More lessons, and a way to choose one in the app

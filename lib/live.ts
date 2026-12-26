@@ -23,13 +23,13 @@ export type Live = {
   cancel: () => void;
 };
 
-export function startLive(ctx: AudioContext, source: AudioNode, onWords: (words: string) => void): Live | null {
+export function startLive(lesson: string, ctx: AudioContext, source: AudioNode, onWords: (words: string) => void): Live | null {
   if (!loaded) return null; // too late to catch the first words, so skip this turn
   let node: AudioWorkletNode;
   let line: WebSocket;
   try {
     node = new AudioWorkletNode(ctx, "live-audio");
-    line = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/live`);
+    line = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/live?lesson=${lesson}`);
   } catch {
     return null;
   }

@@ -117,6 +117,7 @@ const SideButton = ({ label, onTap, children }: { label: string; onTap: () => vo
 );
 
 type Props = {
+  lesson: string; // its name in the link
   topic: string;
   invite: string; // what he says he wants to learn, before the chat starts
   opening: string;
@@ -124,7 +125,7 @@ type Props = {
   fresh: Memory; // a chat that hasn't started
 };
 
-export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
+export function TalkScreen({ lesson, topic, invite, opening, labels, fresh }: Props) {
   const [phase, setPhase] = useState<Phase>("start");
   const [bubble, setBubble] = useState(HELLO);
   const [caption, setCaption] = useState(invite);
@@ -192,7 +193,7 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
   }
 
   const listenTo = async (audio: Blob, signal: AbortSignal) =>
-    (await post<{ transcript: string }>("/api/listen", audio, signal)).transcript;
+    (await post<{ transcript: string }>(`/api/listen?lesson=${lesson}`, audio, signal)).transcript;
 
   /** The student has paused. Send what they said so far, in case that was all of it. */
   function listenEarly(soFar: () => Promise<Blob | null>) {
@@ -242,7 +243,7 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
     };
     try {
       let party: Promise<void> | undefined;
-      const spoken = await askChiku({ ...input, memory: memory.current }, signal, (now) => {
+      const spoken = await askChiku(lesson, { ...input, memory: memory.current }, signal, (now) => {
         thought();
         party = celebrate(now, signal);
       });
@@ -354,11 +355,11 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
     let note = MESSAGES.no_voice;
     let heard = false;
     try {
-      const { reply, line } = await askChiku({ opening: true }, signal, () => {});
+      const { reply, line } = await askChiku(lesson, { opening: true }, signal, () => {});
       if (signal.aborted) return;
       memory.current = reply.memory;
       // His short sounds load while he talks. Without them he just thinks quietly.
-      post<Record<keyof Sounds, string | null>>("/api/sounds", {}, signal).then(
+      post<Record<keyof Sounds, string | null>>(`/api/sounds?lesson=${lesson}`, {}, signal).then(
         ({ wow, thinking }) => (sounds.current = { wow: wow ? Sound.from(wow) : null, thinking: thinking ? Sound.from(thinking) : null }),
         () => {},
       );
@@ -417,7 +418,7 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
         },
         patience,
         (ctx, source) => {
-          live = startLive(ctx, source, (text) => setPencil({ text, live: true }));
+          live = startLive(lesson, ctx, source, (text) => setPencil({ text, live: true }));
           hangUp.current = () => live?.cancel();
         },
       );
