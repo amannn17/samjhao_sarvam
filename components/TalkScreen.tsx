@@ -1,19 +1,36 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Chiku, type Mouth, type Pose } from "./Chiku";
 import { MicButton } from "./MicButton";
 import { Notebook } from "./Notebook";
 import { Player } from "@/lib/player";
-import { MAX_SECONDS, startRecording, type Recording } from "@/lib/recorder";
+import type { Mark, Memory } from "@/lib/memory";
+import { MAX_SECONDS, PATIENCE_MS, startRecording, wakeMeter, type Recording } from "@/lib/recorder";
 
-type Phase = "start" | "greeting" | "ready" | "opening-mic" | "listening" | "thinking" | "speaking" | "stopped";
-type Reply = { text: string; kind: "question" | "opening" | "dontKnow" | "safety"; audio: string | null };
+type Phase = "start" | "greeting" | "ready" | "opening-mic" | "listening" | "thinking" | "reacting" | "speaking" | "done" | "stopped";
+type Reply = {
+  text: string;
+  kind: "question" | "opening" | "dontKnow" | "done" | "safety";
+  understood: boolean; // an idea has just become clear
+  memory: Memory;
+  audio: string | null;
+};
+type Sounds = { wow: string | null; thinking: string[] };
 
 const HELLO = "Hi! Main Chiku.";
 const START_HINT = "Mujhe FD samajhna hai. Sikhaoge?";
-const HINT = "Apne words mein bolo. Hindi, English, sab chalega.";
+const HINT = "Mic khul raha hai. Phone pooche toh allow karo.";
 const NEXT_HINT = "Ab tum batao. Apne words mein.";
+
+// Shown at the end, by how many ideas became clear. Never as a score.
+const DONE = [
+  "Jab mann kare, phir se samjhana.",
+  "Chiku ko ek cheez samajh aa gayi!",
+  "Chiku ko do cheezein samajh aa gayi!",
+  "Chiku ko teen cheezein samajh aa gayi!",
+  "Chiku ko sab samajh aa gaya!",
+];
 
 const MESSAGES: Record<string, string> = {
   not_started: "Aaram se socho. Ready ho toh tap karo.",
@@ -39,6 +56,8 @@ const MIC_ERRORS: Record<string, string> = {
   OverconstrainedError: "mic_missing",
   NotSupportedError: "mic_unsupported",
 };
+
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** A tiny buzz on phones that support it. */
 const buzz = () => navigator.vibrate?.(15);
@@ -68,81 +87,125 @@ async function post<T>(url: string, body: Blob | object, signal: AbortSignal): P
   return data as T;
 }
 
-export function TalkScreen({ title, opening }: { title: string; opening: string }) {
+export function TalkScreen({ title, opening, ideas }: { title: string; opening: string; ideas: number }) {
   const [phase, setPhase] = useState<Phase>("start");
   const [bubble, setBubble] = useState(HELLO);
   const [caption, setCaption] = useState(START_HINT);
   const [mouth, setMouth] = useState<Mouth>("closed");
-  const [grin, setGrin] = useState(false);
   const [fading, setFading] = useState(false); // the mic is about to stop by itself
   const [retry, setRetry] = useState<(() => void) | null>(null);
   const [lastVoice, setLastVoice] = useState<string | null>(null); // for "Phir se suno"
 
+  const [face, setFace] = useState<Pose | null>(null); // a reaction, over his usual pose
+  const [marks, setMarks] = useState<Mark[]>([]);
+
   const asked = useRef(opening); // Chiku's latest question
+  const memory = useRef<Memory | null>(null); // the chat so far, sent with each answer
+  const sounds = useRef<Sounds>({ wow: null, thinking: [] });
+  const handsFree = useRef(true); // the mic opens by itself, unless it had a problem
   const recording = useRef<Recording | null>(null);
   const player = useRef<Player | null>(null);
   const run = useRef(new AbortController()); // cancelled when the student starts over
   const bars = useRef<HTMLSpanElement | null>(null);
 
-  const unlockSound = () => (player.current ??= new Player()).unlock();
+  const unlockSound = () => {
+    (player.current ??= new Player()).unlock();
+    wakeMeter();
+  };
 
-  const fail = useCallback((code: string, again?: () => void) => {
+  function fail(code: string, again?: () => void) {
     setPhase("ready");
+    setFace(null);
     setBubble(asked.current);
     setCaption(MESSAGES[code] ?? MESSAGES.failed);
     setRetry(again ? () => again : null);
-  }, []);
+  }
 
-  const getReply = useCallback(
-    async (input: { transcript: string } | { dontKnow: true }) => {
-      const { signal } = run.current;
-      setRetry(null);
-      setPhase("thinking");
-      setBubble("Hmm… ruko, sochne do.");
-      setCaption("transcript" in input ? `“${input.transcript}”` : "“Pata nahi”");
-      try {
-        const reply = await post<Reply>("/api/reply", { ...input, asked: asked.current }, signal);
-        if (signal.aborted) return;
-        asked.current = reply.text;
-        setLastVoice(reply.kind === "safety" ? null : reply.audio);
-        setBubble(reply.text);
-        setGrin(reply.kind === "dontKnow");
-        setPhase("speaking");
-        const heard = reply.audio ? await player.current!.play(reply.audio, setMouth) : false;
-        if (signal.aborted) return;
-        setGrin(false);
-        if (reply.kind === "safety") {
-          setPhase("stopped");
-          setCaption("");
-        } else {
-          setPhase("ready");
-          setCaption(heard ? NEXT_HINT : reply.audio ? MESSAGES.sound_blocked : MESSAGES.no_voice);
-        }
-      } catch (e) {
-        if (!signal.aborted) fail((e as Error).message, () => getReply(input));
-      }
-    },
-    [fail],
-  );
+  /** Resolves once his short "Hmm…" is over, so that it never cuts into his answer. */
+  function startThinking(caption: string, aloud: boolean): Promise<unknown> {
+    setRetry(null);
+    setPhase("thinking");
+    setBubble("Hmm… ruko, sochne do.");
+    setCaption(caption);
+    const { thinking } = sounds.current;
+    if (!aloud || !thinking.length) return Promise.resolve();
+    return player.current!.play(thinking[Math.floor(Math.random() * thinking.length)], setMouth);
+  }
 
-  const sendAudio = useCallback(
-    async (audio: Blob) => {
-      const { signal } = run.current;
-      setRetry(null);
-      setPhase("thinking");
-      setBubble("Hmm… ruko, sochne do.");
-      setCaption("");
-      try {
-        const { transcript } = await post<{ transcript: string }>("/api/listen", audio, signal);
-        if (signal.aborted) return;
-        if (transcript) await getReply({ transcript });
-        else fail("silent");
-      } catch (e) {
-        if (!signal.aborted) fail((e as Error).message, () => sendAudio(audio));
+  async function sendAudio(audio: Blob) {
+    const { signal } = run.current;
+    const hum = startThinking("", true);
+    try {
+      const { transcript } = await post<{ transcript: string }>("/api/listen", audio, signal);
+      if (signal.aborted) return;
+      if (transcript) await getReply({ said: transcript }, hum);
+      else fail("silent");
+    } catch (e) {
+      if (!signal.aborted) fail((e as Error).message, () => sendAudio(audio));
+    }
+  }
+
+  async function getReply(input: { said: string } | { dontKnow: true }, humming?: Promise<unknown>) {
+    const { signal } = run.current;
+    const caption = "said" in input ? `“${input.said}”` : "“Pata nahi”";
+    const hum = humming ?? startThinking(caption, "said" in input);
+    setCaption(caption);
+    try {
+      const reply = await post<Reply>("/api/reply", { ...input, memory: memory.current }, signal);
+      await hum;
+      if (signal.aborted) return;
+      memory.current = reply.memory;
+      asked.current = reply.text;
+      if (reply.understood) await celebrate(reply.memory.marks, signal);
+      else setMarks(reply.memory.marks);
+      if (signal.aborted) return;
+
+      setLastVoice(reply.kind === "safety" ? null : reply.audio);
+      setBubble(reply.text);
+      const happy = reply.kind === "done" || (reply.kind === "dontKnow" && reply.memory.stuck === 1);
+      setFace(happy ? "grin" : null);
+      setPhase("speaking");
+      const heard = reply.audio ? await player.current!.play(reply.audio, setMouth) : false;
+      if (signal.aborted) return;
+      setFace(null);
+      if (reply.kind === "safety") {
+        setPhase("stopped");
+        setCaption("");
+      } else if (reply.kind === "done") {
+        setPhase("done");
+        setCaption(DONE[reply.memory.marks.filter((m) => m.status === "clear").length] ?? DONE[0]);
+      } else {
+        await yourTurn(heard ? NEXT_HINT : reply.audio ? MESSAGES.sound_blocked : MESSAGES.no_voice, heard);
       }
-    },
-    [fail, getReply],
-  );
+    } catch (e) {
+      if (!signal.aborted) fail((e as Error).message, () => getReply(input));
+    }
+  }
+
+  /** An idea has just become clear: "Ohhh!", then he writes it down. */
+  async function celebrate(next: Mark[], signal: AbortSignal) {
+    setPhase("reacting");
+    setFace("wow");
+    setBubble("Ohhh!");
+    const { wow } = sounds.current;
+    await Promise.all([wait(900), wow && player.current!.play(wow, setMouth)]);
+    if (signal.aborted) return;
+    setMarks(next);
+    setFace("write");
+    setBubble("Ruko, likh leta hoon!");
+    await wait(1300);
+  }
+
+  /** Chiku has finished, so the mic opens by itself. */
+  async function yourTurn(caption: string, heard: boolean) {
+    const { signal } = run.current;
+    setPhase("ready");
+    setCaption(caption);
+    if (!heard || !handsFree.current || document.hidden) return;
+    setPhase("opening-mic");
+    await wait(250); // let his voice fade out of the room first
+    if (!signal.aborted) await openMic(PATIENCE_MS);
+  }
 
   // Browsers only allow sound after a tap, so "Shuru karo" lets Chiku speak first.
   async function begin() {
@@ -152,14 +215,19 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
     setPhase("greeting");
     setCaption("");
     let note = MESSAGES.no_voice;
+    let heard = false;
     try {
       const reply = await post<Reply>("/api/reply", { opening: true }, signal);
       if (signal.aborted) return;
+      memory.current = reply.memory;
+      // His short sounds load while he talks. Without them he just thinks quietly.
+      post<Sounds>("/api/sounds", {}, signal).then((s) => (sounds.current = s), () => {});
       setBubble(reply.text);
       setLastVoice(reply.audio);
       if (reply.audio) {
         setPhase("speaking");
-        note = (await player.current!.play(reply.audio, setMouth)) ? HINT : MESSAGES.sound_blocked;
+        heard = await player.current!.play(reply.audio, setMouth);
+        note = heard ? HINT : MESSAGES.sound_blocked;
       }
     } catch (e) {
       const code = (e as Error).message;
@@ -168,61 +236,73 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
     if (signal.aborted) return;
     // Even without his voice, the question shows and the student can carry on.
     setBubble(opening);
-    setPhase("ready");
-    setCaption(note);
+    await yourTurn(note, heard);
   }
 
-  async function tapMic() {
+  function tapMic() {
     unlockSound();
     buzz();
-    if (phase === "listening") {
-      recording.current?.stop();
-      return;
-    }
+    if (phase === "listening") recording.current?.stop();
+    else openMic();
+  }
+
+  async function openMic(patience?: number) {
     const { signal } = run.current;
     setRetry(null);
     setPhase("opening-mic");
     try {
-      const rec = await startRecording((result) => {
-        recording.current = null;
-        if (signal.aborted) return;
-        if (result.kind === "audio") sendAudio(result.audio);
-        else fail(result.kind === "silent" ? "silent" : "not_started");
-      }, setFading);
+      const rec = await startRecording(
+        (result) => {
+          recording.current = null;
+          if (signal.aborted) return;
+          if (result.kind === "audio") sendAudio(result.audio);
+          else fail(result.kind === "silent" ? "silent" : "not_started");
+        },
+        setFading,
+        patience,
+      );
       if (signal.aborted) {
         rec.cancel();
         return;
       }
       recording.current = rec;
+      handsFree.current = true;
       setPhase("listening");
       setCaption("Sun raha hoon. Aaram se bolo.");
     } catch (e) {
       if (signal.aborted) return;
       console.warn("Mic problem:", (e as Error).name);
+      handsFree.current = false; // wait for a tap next time
       fail(MIC_ERRORS[(e as Error).name] ?? "mic_busy");
     }
   }
 
+  function dropRecording() {
+    recording.current?.cancel();
+    recording.current = null;
+  }
+
   async function sayAgain(voice: string) {
+    unlockSound();
+    dropRecording();
     const { signal } = run.current;
     setPhase("speaking");
     const heard = await player.current!.play(voice, setMouth);
-    if (signal.aborted) return;
-    setPhase("ready");
-    setCaption(heard ? NEXT_HINT : MESSAGES.sound_blocked);
+    if (!signal.aborted) await yourTurn(heard ? NEXT_HINT : MESSAGES.sound_blocked, heard);
   }
 
   function startOver() {
     run.current.abort();
     run.current = new AbortController();
-    recording.current?.cancel();
-    recording.current = null;
+    dropRecording();
     player.current?.stop();
     asked.current = opening;
+    memory.current = null;
     setPhase("start");
     setBubble(HELLO);
     setCaption(START_HINT);
-    setGrin(false);
+    setFace(null);
+    setMarks([]);
     setMouth("closed");
     setRetry(null);
     setLastVoice(null);
@@ -253,15 +333,7 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
     return leave;
   }, []);
 
-  const pose: Pose = grin
-    ? "grin"
-    : phase === "listening"
-      ? "listen"
-      : phase === "thinking"
-        ? "think"
-        : phase === "speaking"
-          ? "speak"
-          : "wait";
+  const poses: Partial<Record<Phase, Pose>> = { listening: "listen", thinking: "think", speaking: "speak", done: "grin" };
 
   const micLabel: Record<Phase, string> = {
     start: "Shuru karo",
@@ -270,7 +342,9 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
     "opening-mic": "Mic khul raha hai",
     listening: fading ? "Bas? Bhej raha hoon…" : "Ho gaya? Tap karo",
     thinking: "Chiku soch raha hai",
+    reacting: "Chiku likh raha hai",
     speaking: "Chiku bol raha hai",
+    done: "Phir se samjhao",
     stopped: "Khel ruk gaya hai",
   };
 
@@ -286,13 +360,13 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
       </header>
 
       <div className="stage">
-        <Chiku pose={pose} mouth={mouth} />
+        <Chiku pose={face ?? poses[phase] ?? "wait"} mouth={mouth} />
         <p className={`bubble ${bubble.length > 58 ? "long" : ""}`} aria-live="polite">
           {bubble}
         </p>
       </div>
 
-      <Notebook />
+      <Notebook lines={ideas} marks={marks} />
 
       <div className="controls">
         <p className="caption" role="status">
@@ -311,7 +385,7 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
               Phir se bhejo
             </button>
           )}
-          {phase === "ready" && !retry && lastVoice && (
+          {((phase === "ready" && !retry) || phase === "listening") && lastVoice && (
             <button type="button" className="pill" onClick={() => sayAgain(lastVoice)}>
               <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
                 <path d="M2 7 H6 L11 3 V17 L6 13 H2 Z" fill="currentColor" />
@@ -332,8 +406,7 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
               className="pill"
               onClick={() => {
                 unlockSound();
-                recording.current?.cancel();
-                recording.current = null;
+                dropRecording();
                 getReply({ dontKnow: true });
               }}
             >
@@ -342,11 +415,11 @@ export function TalkScreen({ title, opening }: { title: string; opening: string 
           )}
         </div>
         <MicButton
-          state={phase === "start" || phase === "ready" || phase === "listening" ? phase : "busy"}
+          state={phase === "done" ? "start" : phase === "start" || phase === "ready" || phase === "listening" ? phase : "busy"}
           invite={phase === "start" || (phase === "ready" && !retry)}
           fading={fading}
           label={micLabel[phase]}
-          onTap={phase === "start" ? begin : tapMic}
+          onTap={phase === "start" ? begin : phase === "done" ? startOver : tapMic}
           barsRef={bars}
         />
       </div>

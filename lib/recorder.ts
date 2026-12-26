@@ -5,6 +5,8 @@ export const MAX_SECONDS = 25; // Sarvam accepts up to 30 seconds per request
 // How long the student can be quiet before the mic stops itself.
 // Raise this if people get cut off while they are still thinking.
 export const SILENCE_MS = 3000;
+// When the mic opens by itself, they get longer to start talking.
+export const PATIENCE_MS = 7000;
 const WARN_MS = 1000; // the "about to send" cue shows for this long before that
 
 export type Result =
@@ -14,39 +16,41 @@ export type Result =
 
 export type Recording = { stop: () => void; cancel: () => void; level: () => number };
 
-export async function startRecording(
-  onDone: (result: Result) => void,
-  onFading: (fading: boolean) => void,
-): Promise<Recording> {
-  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined")
-    throw new DOMException("No microphone support", "NotSupportedError");
+// One audio meter for the whole visit. iPhones only start it inside a tap, and
+// later the mic opens without one, so it is kept and used again.
+let ctx: AudioContext | null = null;
 
-  // iPhones only start this inside the tap, so it comes before asking for the mic.
-  let ctx: AudioContext | null = null;
+/** Call this inside every tap. */
+export function wakeMeter() {
   try {
-    ctx = new AudioContext();
+    ctx ??= new AudioContext();
     ctx.resume().catch(() => {});
   } catch {
     // Without it there are no moving bars or automatic stop. Tapping still works.
   }
+}
 
-  let stream: MediaStream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-    });
-  } catch (e) {
-    ctx?.close().catch(() => {});
-    throw e;
-  }
+export async function startRecording(
+  onDone: (result: Result) => void,
+  onFading: (fading: boolean) => void,
+  patience = SILENCE_MS,
+): Promise<Recording> {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined")
+    throw new DOMException("No microphone support", "NotSupportedError");
 
+  wakeMeter(); // before asking for the mic, while the tap still counts
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+  });
+
+  let source: MediaStreamAudioSourceNode | null = null;
   let analyser: AnalyserNode | null = null;
   let watcher: ReturnType<typeof setInterval> | undefined;
   const release = () => {
     clearInterval(watcher);
     stream.getTracks().forEach((t) => t.stop());
-    ctx?.close().catch(() => {});
-    ctx = analyser = null;
+    source?.disconnect();
+    source = analyser = null;
   };
 
   let recorder: MediaRecorder;
@@ -57,10 +61,15 @@ export async function startRecording(
     throw e;
   }
 
-  if (ctx) {
-    analyser = ctx.createAnalyser();
-    analyser.fftSize = 2048;
-    ctx.createMediaStreamSource(stream).connect(analyser);
+  try {
+    if (ctx) {
+      source = ctx.createMediaStreamSource(stream);
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      source.connect(analyser);
+    }
+  } catch {
+    analyser = null; // no automatic stop, but tapping still works
   }
   const samples = new Float32Array(2048);
   /** Average loudness right now, from 0 to 1. */
@@ -97,13 +106,17 @@ export async function startRecording(
   recorder.start();
 
   watcher = setInterval(
-    watchForSilence(loudness, {
-      onFading,
-      onQuiet: (spoke) => {
-        if (!spoke) ending = "notStarted";
-        stop();
+    watchForSilence(
+      loudness,
+      {
+        onFading,
+        onQuiet: (spoke) => {
+          if (!spoke) ending = "notStarted";
+          stop();
+        },
       },
-    }),
+      patience,
+    ),
     100,
   );
 
@@ -124,6 +137,7 @@ export async function startRecording(
 export function watchForSilence(
   loudness: () => number,
   on: { onFading: (fading: boolean) => void; onQuiet: (spoke: boolean) => void },
+  patience = SILENCE_MS, // how long to wait for the first word
   now: () => number = () => performance.now(),
 ) {
   const started = now();
@@ -156,7 +170,7 @@ export function watchForSilence(
 
     const shouldFade = spoke && quiet >= SILENCE_MS - WARN_MS;
     if (shouldFade !== fading) on.onFading((fading = shouldFade));
-    if (quiet >= SILENCE_MS) {
+    if (quiet >= (spoke ? SILENCE_MS : patience)) {
       done = true;
       on.onQuiet(spoke);
     }

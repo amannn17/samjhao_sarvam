@@ -4,16 +4,18 @@ import { fixedDeposit } from "../lessons/fixed-deposit.ts";
 import { brokenRule, parseReply } from "./checkReply.ts";
 
 const said = "FD matlab bank mein paise rakhna.";
-const check = (show: string, speak = "बैंक क्यों?", student = said) =>
-  brokenRule({ show, speak }, student, fixedDeposit);
+const check = (show: string, speak = "बैंक क्यों?", student = said, chiku = fixedDeposit.opening.show) =>
+  brokenRule({ show, speak }, [{ who: "chiku", text: chiku }, { who: "student", text: student }], fixedDeposit);
 
 test("a good question passes", () => {
   assert.equal(check("Woh toh gullak mein bhi rakh sakta hoon. Bank kyun?"), null);
   assert.equal(check("Bank? Gullak mein kyun nahi rakhte?"), null);
 });
 
-test("the prepared backup line passes the same rules", () => {
-  assert.equal(brokenRule(fixedDeposit.backup, said, fixedDeposit), null);
+test("every prepared question passes the same rules, even if the student has said nothing yet", () => {
+  for (const { asks, dig } of fixedDeposit.ideas)
+    for (const line of [...asks, ...(dig ? [dig.ask] : [])])
+      assert.equal(check(line.show, line.speak, "Haan"), null, line.show);
 });
 
 test("two questions, no question and long lines are caught", () => {
@@ -29,6 +31,17 @@ test("calling the student wrong is caught", () => {
 test("giving the answer away is caught, unless the student said it first", () => {
   assert.match(check("Kya bank interest deta hai?")!, /gives the answer/);
   assert.equal(check("Interest kya hota hai?", "इंटरेस्ट क्या होता है?", "Bank interest deta hai"), null);
+  assert.equal(check("Karate class ki fees ka kya?"), null);
+});
+
+test("asking the same thing twice is caught, even with a new reaction in front", () => {
+  const before = "Achha! Bank wale paise wapas kab milte hain?";
+  assert.match(check("Arre wah! Paise wapas kab milte hain?", undefined, said, before)!, /already asked/);
+  assert.equal(check("Achha! Bank mein paise kyun rakhte hain?", undefined, said, before), null);
+});
+
+test("Ohhh is kept for the moment an idea becomes clear", () => {
+  assert.match(check("Ohhh! Bank kyun?")!, /Ohhh/);
 });
 
 test("the wrong script is caught", () => {

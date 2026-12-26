@@ -1,5 +1,6 @@
 import type { Lesson, Line } from "../lessons/types.ts";
 import { MAX_WORDS } from "./chiku.ts";
+import type { Turn } from "./memory.ts";
 
 export type ModelReply = Line & { safety: boolean };
 
@@ -18,10 +19,38 @@ export function parseReply(raw: string): ModelReply | null {
   }
 }
 
+const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+const lastQuestion = (text: string) => text.split(/(?<=[?!.…])\s+/).findLast((s) => s.endsWith("?")) ?? "";
+
+// Small words that most questions share, so they don't show that two are the same.
+const COMMON = new Set(
+  "kya kyun kyu kaise kab hai hain ho hota hoti hote toh to par aur mein me ka ke ki ko se na bhi hi yeh woh main mujhe".split(" "),
+);
+function topic(line: string): Set<string> {
+  const all = words(lastQuestion(line));
+  const main = all.filter((w) => !COMMON.has(w));
+  return new Set(main.length ? main : all);
+}
+
+/** Two questions count as the same if most of their main words match. */
+function sameQuestion(a: string, b: string): boolean {
+  const one = topic(a);
+  const two = topic(b);
+  if (!one.size || !two.size) return false;
+  const shared = [...one].filter((w) => two.has(w)).length;
+  return shared / Math.min(one.size, two.size) >= 0.75 && shared / Math.max(one.size, two.size) >= 0.6;
+}
+
+/** Whole words only, so "rate" is not found inside "karate". */
+function mentions(text: string, phrase: string): boolean {
+  return ` ${words(text).join(" ")} `.includes(` ${words(phrase).join(" ")} `);
+}
+
 /** Return the rule that Chiku broke, or null if the line is fine to say. */
-export function brokenRule(reply: Line, studentSaid: string, lesson: Lesson): string | null {
+export function brokenRule(reply: Line, turns: Turn[], lesson: Lesson): string | null {
   const show = reply.show.toLowerCase();
-  const said = studentSaid.toLowerCase();
+  const said = turns.filter((t) => t.who === "student").map((t) => t.text).join(" . ");
+  const his = turns.filter((t) => t.who === "chiku").map((t) => t.text);
 
   if (!show || !reply.speak) return "The line was empty.";
   if (/[\u0900-\u097F]/.test(reply.show)) return '"show" must use English letters only.';
@@ -32,11 +61,13 @@ export function brokenRule(reply: Line, studentSaid: string, lesson: Lesson): st
   if (questions.length > 1) return "Ask only one question.";
   if (show.split(/\s+/).length > MAX_WORDS) return `Use fewer than ${MAX_WORDS} words.`;
   if (/\b(galat|wrong|incorrect)\b/.test(show)) return "Never say the student is wrong.";
+  if (/^o+h{2,}/.test(show)) return 'Do not start with "Ohhh".';
+  if (his.some((line) => sameQuestion(line, show))) return "You already asked that. Ask it in a new way.";
 
   for (const group of lesson.giveaways) {
-    const saysIt = group.some((w) => show.includes(w) || reply.speak.toLowerCase().includes(w));
-    const studentSaidIt = group.some((w) => said.includes(w));
-    if (saysIt && !studentSaidIt) return `Do not mention "${group[0]}". It gives the answer away.`;
+    const saysIt = group.some((w) => mentions(reply.show, w) || mentions(reply.speak, w));
+    if (saysIt && !group.some((w) => mentions(said, w)))
+      return `Do not mention "${group[0]}". It gives the answer away.`;
   }
   return null;
 }

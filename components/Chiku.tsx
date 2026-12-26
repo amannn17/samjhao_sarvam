@@ -1,9 +1,10 @@
 // Chiku, drawn from simple shapes. The curl shows his mood: "?" when he is
-// curious, a tight coil when he thinks. The red band is the dot in the mark.
+// curious, a tight coil when he thinks, and "!" when he gets it. The red band is
+// the dot in both marks.
 import type { ReactNode } from "react";
 
 export type Mouth = "closed" | "small" | "open" | "round";
-export type Pose = "wait" | "listen" | "think" | "speak" | "grin";
+export type Pose = "wait" | "listen" | "think" | "speak" | "grin" | "wow" | "write";
 
 const MOUTHS: Record<Mouth, ReactNode> = {
   closed: (
@@ -251,6 +252,106 @@ const POSES: Record<Pose, (mouth: Mouth) => ReactNode> = {
       <path d="M25 267 L28 250" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M32 278 L46 270" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
       </g>
+    </>
+  ),
+  wow: () => (
+    <>
+      <path d="M52 340 C54 292 92 276 128 272 L192 272 C228 276 266 292 268 340 Z" fill="#2450d8" />
+      <path d="M130 240 L190 240 L194 274 C182 292 138 292 126 274 Z" fill="#9a5836" />
+      <path d="M124 275 C138 295 182 295 196 275" fill="none" stroke="#ffffff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <g transform="rotate(0 160 260)">
+      <path key="wow" className="curl" d="M160 70 L160 -2" fill="none" stroke="#231a33" strokeWidth="20" strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx="60" cy="192" rx="19" ry="23" fill="#b56f45" />
+      <ellipse cx="60" cy="194" rx="9" ry="12" fill="#9a5836" />
+      <ellipse cx="260" cy="192" rx="19" ry="23" fill="#b56f45" />
+      <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
+      <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="#b56f45" />
+      <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
+      <circle cx="160" cy="86" r="12" fill="#d93a20" />
+      <path d="M94 149 C102 139 118 137 130 145" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M190 145 C202 137 218 139 226 149" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx="113" cy="184" rx="25" ry="28" fill="#ffffff" />
+      <ellipse cx="113" cy="184" rx="15" ry="17" fill="#231a33" />
+      <circle cx="118" cy="177" r="6" fill="#ffffff" />
+      <ellipse cx="207" cy="184" rx="25" ry="28" fill="#ffffff" />
+      <ellipse cx="207" cy="184" rx="15" ry="17" fill="#231a33" />
+      <circle cx="212" cy="177" r="6" fill="#ffffff" />
+      <path d="M134 220 C142 214 178 214 186 220 C190 240 178 256 160 256 C142 256 130 240 134 220 Z" fill="#4b1624" />
+      <path d="M143 243 C150 236 170 236 177 243 C173 252 168 256 160 256 C152 256 147 252 143 243 Z" fill="#ef7a6a" />
+      <path d="M139 218 L153 215.8 L153 225 C149 227 142 226 139 218 Z" fill="#ffffff" />
+      <path d="M165 215.4 L181 218 C179 226 170 227 165 225 Z" fill="#ffffff" />
+      <path d="M153 208 C157 213 164 213 167 208" fill="none" stroke="#9a5836" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx="88" cy="218" rx="13" ry="8" fill="#d9764f" />
+      <ellipse cx="232" cy="218" rx="13" ry="8" fill="#d9764f" />
+      <g transform="rotate(-24 262 160)">
+      <path d="M256 122 L268 122 L268 184 L256 184 Z" fill="#d93a20" />
+      <path d="M256 122 L262 106 L268 122 Z" fill="#ffe1b0" />
+      <path d="M260 111 L262 106 L264 111 Z" fill="#231a33" />
+      <path d="M256 178 L268 178 L268 188 L256 188 Z" fill="#ffffff" />
+      </g>
+      </g>
+      <path d="M58 340 L36 296" fill="none" stroke="#2450d8" strokeWidth="40" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M34 292 L30 276" fill="none" stroke="#b56f45" strokeWidth="24" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="28" cy="254" r="21" fill="#b56f45" />
+      <path d="M16 244 L8 226" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M27 238 L25 218" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M38 242 L43 224" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M44 260 L56 252" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <g transform="translate(320 0) scale(-1 1)">
+      <path d="M58 340 L36 296" fill="none" stroke="#2450d8" strokeWidth="40" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M34 292 L30 276" fill="none" stroke="#b56f45" strokeWidth="24" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="28" cy="254" r="21" fill="#b56f45" />
+      <path d="M16 244 L8 226" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M27 238 L25 218" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M38 242 L43 224" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M44 260 L56 252" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+      <path d="M108 48 L92 24" fill="none" stroke="#2450d8" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M212 48 L228 24" fill="none" stroke="#2450d8" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M74 82 L52 66" fill="none" stroke="#2450d8" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M246 82 L268 66" fill="none" stroke="#2450d8" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
+  write: () => (
+    <>
+      <path d="M52 340 C54 292 92 276 128 272 L192 272 C228 276 266 292 268 340 Z" fill="#2450d8" />
+      <path d="M130 240 L190 240 L194 274 C182 292 138 292 126 274 Z" fill="#9a5836" />
+      <path d="M124 275 C138 295 182 295 196 275" fill="none" stroke="#ffffff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <g transform="rotate(-7 160 260)">
+      <path key="write" className="curl" d="M160 72 C142 58 182 46 162 32 C148 22 168 10 178 4" fill="none" stroke="#231a33" strokeWidth="17" strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx="60" cy="192" rx="19" ry="23" fill="#b56f45" />
+      <ellipse cx="60" cy="194" rx="9" ry="12" fill="#9a5836" />
+      <ellipse cx="260" cy="192" rx="19" ry="23" fill="#b56f45" />
+      <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
+      <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="#b56f45" />
+      <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
+      <circle cx="160" cy="86" r="12" fill="#d93a20" />
+      <path d="M88 160 C97 152 110 153 119 160" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M179 160 C188 153 201 152 210 160" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <g className="eye">
+      <ellipse cx="106" cy="197" rx="16" ry="19" fill="#231a33" />
+      <circle cx="101" cy="205" r="6" fill="#ffffff" />
+      </g>
+      <g className="eye">
+      <ellipse cx="192" cy="197" rx="16" ry="19" fill="#231a33" />
+      <circle cx="187" cy="205" r="6" fill="#ffffff" />
+      </g>
+      <path d="M156 230 L176 228 C179 247 159 250 156 230 Z" fill="#ef7a6a" />
+      <path d="M132 225 C142 233 162 233 178 225" fill="none" stroke="#231a33" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M153 208 C157 213 164 213 167 208" fill="none" stroke="#9a5836" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx="88" cy="218" rx="13" ry="8" fill="#d9764f" />
+      <ellipse cx="232" cy="218" rx="13" ry="8" fill="#d9764f" />
+      </g>
+      <path d="M70 344 L60 312" fill="none" stroke="#2450d8" strokeWidth="40" strokeLinecap="round" strokeLinejoin="round" />
+      <g transform="rotate(28 40 300)">
+      <path d="M34 236 L46 236 L46 306 L34 306 Z" fill="#d93a20" />
+      <path d="M34 306 L40 322 L46 306 Z" fill="#ffe1b0" />
+      <path d="M38 317 L40 322 L42 317 Z" fill="#231a33" />
+      <path d="M34 230 L46 230 L46 240 L34 240 Z" fill="#ffffff" />
+      </g>
+      <ellipse cx="48" cy="288" rx="22" ry="19" fill="#b56f45" />
+      <path d="M34 280 L46 284" fill="none" stroke="#9a5836" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M33 290 L45 294" fill="none" stroke="#9a5836" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
     </>
   ),
 };

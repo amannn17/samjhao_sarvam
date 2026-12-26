@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { SILENCE_MS, watchForSilence } from "./recorder.ts";
 
 /** Plays a list of [seconds, loudness] in a room, and reports what happened and when. */
-function listen(parts: [number, number][], room = 0.004) {
+function listen(parts: [number, number][], room = 0.004, patience = SILENCE_MS) {
   let t = 0;
   let level = 0;
   const events: string[] = [];
@@ -13,6 +13,7 @@ function listen(parts: [number, number][], room = 0.004) {
       onFading: (f) => events.push(f ? "fading" : "back"),
       onQuiet: (spoke) => events.push(`${spoke ? "send" : "notStarted"} at ${(t / 1000).toFixed(1)}`),
     },
+    patience,
     () => t,
   );
   for (const [seconds, loud] of parts) {
@@ -44,6 +45,11 @@ test("a short thinking pause does not cut the student off", () => {
 test("nothing said is never sent", () => {
   assert.deepEqual(listen([[wait + 1, 0.003]]).length, 1);
   assert.match(listen([[wait + 1, 0.003]])[0], /^notStarted/);
+});
+
+test("when the mic opens by itself, there is longer to start", () => {
+  assert.deepEqual(listen([[wait + 2, 0.003], [2, 0.1]], 0.004, 7000), []);
+  assert.match(listen([[8, 0.003]], 0.004, 7000)[0], /^notStarted at 7/);
 });
 
 test("a click or a cough is not an answer", () => {

@@ -4,7 +4,9 @@
 
 **Try it: [samjhao-sarvam.vercel.app](https://samjhao-sarvam.vercel.app)**
 
-![Chiku listening on the talk screen](docs/talk-screen.png)
+![Chiku listening, with two ideas ticked in his notebook](docs/talk-screen.png)
+
+*The chat in this picture is an example we wrote.*
 
 *Built from scratch for the Sarvam Year-End Hackathon, December 2026. Track: Learn a New Skill.*
 
@@ -20,35 +22,53 @@ Samjhao is for students aged about 11 to 17, learning alone on a shared or low-c
 
 ## What works today
 
-This is the first version, with one lesson: fixed deposit.
+One lesson, fixed deposit, as a full spoken conversation.
 
 1. Tap "Shuru karo" and Chiku asks his first question aloud.
-2. When the mic bounces, tap it and explain in Hindi, English or a mix. It stops by itself after 3 seconds of silence, or when you tap again.
-3. Your words appear on screen while Chiku thinks.
-4. Chiku asks one question back, aloud and in writing. Tap "Phir se suno" to hear him again.
+2. When he finishes speaking, the mic opens by itself. The first time, your browser asks if it may use it.
+3. Explain in Hindi, English or a mix. The mic stops after 3 seconds of silence, or when you tap it.
+4. Chiku reacts to what you said and asks up to four follow-ups, one at a time. He remembers the whole chat, so he can bring back an example you gave earlier.
+5. When an idea becomes clear he goes "Ohhh!" and writes it in his notebook, **in your own words**. Blue ink and a tick means clear. Grey and a squiggle means he half gets it.
 
 An example we wrote, to show the idea:
 
 | Who | Says |
 |---|---|
-| Student | "FD matlab bank mein paise rakhna." |
-| Chiku | "Woh toh gullak mein bhi rakh sakta hoon. Bank kyun?" |
+| Student | "FD matlab bank mein paise rakhna, jaise meri mummy rakhti hain." |
+| Chiku | "Achha, mummy bhi! Par gullak mein bhi toh rakh sakte hain. Bank kyun?" |
+| Student | "Bank mein ek saal ke liye rakhte hain, phir thode zyada paise milte hain." |
+| Chiku | "Ohhh!" *(writes)* "Par bank apni taraf se zyada paise kyun deta hai?" |
 
-**Stuck?** Tap "Pata nahi". Chiku is relieved, not disappointed: "Mujhe bhi nahi pata! Chalo saath mein sochte hain." Then he asks something easy from daily life.
-
-His notebook stays blank for now. It will fill in once he can mark ideas fairly.
+**Stuck?** Tap "Pata nahi", or just say it. Chiku is relieved, not disappointed: "Mujhe bhi nahi pata! Chalo saath mein sochte hain." Then he asks something easy from daily life. If you are stuck again, he moves on to another part. It never uses up a follow-up.
 
 ## Sarvam products
 
 | Product | What it does here | Where |
 |---|---|---|
 | Saaras (`saaras:v4`) | Turns the student's speech into text, with Hindi written in English letters | `transcribe` in [`lib/sarvam.ts`](lib/sarvam.ts) |
-| Sarvam-105B (`sarvam-105b`) | Writes Chiku's question from what the student said | `chat` in [`lib/sarvam.ts`](lib/sarvam.ts), prompt in [`lib/chiku.ts`](lib/chiku.ts) |
-| Bulbul (`bulbul:v4-flash`) | Speaks as Chiku | `speak` in [`lib/sarvam.ts`](lib/sarvam.ts) |
+| Sarvam-105B (`sarvam-105b`) | Checks which ideas the student has explained | [`lib/marking.ts`](lib/marking.ts) |
+| Sarvam-105B for conversations (`sarvam-105b-conversations`) | Writes Chiku's next line. It is the same model, tuned for live talk. If it isn't available, `sarvam-105b` takes over | prompt in [`lib/chiku.ts`](lib/chiku.ts), both called from `chat` in [`lib/sarvam.ts`](lib/sarvam.ts) |
+| Bulbul (`bulbul:v4-flash`) | Speaks as Chiku, including his short "Hmm…" while he thinks | `speak` in [`lib/sarvam.ts`](lib/sarvam.ts) |
+
+## Fair marking
+
+One model call checks the answer, and a separate one writes Chiku's line. The one that speaks is never told the four ideas, so it has less chance to give them away.
+
+The model only suggests marks. Code in [`lib/marking.ts`](lib/marking.ts) then decides:
+
+- **Every clear or shaky mark needs a quote**, and the quote must really be in what the student said. If it isn't, the model gets one more try, and then the idea stays open.
+- **Repeating Chiku's words back does not count.**
+- **A mistaken idea is never clear.** Chiku gets curious about it before anything else.
+- **A clear idea stays clear**, unless the student later says something wrong about it.
+- Language, accent and grammar are not part of any mark.
+
+The key ideas and what counts as clear are in [`lessons/fixed-deposit.ts`](lessons/fixed-deposit.ts), checked against [RBI](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12825) and [NCFE](https://ncfe.org.in/faqs/banking/).
+
+We have not yet compared these marks with a person's. That test is next, and its real results will go here.
 
 ## Chiku's rules are checked, not only requested
 
-Before Chiku says a line that the model wrote, the server checks it in [`lib/checkReply.ts`](lib/checkReply.ts). It must be one question, 20 words or fewer. It must not call the student wrong, or use an answer word such as "interest" before the student has. If a line fails, the model gets one more try. After that, Chiku uses a prepared question.
+Before Chiku says a line that the model wrote, the server checks it in [`lib/checkReply.ts`](lib/checkReply.ts). It must be one question, 20 words or fewer, and not one he has already asked. It must not call the student wrong, or use an answer word such as "interest" before the student has. If a line fails, the model gets one more try. After that, Chiku uses a prepared question about the same idea.
 
 These are simple word checks, so they catch the common slips and not every possible one.
 
@@ -57,7 +77,7 @@ These are simple word checks, so they catch the common slips and not every possi
 | What happens | What the student gets |
 |---|---|
 | Mic is blocked, missing, busy or not supported | A different fix for each, in simple Hinglish |
-| The student is still thinking | The mic switches off, nothing is sent, and there is no error: "Aaram se socho. Ready ho toh tap karo." |
+| The student is still thinking | The mic waits 7 seconds when it opened by itself, then switches off. Nothing is sent, and there is no error: "Aaram se socho. Ready ho toh tap karo." |
 | Nothing understood | A nudge to move closer and try again |
 | Background noise, such as a fan | The mic learns how loud the room is, so steady noise is less likely to count as speech |
 | Internet drops, or a reply fails | "Phir se bhejo" sends the same answer again, with no need to repeat it |
@@ -81,20 +101,22 @@ To change what Chiku says, edit [`lessons/fixed-deposit.ts`](lessons/fixed-depos
 
 ## Design decisions
 
-- **Tap, not hold.** Holding a button through a long explanation is tiring, and easy to let go of by accident.
-- **The mic invites, and never rushes.** It bounces once when it is your turn. Before it stops, it warns you for a second, and speaking again cancels that.
+- **Never hold a button.** Holding a button through a long explanation is tiring, and easy to let go of by accident.
+- **The mic invites, and never rushes.** It opens when it is your turn, and waits quietly if you are not ready. Before it stops, it warns you for a second, and speaking again cancels that.
+- **Hands-free, like a real chat.** You tap once to start. After that you and Chiku take turns, and a blue edge shows whenever the mic is on.
+- **A "Hmm…" fills the wait.** Chiku thinks aloud, so a slow reply feels like thinking and not like a broken app.
 - **"Pata nahi" is always there on the student's turn.** Not knowing is a normal place to start, not an error.
-- **Chiku's hair shows his mood.** It curls into a "?" when he is curious and winds into a coil when he thinks.
+- **Chiku's hair shows his mood.** It curls into a "?" when he is curious and winds into a coil when he thinks. It shoots up into a "!" when he gets it.
 - **No scores and no comments on accent.**
 
 ## Limits and process
 
 - We have not measured whether this improves learning.
-- This app does not save audio or conversations. Speech and text are sent to Sarvam to be processed.
+- This app does not save audio or conversations. The chat stays in the browser until it is closed. Speech and text are sent to Sarvam to be processed.
 - Designed by a product designer and built with Claude during the hackathon.
 
 ## Next
 
-- Fair marking against four key ideas, with the student's own words as proof
-- A full path for students who start with "Pata nahi"
-- The notebook as a map of what was clear, shaky or not yet explained, with a retry
+- A fairness test: our own marks on sample answers, compared with Chiku's
+- A fuller path for students who start with "Pata nahi", with the right bit of a short recap
+- The notebook as a map at the end, with a retry for shaky ideas

@@ -63,20 +63,48 @@ export async function transcribe(audio: Blob, language: string): Promise<string>
 
 export type Message = { role: "system" | "user" | "assistant"; content: string };
 
-/** Sarvam-105B: writes Chiku's question. Reasoning is off so that he answers quickly. */
-export async function chat(messages: Message[]): Promise<string> {
-  const data = await call(
-    "/v2/chat/completions",
-    {
-      model: "sarvam-105b",
-      messages,
-      reasoning_effort: null,
-      temperature: 0.6,
-      max_tokens: 1024,
-    },
-    12_000,
-  );
-  return data?.choices?.[0]?.message?.content ?? "";
+// Both are Sarvam-105B. The second is tuned for live talk, so Chiku sounds less
+// like a textbook. https://docs.sarvam.ai/api/token-factory/models/sarvam-105b
+export const MARKING_MODEL = "sarvam-105b";
+export const CHIKU_MODEL = "sarvam-105b-conversations";
+
+export type AskOptions = { schema: object; temperature: number };
+export type Ask = (messages: Message[], options: AskOptions) => Promise<string>;
+
+// How far down the list below each model had to go, so a refused way isn't tried again.
+const settled = new Map<string, number>();
+
+/** Reasoning is off so that he answers quickly. */
+export async function chat(model: string, messages: Message[], { schema, temperature }: AskOptions): Promise<string> {
+  const send = async (name: string, withSchema: boolean) => {
+    const data = await call(
+      "/v2/chat/completions",
+      {
+        model: name,
+        messages,
+        reasoning_effort: null,
+        temperature,
+        max_tokens: 1024,
+        ...(withSchema && { response_format: { type: "json_schema", json_schema: { name: "reply", schema } } }),
+      },
+      12_000,
+    );
+    return data?.choices?.[0]?.message?.content ?? "";
+  };
+  // If this model or format isn't available, try a plainer way. The prompts ask
+  // for JSON too, and every answer is checked.
+  const ways = [() => send(model, true), () => send(model, false), () => send(MARKING_MODEL, false)];
+  for (let i = settled.get(model) ?? 0; ; i++) {
+    try {
+      const answer = await ways[i]();
+      settled.set(model, i);
+      return answer;
+    } catch (e) {
+      const refused = e instanceof SarvamError && [400, 404, 422].includes(e.status);
+      if (!refused || i === ways.length - 1) throw e;
+      console.error(`${model} was refused, trying a plainer request.`, e.message);
+    }
+  }
 }
 
 /** Bulbul: text to speech. Returns base64 MP3, which stays small on slow connections. */
