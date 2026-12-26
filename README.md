@@ -4,7 +4,7 @@
 
 **Try it: [samjhao-sarvam.vercel.app](https://samjhao-sarvam.vercel.app)**
 
-![Chiku draws the whole topic in his notebook while he explains it](docs/talk-screen.png)
+<img src="docs/talk-screen.png" alt="Chiku draws the whole topic in his notebook while he explains it" width="240">
 
 *The chat in this picture is an example we wrote.*
 
@@ -100,7 +100,30 @@ Code in [`lib/marking.ts`](lib/marking.ts) then has the last word:
 
 The key facts and what counts for each are in the lesson's file. [`lessons/fixed-deposit.ts`](lessons/fixed-deposit.ts) was checked against [RBI](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12825) and [NCFE](https://ncfe.org.in/faqs/banking/). [`lessons/water-cycle.ts`](lessons/water-cycle.ts) was checked against [NCERT's Class 6 Science book, chapter 8](https://ncert.nic.in/textbook/pdf/fecu108.pdf). The key terms are the ones in NCERT books, except "penalty", which comes from the [Class 7 Financial Education Workbook](https://ncfe.org.in/wp-content/uploads/2023/12/Class_7th.pdf).
 
-**The fairness test** is at [/marking-test](https://samjhao-sarvam.vercel.app/marking-test). A person marks [eight answers we made up](lessons/samples.ts), and only then sees what Prism and Sarvam-105B say. We have not run it yet. Its real results will go here.
+### Is it fair? Our test so far
+
+At [/marking-test](https://samjhao-sarvam.vercel.app/marking-test), a person marks [answers that we made up](lessons/samples.ts), and only then sees what Prism and Sarvam-105B say.
+
+**Round 1, 26 December: Chiku agreed with the person on only 3 of 8 answers.** Neither of the two mistaken answers got a tick, but he was far too strict with good ones.
+
+| Answer | Person | Prism's "yes" | 105B | Chiku |
+|---|---|---|---|---|
+| "Paise bank ko de do, ek saal tak chhoona nahi hai." | yes | 86% | no | yes |
+| "FD matlab bank mein paise safe rehte hain." | yes | 27% | no | no |
+| "Jab mann kare daalo, jab mann kare nikaalo." | no | 6% | no | no |
+| "Hazaar rakhe toh baad mein hazaar se thode zyada milte hain." | yes | 41% | no | no |
+| "Usme interest hota hai." | yes | 12% | no | no |
+| "Bank paise sambhalta hai, toh hum bank ko thoda extra dete hain." | no | 33% | no | no |
+| "Beech mein tod di toh utna nahi milega jitna bola tha." | yes | 59% | no | no |
+| "Beech mein nikaalna nahi chahiye." | yes | 21% | no | no |
+
+What we changed after it:
+
+- Each key fact is now one plain sentence. Before, some held two or three claims, so a simple right answer looked incomplete.
+- 105B's instructions no longer show "no" as the example answer.
+- What counts now follows the person's marks, except for the second answer. We agreed that it needs something about time.
+
+Round 2 has eight new answers as well as these. We have not run it yet, and its real results will go here.
 
 ## Chiku's rules are checked, not only requested
 
@@ -159,5 +182,5 @@ To change what Chiku says about the topic, edit its file in [`lessons`](lessons)
 
 ## Next
 
-- Run the fairness test, and adjust when Prism decides alone
+- Round 2 of the fairness test
 - More lessons, and a way to choose one in the app

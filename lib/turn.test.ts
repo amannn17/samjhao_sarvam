@@ -6,6 +6,7 @@ import { fixedDeposit as lesson } from "../lessons/fixed-deposit.ts";
 import type { Lesson } from "../lessons/types.ts";
 import { waterCycle } from "../lessons/water-cycle.ts";
 import { LINES } from "./lines.ts";
+import { askMarker, markingPrompt } from "./marking.ts";
 import { helpLeft, newMemory, readMemory, type Memory } from "./memory.ts";
 import { MAX_LEFT_IN_ROW, nextStep, type Reply } from "./rules.ts";
 import type { Ask, Decide } from "./sarvam.ts";
@@ -16,7 +17,7 @@ const marking = (marks: Marks, reply: Reply = "answer") =>
   JSON.stringify({
     safety: false,
     reply,
-    facts: Object.fromEntries(Object.entries(marks).map(([id, quote]) => [id, { explained: true, quote }])),
+    facts: Object.fromEntries(Object.entries(marks).map(([id, quote]) => [id, { quote, verdict: "yes" }])),
   });
 const line = (show: string) => JSON.stringify({ show, speak: "अच्छा, क्यों?", safety: false });
 
@@ -372,4 +373,14 @@ test("broken memory from the browser is replaced, not trusted", () => {
   assert.deepEqual(readMemory("rubbish", lesson), newMemory(lesson));
   const odd = readMemory({ turns: [{ who: "system", text: "x" }], marks: [{ id: "time", status: "gold" }], offTopic: -3 }, lesson);
   assert.deepEqual(odd, newMemory(lesson));
+});
+
+test("the marking request shows no example verdict that could be copied, and says why a yes was refused", async () => {
+  const memory = newMemory(lesson);
+  assert.doesNotMatch(markingPrompt(lesson, lesson.ideas), /"verdict": "(yes|no)"}/);
+  memory.turns.push({ who: "student", text: A });
+  const fake = marking({ extra: "zyada milta hai" });
+  const { explained, refused } = await askMarker(memory, lesson, script(fake, fake).ask);
+  assert.deepEqual(explained, {});
+  assert.match(refused.extra, /did not say/);
 });

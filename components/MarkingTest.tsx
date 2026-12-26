@@ -1,16 +1,18 @@
 "use client";
 
-// Our fairness test: a person marks each sample first, and only then sees what
-// Prism and Sarvam-105B say about it.
+// Our fairness test: a person marks each new sample first, and only then sees what
+// Prism and Sarvam-105B say about it, and about the ones from the first round.
 import { useState } from "react";
 import type { Results } from "@/app/api/marking-test/route";
-import { samples } from "@/lessons/samples";
+import { samples, type Sample } from "@/lessons/samples";
 
 const word = (yes: boolean | null) => (yes === null ? "no answer" : yes ? "yes" : "no");
 const percent = (p: number) => `${Math.round(p * 100)}%`;
 
+const isOld = (s: Sample) => s.person !== undefined;
+
 export function MarkingTest() {
-  const [mine, setMine] = useState<(boolean | null)[]>(() => samples.map(() => null));
+  const [mine, setMine] = useState<(boolean | null)[]>(() => samples.map((s) => s.person ?? null));
   const [data, setData] = useState<Results | null>(null);
   const [state, setState] = useState<"" | "busy" | "failed" | "copied">("");
   const left = mine.filter((m) => m === null).length;
@@ -39,52 +41,63 @@ export function MarkingTest() {
     if (prism !== null && prism <= data!.sureNo) return false;
     return marker;
   };
-  const agree = data ? samples.filter((_, i) => chiku(i) === mine[i]).length : 0;
+  const old = samples.filter(isOld).length;
+  const same = samples.map((_, i) => !!data && chiku(i) === mine[i]);
+  const count = (from: number, to: number) => `${same.slice(from, to).filter(Boolean).length} of ${to - from}`;
+  const score = `Old answers: ${count(0, old)}. New answers: ${count(old, samples.length)}.`;
+  const marker = (i: number) => {
+    const { marker, refused } = data!.results[i];
+    return refused && !marker ? `yes, but refused: ${refused}` : word(marker);
+  };
 
   const copy = async () => {
     const rows = samples.map(
-      (s, i) => `${i + 1}. ${s.said} | me: ${word(mine[i])} | Prism: ${prismSays(i)} | 105B: ${word(data!.results[i].marker)}`,
+      (s, i) => `${i + 1}. ${s.said} | me: ${word(mine[i])} | Prism: ${prismSays(i)} | 105B: ${marker(i)}`,
     );
-    await navigator.clipboard.writeText(rows.join("\n")).then(() => setState("copied"), () => {});
+    await navigator.clipboard.writeText([...rows, score].join("\n")).then(() => setState("copied"), () => {});
   };
 
   return (
     <main className="test">
       <h1>Does Chiku mark fairly?</h1>
-      <p>For each answer: does it explain the fact above it? Mark them all, then see what Sarvam says.</p>
+      <p>For each answer: does it explain the fact above it? Mark the {samples.length - old} new ones, then see what Sarvam says. Your marks for the first {old} come back with the results.</p>
       <ol>
-        {samples.map((s, i) => (
-          <li key={i}>
-            <small>{s.about}</small>
-            <p>“{s.said}”</p>
-            <div role="group" aria-label={`Answer ${i + 1}`}>
-              {[true, false].map((yes) => (
-                <button
-                  key={String(yes)}
-                  type="button"
-                  aria-pressed={mine[i] === yes}
-                  disabled={!!data || state === "busy"}
-                  onClick={() => setMine(mine.map((m, j) => (j === i ? yes : m)))}
-                >
-                  {yes ? "Yes" : "No"}
-                </button>
-              ))}
-            </div>
-            {data && (
-              <p className={chiku(i) === mine[i] ? "same" : "differs"}>
-                Prism: {prismSays(i)} · 105B: {word(data.results[i].marker)}
-                <br />
-                <b>{chiku(i) === mine[i] ? "Chiku agrees with you" : `Chiku would say ${word(chiku(i))}`}</b>
-              </p>
-            )}
-          </li>
-        ))}
+        {samples.map((s, i) =>
+          isOld(s) && !data ? null : (
+            <li key={i}>
+              <small>{s.about}</small>
+              <p>“{s.said}”</p>
+              <div role="group" aria-label={`Answer ${i + 1}`}>
+                {[true, false].map((yes) => (
+                  <button
+                    key={String(yes)}
+                    type="button"
+                    aria-pressed={mine[i] === yes}
+                    disabled={!!data || state === "busy"}
+                    onClick={() => setMine(mine.map((m, j) => (j === i ? yes : m)))}
+                  >
+                    {yes ? "Yes" : "No"}
+                  </button>
+                ))}
+              </div>
+              {data && (
+                <p className={same[i] ? "same" : "differs"}>
+                  Prism: {prismSays(i)} · 105B: {marker(i)}
+                  <br />
+                  <b>{same[i] ? "Chiku agrees with you" : `Chiku would say ${word(chiku(i))}`}</b>
+                </p>
+              )}
+            </li>
+          ),
+        )}
       </ol>
       <div className="bottom" role="status">
         {data ? (
           <>
             <b>
-              Chiku agrees with you on {agree} of {samples.length}
+              Chiku agrees with you
+              <br />
+              Old: {count(0, old)} · New: {count(old, samples.length)}
             </b>
             <button type="button" onClick={copy}>
               {state === "copied" ? "Copied" : "Copy results"}

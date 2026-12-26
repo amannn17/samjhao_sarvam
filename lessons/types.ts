@@ -28,7 +28,7 @@ export type Idea = {
   id: string;
   label: Line; // the open question in Chiku's notebook, such as "badle mein kya milta hai"
   term?: Term;
-  fact: string; // the fact itself. Only the marking sees this, never Chiku.
+  fact: string; // one plain sentence with one claim, or a simple right answer looks incomplete to the marking
   counts: string; // what is enough to show that they get it
   not: string; // what isn't: vague answers and common mix-ups
   curious: string; // what Chiku wonders about. It must not contain the answer.

@@ -56,10 +56,10 @@ export function prismQuestions(memory: Memory, lesson: Lesson) {
   for (const { id, fact, counts, not } of openFacts(memory, lesson))
     questions[`fact_${id}`] = {
       type: "noul",
-      instructions: `Has the student explained this fact, in their own words? ${fact}`,
+      instructions: `Has the student got this idea across, in any words? "${fact}"`,
       criteria: {
         true: counts,
-        false: `They have not said it yet, only repeated it, or what they last said about it is wrong. ${not}`,
+        false: `${not} Or they only repeated what Chiku said.`,
       },
     };
   return { state, questions };
@@ -88,8 +88,8 @@ export function readPrism(answers: Awaited<ReturnType<Decide>>, facts: Fact[]): 
 export function markingSchema(facts: Fact[]) {
   const fact = {
     type: "object",
-    properties: { explained: { type: "boolean" }, quote: { type: "string" } },
-    required: ["explained", "quote"],
+    properties: { quote: { type: "string" }, verdict: { type: "string", enum: ["yes", "no"] } },
+    required: ["quote", "verdict"],
     additionalProperties: false,
   };
   const ids = facts.map((f) => f.id);
@@ -114,12 +114,13 @@ export function markingPrompt(lesson: Lesson, facts: Fact[]): string {
   return `You check what a student (11 to 17, in India) has explained about: ${lesson.title}.
 They are teaching a child called Chiku, aloud, in Hindi, English or a mix.
 
-For each fact, decide yes or no: has the STUDENT explained it, anywhere in the conversation?
+For each fact, first find the student's words that come closest to it. Then decide: have they got this idea across, anywhere in the conversation?
 ${facts.map((f) => `- "${f.id}": ${f.fact}\n  yes: ${f.counts}\n  no: ${f.not}`).join("\n")}
 
 ${COMMON}
-If what they last said about a fact is wrong, or you are not sure, it is a no.
-"quote": for a yes, copy the student's exact words, up to 10 words in a row from one answer, with their spelling. Never translate, fix or join words. For a no, use "".
+It does not need to be complete or well put. If the idea is there, it is a yes. If it is missing, or what they last said about it is wrong, it is a no.
+"quote": copy the student's exact words, up to 10 words in a row from one answer, with their spelling. Never translate, fix or join words. If nothing they said is about the fact, use "".
+"verdict": "yes" or "no".
 
 "reply": the student's latest answer.
 ${Object.entries(REPLIES)
@@ -129,7 +130,7 @@ If you are not sure, choose "answer".
 "safety": true only if this is so: ${DANGER}
 
 Reply with JSON only:
-{"safety": false, "reply": "...", "facts": {${facts.map((f) => `"${f.id}": {"explained": false, "quote": ""}`).join(", ")}}}`;
+{"safety": ..., "reply": "...", "facts": {${facts.map((f) => `"${f.id}": {"quote": "...", "verdict": "..."}`).join(", ")}}}`;
 }
 
 /** The words of an answer that are left once Chiku's own words are taken out. */
@@ -163,7 +164,12 @@ export function quoteProblem(quote: string, turns: Turn[]): string | null {
   return found ? "they only repeated what they had just heard" : "the student did not say those exact words";
 }
 
-type Found = { explained: Record<string, string>; reply: Reply; safety: boolean };
+type Found = {
+  explained: Record<string, string>;
+  refused: Record<string, string>; // a yes that our own checks turned into a no, and why
+  reply: Reply;
+  safety: boolean;
+};
 
 export function parseMarking(raw: string, facts: Fact[]): Found | null {
   const start = raw.indexOf("{");
@@ -171,14 +177,14 @@ export function parseMarking(raw: string, facts: Fact[]): Found | null {
   if (start < 0 || end < start) return null;
   try {
     const value = JSON.parse(raw.slice(start, end + 1));
-    if (value?.safety === true) return { explained: {}, reply: "answer", safety: true };
+    if (value?.safety === true) return { explained: {}, refused: {}, reply: "answer", safety: true };
     if (!value?.facts || typeof value.facts !== "object") return null;
     const explained: Record<string, string> = {};
     for (const { id } of facts) {
       const f = value.facts[id];
-      if (f?.explained === true) explained[id] = typeof f.quote === "string" ? f.quote.trim() : "";
+      if (f?.verdict === "yes") explained[id] = typeof f.quote === "string" ? f.quote.trim() : "";
     }
-    return { explained, reply: value.reply in REPLIES ? value.reply : "answer", safety: false };
+    return { explained, refused: {}, reply: value.reply in REPLIES ? value.reply : "answer", safety: false };
   } catch {
     return null;
   }
@@ -203,6 +209,7 @@ export async function askMarker(memory: Memory, lesson: Lesson, ask: Ask): Promi
         const problem = quoteProblem(quote, turns);
         if (!problem) continue;
         problems.push(`"${id}": ${problem}.`);
+        found.refused[id] = problem;
         delete found.explained[id];
       }
       best = found;
