@@ -1,4 +1,4 @@
-import { fixedDeposit } from "@/lessons/fixed-deposit";
+import { lesson } from "@/lessons";
 import { errorResponse, fromOurPage } from "@/lib/http";
 import { transcribe } from "@/lib/sarvam";
 
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "bad_request" }, { status: 400 });
 
   try {
-    return Response.json({ transcript: await transcribe(audio, fixedDeposit.language, fixedDeposit.listenFor) });
+    return Response.json({ transcript: await transcribe(audio, lesson.language, lesson.listenFor) });
   } catch (e) {
     return errorResponse(e);
   }

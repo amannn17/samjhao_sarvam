@@ -14,6 +14,12 @@ export const fixedDeposit: Lesson = {
   title: "Fixed deposit",
   language: "hi-IN",
 
+  // Under his name on the start screen.
+  invite: "Mujhe FD samajhna hai. Sikhaoge?",
+
+  // Extra care that this topic needs.
+  avoid: "Do not name banks, quote rates or suggest what to do with money.",
+
   // Words that Saaras should expect to hear. Leave out answer words such as
   // "interest", so it never hears one that the student didn't say.
   listenFor: ["FD", "fixed deposit", "bank", "savings account", "gullak", "गुल्लक", "Chiku", "pata nahi"],
@@ -28,6 +34,7 @@ export const fixedDeposit: Lesson = {
   ideas: [
     {
       id: "time",
+      label: { show: "paise kab tak rakhte hain", speak: "पैसे कब तक रखते हैं" },
       idea: "You give a bank a sum of money for a fixed length of time.",
       clear: "Says the money stays with the bank for a set time. An example such as one year counts.",
       shaky: "Only says that money is kept in a bank, or is vague about the time.",
@@ -64,6 +71,7 @@ export const fixedDeposit: Lesson = {
     },
     {
       id: "extra",
+      label: { show: "badle mein kya milta hai", speak: "बदले में क्या मिलता है" },
       idea: "The bank pays you extra, called interest, because it can use the money in that time.",
       clear: "Says you get back more than you put in, or that the bank adds money. The reason is not needed.",
       shaky: "Only says there is some benefit, or says the word interest without what it means.",
@@ -97,13 +105,10 @@ export const fixedDeposit: Lesson = {
           speak: "Bank पैसे संभालता है, ठीक है। पर मेरा क्या फ़ायदा?",
         },
       ],
-      dig: {
-        curious: "why the bank would want to do that, and what is in it for the bank",
-        ask: { show: "Par isse bank ko kya milta hai?", speak: "पर इससे bank को क्या मिलता है?" },
-      },
     },
     {
       id: "rate",
+      label: { show: "kitna milega, kab pata chalta hai", speak: "कितना मिलेगा, कब पता चलता है" },
       idea: "The rate is usually set at the start, and is usually higher than in an ordinary savings account.",
       clear: "Says the rate, or how much extra you will get, is decided or known at the start.",
       shaky: "Only says you get more than in an ordinary account, or is vague about when it is decided.",
@@ -140,6 +145,7 @@ export const fixedDeposit: Lesson = {
     },
     {
       id: "early",
+      label: { show: "beech mein nikaala toh kya hota hai", speak: "बीच में निकाला तो क्या होता है" },
       idea: "Taking the money out early is often possible but usually reduces what you earn. Some FDs do not allow it.",
       clear: "Says that taking it out early means you earn less, or that some FDs do not let you.",
       shaky: "Only says that you can, or that you should not, without what happens.",
@@ -185,45 +191,4 @@ export const fixedDeposit: Lesson = {
     ["rate", "रेट"],
     ["penalty", "kam paise", "kam milega", "kam milenge", "कम पैसे", "कम मिलेगा", "कम मिलेंगे"],
   ],
-
-  // When the student doesn't know: two hints, then the answer. He finds the
-  // answer in a book, so he is still learning along with them.
-  dontKnow: {
-    first: {
-      show: "Mujhe bhi nahi pata! Do hint lete hain, phir jawab dekhenge.",
-      speak: "मुझे भी नहीं पता! दो hint लेते हैं, फिर जवाब देखेंगे।",
-    },
-    again: { show: "Koi baat nahi, aise socho!", speak: "कोई बात नहीं, ऐसे सोचो!" },
-    second: { show: "Achha, ek aur hint!", speak: "अच्छा, एक और hint!" },
-    answer: { show: "Ruko, kitaab mein mil gaya! Suno…", speak: "रुको, किताब में मिल गया! सुनो…" },
-  },
-
-  // If they are still stuck, he leaves it and asks about something else.
-  moveOn: { show: "Koi baat nahi, yeh baad mein!", speak: "कोई बात नहीं, यह बाद में!" },
-
-  // Used when an answer is off topic and the live line breaks a rule. He says
-  // one of these and goes back to his question. "start" is for the first one.
-  steer: {
-    back: [
-      { show: "Hehe, tum bhi na!", speak: "हेहे, तुम भी ना!" },
-      { show: "Arre, mazaak chhodo na!", speak: "अरे, मज़ाक छोड़ो ना!" },
-    ],
-    start: { show: "Mujhe toh yeh jaanna hai, FD hoti kya hai?", speak: "मुझे तो यह जानना है, FD होती क्या है?" },
-  },
-
-  // How he ends the chat.
-  closing: {
-    all: {
-      show: "Ab mujhe FD samajh aa gaya! Kitna achha samjhaya tumne. Main sabko bataunga!",
-      speak: "अब मुझे FD समझ आ गया! कितना अच्छा समझाया तुमने। मैं सबको बताऊँगा!",
-    },
-    some: {
-      show: "Mazaa aaya! Jo samjha, copy mein likh liya. Baaki phir kabhi samjhana, theek hai?",
-      speak: "मज़ा आया! जो समझा, copy में लिख लिया। बाकी फिर कभी समझाना, ठीक है?",
-    },
-    none: {
-      show: "Tumse baat karke mazaa aaya! FD ko hum phir kabhi saath mein samjhenge.",
-      speak: "तुमसे बात करके मज़ा आया! FD को हम फिर कभी साथ में समझेंगे।",
-    },
-  },
 };

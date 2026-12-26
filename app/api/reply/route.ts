@@ -1,5 +1,6 @@
-import { fixedDeposit as lesson } from "@/lessons/fixed-deposit";
+import { lesson } from "@/lessons";
 import { errorResponse, fromOurPage } from "@/lib/http";
+import { LINES } from "@/lib/lines";
 import { newMemory, readMemory } from "@/lib/memory";
 import { CHIKU_MODEL, chat, MARKING_MODEL } from "@/lib/sarvam";
 import { takeTurn, type TurnResult } from "@/lib/turn";
@@ -12,14 +13,14 @@ export async function POST(req: Request) {
 
   const body = await req.json().catch(() => null);
   const said = typeof body?.said === "string" ? body.said.trim().slice(0, 1500) : "";
-  if (body?.opening !== true && body?.dontKnow !== true && !said)
+  if (body?.opening !== true && body?.dontKnow !== true && body?.retry !== true && !said)
     return Response.json({ error: "bad_request" }, { status: 400 });
 
   try {
     const turn: TurnResult =
       body.opening === true
         ? { line: lesson.opening, kind: "opening", understood: false, prepared: true, memory: newMemory(lesson) }
-        : await takeTurn(readMemory(body.memory, lesson), said ? { said } : { dontKnow: true }, lesson, {
+        : await takeTurn(readMemory(body.memory, lesson), said ? { said } : body.retry ? { retry: true } : { dontKnow: true }, lesson, {
             mark: (messages, options) => chat(MARKING_MODEL, messages, options),
             write: (messages, options) => chat(CHIKU_MODEL, messages, options),
           });
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
       turn.answer ? voice(turn.answer.speak, lesson.language, true) : null,
     ]);
     const { line, kind, understood, hint = null, memory } = turn;
-    const answer = turn.answer ? { intro: lesson.dontKnow.answer.show, text: turn.answer.show, audio: answerAudio } : null;
+    const answer = turn.answer ? { intro: LINES.answer.show, text: turn.answer.show, audio: answerAudio } : null;
     return Response.json({ text: line.show, kind, understood, hint, answer, memory, audio });
   } catch (e) {
     return errorResponse(e);

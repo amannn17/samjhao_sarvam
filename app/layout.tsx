@@ -7,7 +7,7 @@ const baloo = Baloo_2({
   weight: ["500", "600", "700"],
   variable: "--font-ui",
 });
-const kalam = Kalam({ subsets: ["latin"], weight: "700", variable: "--font-hand" });
+const kalam = Kalam({ subsets: ["latin", "devanagari"], weight: "700", variable: "--font-hand" });
 
 export const metadata: Metadata = {
   title: "Samjhao: Chiku ko samjhao",

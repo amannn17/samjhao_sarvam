@@ -1,37 +1,50 @@
 // What Chiku remembers during one chat. The browser holds it and sends it back
 // with each answer, so nothing is stored on the server.
-import type { Idea, Lesson } from "../lessons/types.ts";
+import type { Lesson } from "../lessons/types.ts";
 
 // "answer" is the lesson's own text, which he reads out when they are stuck.
 // Saying it back doesn't count.
 export type Turn = { who: "chiku" | "student" | "answer"; text: string };
 export type Status = "clear" | "shaky" | "notyet";
-export type Mark = { id: string; status: Status; quote: string; mistaken: boolean };
+export type Mark = {
+  id: string;
+  status: Status;
+  quote: string; // the student's own words
+  mistaken: boolean;
+  asked: boolean; // he has asked about this idea
+  nudged: boolean; // he has asked for the missing bit once
+  help: number; // 0 none, 1 and 2 are hints, 3 is the answer
+  left: boolean; // left open, with a "?" in his notebook
+};
 export type Memory = {
   turns: Turn[];
   marks: Mark[]; // one for each idea, in lesson order
-  asked: string[]; // the ideas he has asked about, in order. "dig:" is a bonus question.
-  now: string | null; // the idea his latest question was about
-  helped: string[]; // each time he helped with an idea they were stuck on
-  followUps: number;
-  stuck: number; // how many times the student didn't know
-  offTopic: number; // how many answers had nothing to do with the topic
+  now: string; // the idea he is on
+  page: string[]; // ideas in his notebook, in the order they appeared
+  offTopic: number; // off-topic answers in a row
+  leftInRow: number; // ideas left open in a row
 };
 
-export const MAX_FOLLOW_UPS = 4;
-export const FREE_OFF_TOPIC = 3; // after this, off-topic answers use up follow-ups, so the chat still ends
-export const MAX_ASKS = 2; // about one idea, so nobody gets trapped
+export const HINTS = 2; // for each idea, before he looks up the answer
+const MAX_TURNS = 80;
 
 export function newMemory(lesson: Lesson): Memory {
   return {
     turns: [{ who: "chiku", text: lesson.opening.show }],
-    marks: lesson.ideas.map(({ id }) => ({ id, status: "notyet", quote: "", mistaken: false })),
-    asked: [],
-    now: null,
-    helped: [],
-    followUps: 0,
-    stuck: 0,
+    marks: lesson.ideas.map(({ id }) => ({
+      id,
+      status: "notyet",
+      quote: "",
+      mistaken: false,
+      asked: false,
+      nudged: false,
+      help: 0,
+      left: false,
+    })),
+    now: lesson.ideas[0].id,
+    page: [lesson.ideas[0].id],
     offTopic: 0,
+    leftInRow: 0,
   };
 }
 
@@ -40,65 +53,46 @@ export function readMemory(value: unknown, lesson: Lesson): Memory {
   const fresh = newMemory(lesson);
   if (!value || typeof value !== "object") return fresh;
   const v = value as Partial<Record<keyof Memory, unknown>>;
-  const ids = (x: unknown): string[] => (Array.isArray(x) ? x.filter((a) => typeof a === "string").slice(-40) : []);
   const list = (x: unknown): Record<string, unknown>[] =>
     Array.isArray(x) ? x.filter((i) => i && typeof i === "object") : [];
-  const count = (x: unknown) => (Number.isInteger(x) && (x as number) > 0 ? Math.min(x as number, 50) : 0);
+  const count = (x: unknown, max: number) => (Number.isInteger(x) && (x as number) > 0 ? Math.min(x as number, max) : 0);
+  const known = (x: unknown): x is string => lesson.ideas.some((i) => i.id === x);
 
   const turns = list(v.turns)
-    .filter((t) => (t.who === "chiku" || t.who === "student" || t.who === "answer") && typeof t.text === "string")
-    .slice(-40)
+    .filter((t) => ["chiku", "student", "answer"].includes(t.who as string) && typeof t.text === "string")
+    .slice(-MAX_TURNS)
     .map((t) => ({ who: t.who, text: (t.text as string).slice(0, 1500) }) as Turn);
   const marks = list(v.marks);
+  const now = known(v.now) ? v.now : fresh.now;
+  const page = Array.isArray(v.page) ? [...new Set(v.page.filter(known))] : [];
   return {
     turns: turns.length ? turns : fresh.turns,
     marks: fresh.marks.map((blank) => {
       const m = marks.find((x) => x.id === blank.id);
-      if (!m || (m.status !== "clear" && m.status !== "shaky") || typeof m.quote !== "string") return blank;
-      return { id: blank.id, status: m.status, quote: m.quote.slice(0, 300), mistaken: m.mistaken === true };
+      if (!m) return blank;
+      const said = (m.status === "clear" || m.status === "shaky") && typeof m.quote === "string" && m.quote.trim();
+      return {
+        id: blank.id,
+        status: said ? (m.status as Status) : "notyet",
+        quote: said ? said.slice(0, 300) : "",
+        mistaken: !!said && m.mistaken === true,
+        asked: m.asked === true,
+        nudged: m.nudged === true,
+        help: count(m.help, HINTS + 1),
+        left: m.left === true,
+      };
     }),
-    asked: ids(v.asked),
-    now: lesson.ideas.some((i) => i.id === v.now) ? (v.now as string) : null,
-    helped: ids(v.helped),
-    followUps: count(v.followUps),
-    stuck: count(v.stuck),
-    offTopic: count(v.offTopic),
+    now,
+    page: page.includes(now) ? page : [...page, now],
+    offTopic: count(v.offTopic, 50),
+    leftInRow: count(v.leftInRow, 50),
   };
 }
 
-export const HINTS = 2; // for each idea, before he looks up the answer
+export const tooLong = (memory: Memory) => memory.turns.length >= MAX_TURNS - 5;
 
-/** Hints left for his latest question, or null if there are none to give. */
+/** Hints left for the idea he is on, or null once he has read out the answer. */
 export function hintsLeft(memory: Memory | null): number | null {
-  if (!memory?.now) return HINTS;
-  if (memory.marks.find((m) => m.id === memory.now)?.status === "clear") return null;
-  const left = HINTS - memory.helped.filter((id) => id === memory.now).length;
-  return left < 0 ? null : left;
-}
-
-export type Plan = { idea: Idea; why: "mistaken" | "missing" | "shaky" | "dig" | "bridge" };
-
-/** What Chiku should ask about next, or null if it is time to finish. */
-export function planNext(memory: Memory, lesson: Lesson, justClear: string[] = []): Plan | null {
-  const left = MAX_FOLLOW_UPS - memory.followUps;
-  if (left <= 0) return null;
-  const times = (id: string) => memory.asked.filter((a) => a === id).length;
-
-  const open = lesson.ideas
-    .map((idea, i) => ({ idea, mark: memory.marks[i], times: times(idea.id) }))
-    .filter((x) => x.mark.status !== "clear" && x.times < MAX_ASKS);
-
-  // Mistakes first.
-  const mistaken = open.find((x) => x.mark.mistaken);
-  if (mistaken) return { idea: mistaken.idea, why: "mistaken" };
-
-  // If there is a question to spare, be curious about what they just explained.
-  const dig = lesson.ideas.find((i) => i.dig && justClear.includes(i.id) && !times(`dig:${i.id}`));
-  if (dig && left > open.length) return { idea: dig, why: "dig" };
-
-  // Then what is missing, in lesson order, then what is shaky. Ideas he has
-  // already asked about wait until the others have had a turn.
-  const order = (x: (typeof open)[number]) => x.times * 2 + (x.mark.status === "shaky" ? 1 : 0);
-  const next = open.sort((a, b) => order(a) - order(b))[0]; // sort keeps lesson order for ties
-  return next ? { idea: next.idea, why: next.mark.status === "shaky" ? "shaky" : "missing" } : null;
+  const help = memory?.marks.find((m) => m.id === memory.now)?.help ?? 0;
+  return help > HINTS ? null : HINTS - help;
 }

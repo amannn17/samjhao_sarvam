@@ -1,12 +1,15 @@
 import { TalkScreen } from "@/components/TalkScreen";
-import { fixedDeposit } from "@/lessons/fixed-deposit";
+import { lesson } from "@/lessons";
+import { newMemory } from "@/lib/memory";
 
 export default function Page() {
   return (
     <TalkScreen
-      title={fixedDeposit.title}
-      opening={fixedDeposit.opening.show}
-      ideas={fixedDeposit.ideas.length}
+      topic={lesson.title}
+      invite={lesson.invite}
+      opening={lesson.opening.show}
+      labels={Object.fromEntries(lesson.ideas.map((i) => [i.id, i.label.show]))}
+      fresh={newMemory(lesson)}
     />
   );
 }

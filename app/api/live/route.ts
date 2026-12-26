@@ -1,5 +1,5 @@
 import { upgradeWebSocket } from "@vercel/functions";
-import { fixedDeposit as lesson } from "@/lessons/fixed-deposit";
+import { lesson } from "@/lessons";
 import { fromOurPage } from "@/lib/http";
 import { relay } from "@/lib/relay";
 import { openLiveListening } from "@/lib/sarvam";

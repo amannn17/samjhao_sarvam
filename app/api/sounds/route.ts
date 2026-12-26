@@ -1,4 +1,4 @@
-import { fixedDeposit } from "@/lessons/fixed-deposit";
+import { lesson } from "@/lessons";
 import { SOUNDS } from "@/lib/chiku";
 import { errorResponse, fromOurPage } from "@/lib/http";
 import { voice } from "@/lib/voice";
@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   if (!fromOurPage(req)) return Response.json({ error: "forbidden" }, { status: 403 });
   try {
     const [wow, ...thinking] = await Promise.all(
-      [SOUNDS.wow, ...SOUNDS.thinking].map((s) => voice(s, fixedDeposit.language, true)),
+      [SOUNDS.wow, ...SOUNDS.thinking].map((s) => voice(s, lesson.language, true)),
     );
     return Response.json({ wow, thinking: thinking.filter(Boolean) });
   } catch (e) {

@@ -187,66 +187,83 @@ h1 {
   background: #f08a8a;
 }
 
+/* The topic, in his handwriting */
 .notebook h2 {
   height: clamp(32px, 4.75dvh, 40px);
   padding-left: 62px;
   display: flex;
   align-items: center;
-  font-size: 17px;
-  font-weight: 700;
+  font-family: var(--font-hand), cursive;
+  font-size: 21px;
+  color: #1c3fb0;
 }
 
+.notebook h2,
+.words {
+  animation: write 1.1s ease-out;
+}
+
+/* Four ruled rows, which scroll up when the page is full */
 .notebook ul {
+  position: relative;
+  height: calc(var(--row) * 4);
+  overflow-y: auto;
+  scrollbar-width: none;
   list-style: none;
+  background: repeating-linear-gradient(var(--rule) 0 1px, transparent 1px var(--row)) local;
 }
 
 .notebook li {
   position: relative;
   height: var(--row);
-  padding-left: 62px;
-  border-top: 1px solid var(--rule);
+  padding: 0 14px 0 62px;
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-
-.dots {
-  height: 8px;
-  border-bottom: 3px dotted #8b94bd;
-}
-
-.mark {
   font-family: var(--font-hand), cursive;
-  font-size: 24px;
-  line-height: 1;
+  font-size: 18px;
+  line-height: 1.15;
   color: #5a5f78;
 }
 
-/* What the student made clear, in their own words */
+.notebook .clear {
+  color: #1c3fb0;
+}
+
+/* The question he is asking now */
+.notebook .now:not(.clear) {
+  color: #1b2350;
+}
+
+/* The student's words, while they speak and while he thinks */
+.notebook .pencil {
+  display: block;
+  height: auto;
+  font-size: 17px;
+  line-height: var(--row);
+  color: #6f748a;
+  overflow-wrap: anywhere;
+}
+
+/* In the margin */
 .sign {
   position: absolute;
   left: 11px;
 }
 
+span.sign {
+  left: 18px;
+  font-size: 24px;
+}
+
 .words {
-  padding-right: 14px;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  font-family: var(--font-hand), cursive;
-  font-size: 18px;
-  line-height: 1.15;
-  color: #5a5f78;
-  animation: write 1.1s ease-out;
 }
 
 .words.long {
   font-size: 14px;
-}
-
-.clear .words {
-  color: #1c3fb0;
 }
 
 @keyframes write {
@@ -341,19 +358,6 @@ h1 {
   text-align: center;
 }
 
-/* The student's words while they speak. The newest lines stay in view. */
-.controls .caption.live {
-  height: 42px;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: center;
-  overflow: hidden;
-}
-
-.controls .caption.live span {
-  flex: none;
-}
-
 /* The space stays, so nothing jumps when the button hides */
 .choice {
   min-height: 44px;
@@ -362,14 +366,12 @@ h1 {
   gap: 10px;
 }
 
-/* While Chiku thinks and speaks, the student's words use the button's space.
-   A long answer scrolls here and doesn't push the mic off the screen. */
+/* The buttons hide while Chiku thinks and speaks. This keeps their space. */
 .thinking .caption,
 .reacting .caption,
 .speaking .caption {
-  display: block;
-  height: 86px;
-  overflow-y: auto;
+  min-height: 86px;
+  align-items: flex-start;
 }
 
 .thinking .choice,
