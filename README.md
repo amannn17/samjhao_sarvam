@@ -4,6 +4,9 @@
 
 **Try it: [samjhao-sarvam.vercel.app](https://samjhao-sarvam.vercel.app)**
 
+**Watch the 43-second demo.** Waits are trimmed, and captions replace most of the sound.
+https://github.com/user-attachments/assets/f31de380-84f7-47c1-8280-e32be6b54cbd
+
 <img src="docs/talk-screen.png" alt="Chiku draws the whole topic in his notebook while he explains it" width="240">
 
 *The chat in this picture is an example we wrote.*
