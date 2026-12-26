@@ -11,7 +11,7 @@ export const LINES = {
   tried: { show: "Hmm, thoda aur!", speak: "हम्म, थोड़ा और!" }, // wrong, or only partly there
 
   // Before he explains the answer
-  answer: { show: "Ruko, mil gaya! Suno…", speak: "रुको, मिल गया! सुनो…" },
+  answer: { show: "Ruko, bana ke dikhata hoon!", speak: "रुको, बना के दिखाता हूँ!" },
 
   // When an idea is left open
   leave: { show: "Yeh wala mushkil hai, baad mein dekhenge.", speak: "यह वाला मुश्किल है, बाद में देखेंगे।" },

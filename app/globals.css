@@ -10,7 +10,9 @@
   /* Sizes follow the screen height, so it also fits short phones. */
   --stage: clamp(176px, 32.7dvh, 276px);
   --row: clamp(31px, 5.45dvh, 46px);
-  --mic: clamp(76px, 12.55dvh, 106px);
+  --top: clamp(32px, 4.75dvh, 40px);
+  --mic: clamp(72px, 10.5dvh, 90px);
+  --controls: calc(var(--mic) + 44px);
 }
 
 @media (max-height: 600px) {
@@ -170,14 +172,33 @@ h1 {
   font-size: 15px;
 }
 
-.notebook {
+/* The notebook reaches the bottom of the screen. The mic sits on the page. */
+.book {
   position: relative;
-  background: #fff;
-  border-radius: 22px 22px 0 0;
-  overflow: hidden;
+  flex: 1;
 }
 
-.notebook::before {
+.notebook {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 22px 22px 0 0;
+  background: #fff;
+  perspective: 1400px;
+}
+
+.page {
+  position: absolute;
+  inset: 0;
+  padding-bottom: var(--controls);
+  display: flex;
+  flex-direction: column;
+  background: repeating-linear-gradient(var(--rule) 0 1px, transparent 1px var(--row)) 0 var(--top) no-repeat #fff;
+  color: #1b2350;
+  font-family: var(--font-hand), cursive;
+}
+
+.page::before {
   content: "";
   position: absolute;
   left: 48px;
@@ -187,59 +208,78 @@ h1 {
   background: #f08a8a;
 }
 
+/* Turns over the left edge, like a real copy */
+.flipping {
+  z-index: 1;
+  transform-origin: 0 50%;
+  animation: flip 0.8s ease-in-out forwards;
+}
+
+.flipping::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(27 35 80 / 0.28), transparent 60%);
+  animation: shade 0.8s ease-in-out;
+}
+
+@keyframes flip {
+  to {
+    transform: rotateY(-105deg);
+  }
+}
+
+@keyframes shade {
+  from {
+    opacity: 0;
+  }
+}
+
 /* The topic, in his handwriting */
-.notebook h2 {
-  height: clamp(32px, 4.75dvh, 40px);
-  padding-left: 62px;
+.page h2 {
+  flex: none;
+  height: var(--top);
+  padding: 0 20px 0 62px;
   display: flex;
   align-items: center;
-  font-family: var(--font-hand), cursive;
+  justify-content: space-between;
   font-size: 21px;
   color: #1c3fb0;
 }
 
-.notebook h2,
-.words {
-  animation: write 1.1s ease-out;
+.ticks {
+  display: flex;
+  gap: 5px;
 }
 
-/* Four ruled rows, which scroll up when the page is full */
-.notebook ul {
-  position: relative;
-  height: calc(var(--row) * 4);
+.ticks svg {
+  width: 17px;
+  height: 17px;
+}
+
+.page ul {
+  flex: 0 1 auto;
+  min-height: var(--row);
   overflow-y: auto;
   scrollbar-width: none;
   list-style: none;
-  background: repeating-linear-gradient(var(--rule) 0 1px, transparent 1px var(--row)) local;
 }
 
-.notebook li {
+/* Every line of writing sits on a ruled line */
+.page li {
   position: relative;
-  height: var(--row);
   padding: 0 14px 0 62px;
-  display: flex;
-  align-items: center;
-  font-family: var(--font-hand), cursive;
   font-size: 18px;
-  line-height: 1.15;
-  color: #5a5f78;
+  line-height: var(--row);
 }
 
-.notebook .clear {
+.page .clear {
   color: #1c3fb0;
 }
 
-/* The question he is asking now */
-.notebook .now:not(.clear) {
-  color: #1b2350;
-}
-
 /* The student's words, while they speak and while he thinks */
-.notebook .pencil {
-  display: block;
-  height: auto;
+.page .pencil {
   font-size: 17px;
-  line-height: var(--row);
   color: #6f748a;
   overflow-wrap: anywhere;
 }
@@ -248,22 +288,64 @@ h1 {
 .sign {
   position: absolute;
   left: 11px;
+  top: calc((var(--row) - 26px) / 2);
 }
 
 span.sign {
   left: 18px;
+  top: 0;
   font-size: 24px;
 }
 
 .words {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+  display: block;
+  animation: write 1.1s ease-out;
 }
 
-.words.long {
+/* His words are under the drawing, so it needs to end higher */
+.drawing .page {
+  padding-bottom: calc(var(--controls) + 58px);
+}
+
+.drawing .caption > span:not(.unseen) {
   font-size: 14px;
+}
+
+/* What he draws to explain the answer */
+.sketch {
+  flex: 1;
+  min-height: 0;
+  max-height: 300px;
+  margin: 6px 6px 0 54px;
+  font-family: var(--font-hand), cursive;
+}
+
+.sketch .stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  animation: draw 0.5s ease-out forwards;
+}
+
+.sketch text {
+  opacity: 0;
+  animation: appear 0.3s ease-out forwards;
+}
+
+@keyframes draw {
+  1% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes appear {
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes write {
@@ -272,42 +354,6 @@ span.sign {
   }
   to {
     clip-path: inset(0);
-  }
-}
-
-/* A sticky note over the notebook, with the answer he looked up */
-.note {
-  position: absolute;
-  inset: 8px 14px 10px;
-  padding: 8px 16px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  background: #ffe48a;
-  border-radius: 4px 4px 22px 4px;
-  box-shadow: 0 3px 10px rgb(27 35 80 / 0.22);
-  transform: rotate(-1deg);
-  animation: stick 0.35s ease-out;
-}
-
-.note h3 {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.2;
-  font-weight: 700;
-}
-
-.note p {
-  font-size: clamp(16px, 2.3dvh, 19px);
-  line-height: 1.3;
-  font-weight: 500;
-}
-
-@keyframes stick {
-  from {
-    opacity: 0;
-    transform: translateY(-10px) rotate(-3deg);
   }
 }
 
@@ -342,130 +388,133 @@ span.sign {
 }
 
 .controls {
-  flex: 1;
-  padding: 10px 20px max(16px, env(safe-area-inset-bottom));
-  background: #fff;
-  border-top: 1px solid var(--rule);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 0 10px max(12px, env(safe-area-inset-bottom));
 }
 
 .caption {
-  min-height: 42px;
   display: flex;
-  align-items: center;
-  font-size: 16px;
-  line-height: 1.3;
-  font-weight: 500;
+  justify-content: center;
   text-align: center;
 }
 
-/* The space stays, so nothing jumps when the button hides */
-.choice {
-  min-height: 44px;
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-}
-
-/* The buttons hide while Chiku thinks and speaks. This keeps their space. */
-.thinking .caption,
-.reacting .caption,
-.speaking .caption {
-  min-height: 86px;
-  align-items: flex-start;
-}
-
-.thinking .choice,
-.reacting .choice,
-.speaking .choice {
-  min-height: 0;
-}
-
-.pill {
-  min-height: 44px;
-  padding: 0 20px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-  border: 2px solid var(--navy);
-  border-radius: 22px;
+.caption > span:not(.unseen) {
+  margin: 0 8px 8px;
+  padding: 4px 12px;
+  border-radius: 14px;
   background: #fff;
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 500;
 }
 
-/* Both buttons fit side by side on narrow phones */
-@media (max-width: 380px) {
-  .choice {
-    gap: 8px;
-  }
-  .pill {
-    padding: 0 11px;
-    gap: 6px;
-    font-size: 15px;
-  }
+.buttons {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
 }
 
-.mic {
-  width: 100%;
-  height: var(--mic);
-  flex: none;
-  padding: 0 0 8px;
+.mic,
+.side {
+  padding: 0;
   border: 0;
-  border-radius: 30px;
+  background: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: clamp(2px, 0.9dvh, 8px);
-  font-size: 17px;
-  line-height: 1.3;
+  gap: 4px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.side {
+  flex: none;
+  width: 72px;
+  padding-top: calc((var(--mic) - 56px) / 2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Keeps the words clear of the ruled lines */
+.side:not(:empty) {
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff;
+}
+
+.round {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--navy);
+  border-radius: 50%;
+  background: #fff;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.mic {
+  flex: none;
+  width: 156px;
+  font-size: 15px;
   font-weight: 700;
+}
+
+.disc {
+  position: relative;
+  width: var(--mic);
+  height: var(--mic);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
   color: #fff;
 }
 
-.mic svg,
+.label {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.disc > svg,
 .bars {
-  height: clamp(30px, 5.2dvh, 44px);
+  height: 38px;
 }
 
-.mic.start,
-.mic.ready {
+.start .disc,
+.ready .disc {
   background: var(--red);
-  box-shadow: inset 0 -7px 0 var(--red-edge);
+  box-shadow: inset 0 -6px 0 var(--red-edge);
 }
 
-.mic.listening {
+.listening .disc {
   background: var(--blue);
-  box-shadow: inset 0 -7px 0 var(--blue-edge);
+  box-shadow: inset 0 -6px 0 var(--blue-edge);
+}
+
+.busy .disc {
+  background: #dfe3f2;
+  box-shadow: inset 0 -6px 0 #c3c9e0;
 }
 
 .mic.busy {
-  background: #dfe3f2;
-  box-shadow: inset 0 -7px 0 #c3c9e0;
   color: #3a426b;
   cursor: default;
 }
 
-.mic:active:not(:disabled) {
+.mic:active:not(:disabled) .disc {
   transform: translateY(2px);
 }
 
 /* Chiku has finished: one small bounce, then a soft ring every two seconds */
-.mic.invite {
-  position: relative;
-}
-
-.mic.invite.ready {
+.mic.invite.ready .disc {
   animation: bounce 0.55s ease-out;
 }
 
-.mic.invite::after {
+.mic.invite .disc::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -496,14 +545,14 @@ span.sign {
   60%,
   100% {
     opacity: 0;
-    transform: scale(1.05, 1.18);
+    transform: scale(1.25);
   }
 }
 
 .bars {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   transition: transform 80ms linear;
 }
 
@@ -512,7 +561,7 @@ span.sign {
 }
 
 .bars i {
-  width: 8px;
+  width: 6px;
   border-radius: 4px;
   background: #fff;
 }
@@ -554,10 +603,16 @@ span.sign {
   .eye,
   .curl,
   .words,
-  .note,
-  .mic.invite,
-  .mic.invite::after {
+  .mic.invite .disc,
+  .mic.invite .disc::after {
     animation: none;
+  }
+  .sketch .stroke,
+  .sketch text {
+    animation-duration: 1ms;
+  }
+  .flipping {
+    display: none;
   }
   .bars {
     transition: none;

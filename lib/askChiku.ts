@@ -1,5 +1,6 @@
 // Sends the student's answer and reads Chiku's reply as it is made: first that
 // an idea has become clear, then his line, then his voice in small pieces.
+import type { Sketch } from "../lessons/types";
 import type { Memory } from "./memory";
 import type { Kind } from "./turn";
 import { Sound } from "./sound";
@@ -9,7 +10,7 @@ export type Reply = {
   text: string;
   kind: Kind;
   hint: boolean;
-  answer: { intro: string; text: string } | null; // read out before his line
+  answer: { intro: string; text: string; sketch: Sketch } | null; // explained before his line
   memory: Memory;
 };
 /** One line of the response. The server sends these in this order. */

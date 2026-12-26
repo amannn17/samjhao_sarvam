@@ -21,6 +21,7 @@ export function MicButton({
 }) {
   return (
     <button type="button" className={`mic ${state} ${invite ? "invite" : ""} ${fading ? "fading" : ""}`} disabled={state === "busy"} onClick={onTap}>
+      <span className="disc">
       {state === "start" && (
         <svg width="44" height="44" viewBox="0 0 40 40" aria-hidden="true">
           <path
@@ -58,7 +59,8 @@ export function MicButton({
           <i />
         </span>
       )}
-      <span>{label}</span>
+      </span>
+      <span className="label">{label}</span>
     </button>
   );
 }

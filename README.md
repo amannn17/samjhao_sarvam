@@ -4,7 +4,7 @@
 
 **Try it: [samjhao-sarvam.vercel.app](https://samjhao-sarvam.vercel.app)**
 
-![Chiku listening, with the student's words appearing in his notebook](docs/talk-screen.png)
+![Chiku draws the answer in his notebook while he explains it](docs/talk-screen.png)
 
 *The chat in this picture is an example we wrote.*
 
@@ -28,8 +28,8 @@ One lesson, fixed deposit, as a full spoken conversation.
 2. When he finishes speaking, the mic opens by itself. The first time, your browser asks if it may use it.
 3. Explain in Hindi, English or a mix. Your words appear in pencil in Chiku's notebook while you speak, with Hindi in its own script, and change to English letters when you finish. The mic stops after 2 seconds of silence, or when you tap it.
 4. Chiku reacts to what you said and stays on one idea until it is settled, with one question at a time. He remembers the whole chat, so he can bring back an example you gave earlier.
-5. When an idea becomes clear he goes "Ohhh!" and writes it in his notebook, **in your own words**, in blue ink with a tick. Then his next question appears under it.
-6. At the end he says what he understood and what is still open. If something is, he offers to try it again.
+5. When an idea becomes clear he goes "Ohhh!" and writes it in his notebook, **in your own words**, in blue ink with a tick. Then the page flips to his next question.
+6. The last page shows everything at once. He says what he understood and what is still open. If something is, he offers to try it again.
 
 An example we wrote, to show the idea:
 
@@ -53,7 +53,7 @@ What Chiku does next depends only on the reply, never on the topic. The rules ar
 **Stuck?** Tap "Pata nahi", or just say it. A wrong answer gets the same help, and Chiku never says that it was wrong:
 
 1. **One direct hint:** "Bank un paison se apna kaam karta hai. Toh badle mein tumhe kya dega?"
-2. **The answer.** If the hint wasn't enough, Chiku explains it in two or three short sentences. Then he asks a new question about it, to see if you can use the idea and not only repeat it.
+2. **The answer, drawn.** If the hint wasn't enough, Chiku explains it in two or three short sentences and draws it in his notebook as he talks. Then the page flips, so the answer is out of sight, and he asks a new question about it, to see if you can use the idea and not only repeat it.
 3. If that doesn't help, he says so kindly, leaves a "?" in his notebook and asks about something else. After two ideas like that in a row, he suggests a break.
 
 So one idea never takes more than three answers.
@@ -128,7 +128,7 @@ To change what Chiku says about the topic, edit [`lessons/fixed-deposit.ts`](les
 - **Never hold a button.** Holding a button through a long explanation is tiring, and easy to let go of by accident.
 - **The mic invites, and never rushes.** It opens when it is your turn, and waits quietly if you are not ready. Before it stops, it warns you for a second, and speaking again cancels that.
 - **Hands-free, like a real chat.** You tap once to start. After that you and Chiku take turns, and a blue edge shows whenever the mic is on.
-- **The notebook fills in as you talk.** It starts with only the topic, so there is no list of blanks to get through.
+- **One idea, one page.** The notebook starts with only the topic and fills in as you talk, so there is no list of blanks to get through. Small ticks at the top show what he already understands.
 - **Your words appear as you speak.** You can see that you are being heard. The API key stays on the server: the sound passes through it on the way to Sarvam.
 - **Little waiting.** Your recording is already sent while you pause, "Ohhh!" comes before his next line is ready, and the help you may need next is voiced while you talk. Add `?time` to the link to see how long each step took.
 - **"Pata nahi" is always there on the student's turn.** Not knowing is a normal place to start, not an error.
@@ -144,5 +144,4 @@ To change what Chiku says about the topic, edit [`lessons/fixed-deposit.ts`](les
 ## Next
 
 - A fairness test: our own marks on sample answers, compared with Chiku's
-- The notebook as a map at the end
 - More lessons

@@ -1,6 +1,19 @@
 // "show" is what appears on screen. "speak" is what the voice reads.
 export type Line = { show: string; speak: string };
 
+export type Icon = "person" | "bank" | "coin" | "clock" | "paper" | "cross";
+
+// A simple picture on a 320 by 200 page. Its parts are drawn in this order.
+export type SketchPart = { red?: boolean } & (
+  | { icon: Icon; x: number; y: number; label?: string }
+  | { arrow: [fromX: number, fromY: number, toX: number, toY: number]; bend?: number }
+  | { text: string; x: number; y: number }
+);
+export type Sketch = {
+  says: string; // the same picture in words, for screen readers
+  parts: SketchPart[];
+};
+
 export type Idea = {
   id: string;
   label: Line; // the open question in Chiku's notebook, such as "badle mein kya milta hai"
@@ -12,6 +25,7 @@ export type Idea = {
   asks: Line[]; // prepared questions, used if the live one breaks a rule
   hint: Line; // one direct clue, which doesn't give the answer
   answer: Line; // Chiku explains this if the hint wasn't enough. Two or three short sentences.
+  sketch: Sketch; // he draws this while he explains
   check: Line; // then he asks this, to see if they can use it. Not the same question again.
 };
 

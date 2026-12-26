@@ -1,5 +1,5 @@
 // One turn of the chat: mark the reply, follow the rules, choose the line.
-import type { Idea, Lesson, Line } from "../lessons/types.ts";
+import type { Idea, Lesson, Line, Sketch } from "../lessons/types.ts";
 import { brokenRule, ECHO, onlyQuestion, parseReply } from "./checkReply.ts";
 import { askPrompt, REPLY_SCHEMA, SAFETY, steerPrompt, systemPrompt } from "./chiku.ts";
 import { closing, join, LINES } from "./lines.ts";
@@ -14,7 +14,7 @@ export type TurnResult = {
   kind: Kind;
   prepared: boolean; // not written live, so its voice can be reused
   hint?: boolean; // this line is a hint
-  answer?: Line; // read out first, before the line
+  answer?: Line & { sketch: Sketch }; // explained and drawn first, before the line
   memory: Memory;
 };
 export type Input = { said: string } | { dontKnow: true } | { retry: true };
@@ -103,9 +103,10 @@ export async function takeTurn(
 
 const hintLine = (memory: Memory, idea: Idea, stuck: boolean) =>
   join(!stuck ? LINES.tried : memory.marks.every((m) => !m.help) ? LINES.firstStuck : LINES.stuck, idea.hint);
-const answerLine = (idea: Idea): Line => ({
+const answerLine = (idea: Idea) => ({
   show: idea.answer.show,
   speak: `${LINES.answer.speak} ${idea.answer.speak}`,
+  sketch: idea.sketch,
 });
 
 /** The help the student may need next, so that its voice can be ready in time. */

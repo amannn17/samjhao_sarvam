@@ -52,7 +52,7 @@ export async function POST(req: Request) {
         const { line, kind, hint = false, answer, memory } = turn;
         if (kind !== "done" && kind !== "safety") next = memory;
         send({
-          reply: { text: line.show, kind, hint, answer: answer ? { intro: LINES.answer.show, text: answer.show } : null, memory },
+          reply: { text: line.show, kind, hint, answer: answer ? { intro: LINES.answer.show, text: answer.show, sketch: answer.sketch } : null, memory },
         });
         await Promise.all([answer && say("answer", answer, true), say("line", line, turn.prepared)]);
       } catch (e) {

@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Chiku, type Mouth, type Pose } from "./Chiku";
 import { MicButton } from "./MicButton";
 import { Notebook, type Pencil } from "./Notebook";
+import { drawingTime } from "./Sketch";
 import { askChiku, type Reply, type Spoken, type Understood } from "@/lib/askChiku";
 import { Player } from "@/lib/player";
 import { startLive, type Live } from "@/lib/live";
 import { helpLeft, type Memory } from "@/lib/memory";
 import { MAX_SECONDS, PATIENCE_MS, startRecording, wakeMeter, type Recording } from "@/lib/recorder";
 import { Sound } from "@/lib/sound";
+import type { Sketch } from "@/lessons/types";
 
 type Phase = "start" | "greeting" | "ready" | "opening-mic" | "listening" | "thinking" | "reacting" | "speaking" | "done" | "stopped";
 type Sounds = { wow: Sound | null; thinking: Sound | null };
@@ -82,7 +84,7 @@ async function post<T>(url: string, body: Blob | object, signal: AbortSignal): P
 
 /** On "Pata nahi", while there is still a hint to get. */
 const Bulb = () => (
-  <svg width="15" height="20" viewBox="0 0 15 20" role="img" aria-label="Hint milega">
+  <svg width="20" height="27" viewBox="0 0 15 20" role="img" aria-label="Hint milega">
     <path
       d="M7.5 1.5 C3.8 1.5 1.5 4.2 1.5 7.3 C1.5 10 4 11.2 4.4 13.5 H10.6 C11 11.2 13.5 10 13.5 7.3 C13.5 4.2 11.2 1.5 7.5 1.5 Z"
       fill="#ffc928"
@@ -92,6 +94,27 @@ const Bulb = () => (
     />
     <path d="M5.2 16.4 H9.8 M6 18.8 H9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
   </svg>
+);
+
+const Again = () => (
+  <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      d="M19 12 a7 7 0 1 1 -2.2 -5.1 M17.5 2.5 V7.3 H12.7"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+/** A small round button beside the mic. */
+const SideButton = ({ label, onTap, children }: { label: string; onTap: () => void; children: ReactNode }) => (
+  <button type="button" className="side" onClick={onTap}>
+    <span className="round">{children}</span>
+    {label}
+  </button>
 );
 
 type Props = {
@@ -114,10 +137,10 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
   const [face, setFace] = useState<Pose | null>(null); // a reaction, over his usual pose
   const [isHint, setIsHint] = useState(false);
   const [times, setTimes] = useState("");
-  const [answer, setAnswer] = useState<string | null>(null); // on a note, over the notebook
+  const [drawing, setDrawing] = useState<Sketch | null>(null); // the answer, in his notebook
   const [pencil, setPencil] = useState<Pencil | null>(null); // what the student is saying
   const [hurry, setHurry] = useState(false); // the recording is nearly full
-  const [notes, setNotes] = useState<Memory | null>(null); // what his notebook shows
+  const [notes, setNotes] = useState(fresh); // what his notebook shows
 
   const asked = useRef(opening); // Chiku's latest question
   const memory = useRef(fresh); // the chat so far, sent with each answer
@@ -149,7 +172,7 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
   function startThinking(caption: string) {
     setRetry(null);
     setIsHint(false);
-    setAnswer(null);
+    setDrawing(null);
     setPhase("thinking");
     setBubble("Hmm…");
     setCaption(caption);
@@ -284,23 +307,21 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
     await Promise.all([wait(600), wow && player.current!.play(wow, setMouth)]);
     if (signal.aborted) return;
     setPencil(null);
-    // Only what has become clear. His next question goes in when he asks it.
-    setNotes((now) => ({
-      ...memory.current,
-      marks,
-      page: page.filter((id) => now?.page.includes(id) || marks.find((m) => m.id === id)?.status === "clear"),
-    }));
+    setNotes({ ...memory.current, marks, page }); // his next question comes on the next page
     setFace("write");
     await wait(700);
   }
 
-  /** The hint wasn't enough: he looks it up, and explains it from a note. */
-  async function readAnswer({ intro, text }: NonNullable<Reply["answer"]>, voice: Sound) {
+  /** The hint wasn't enough: he explains it, and draws it in his notebook. */
+  async function readAnswer({ intro, text, sketch }: NonNullable<Reply["answer"]>, voice: Sound) {
     setBubble(intro);
-    setAnswer(text);
+    setCaption(text);
+    setDrawing(sketch);
     setPhase("speaking");
-    const heard = await player.current!.play(voice, setMouth, showTimes);
-    await wait(heard ? 500 : 6000); // without his voice, leave time to read
+    const [heard] = await Promise.all([player.current!.play(voice, setMouth, showTimes), wait(drawingTime(sketch))]);
+    if (heard) await wait(900); // a last look, before the page flips
+    else await wait(7000); // without his voice, leave time to read
+    setCaption("");
   }
 
   /** Chiku has finished, so the mic opens by itself. */
@@ -439,10 +460,10 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
     setBubble(HELLO);
     setCaption(invite);
     setFace(null);
-    setNotes(null);
+    setNotes(fresh);
     setIsHint(false);
     setTimes("");
-    setAnswer(null);
+    setDrawing(null);
     setMouth("closed");
     setRetry(null);
     setLastVoice(null);
@@ -474,9 +495,10 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
     return leave;
   }, []);
 
-  const help = helpLeft(notes ?? fresh); // what "Pata nahi" gets them now
-  const allClear = !!notes?.marks.every((m) => m.status === "clear");
-  const anyClear = !!notes?.marks.some((m) => m.status === "clear");
+  const help = helpLeft(notes); // what "Pata nahi" gets them now
+  const theirTurn = (phase === "ready" && !retry) || phase === "listening";
+  const allClear = notes.marks.every((m) => m.status === "clear");
+  const anyClear = notes.marks.some((m) => m.status === "clear");
   const tryAgain = phase === "done" && !allClear; // he has offered to try the open one again
 
   const poses: Partial<Record<Phase, Pose>> = { listening: "listen", thinking: "think", speaking: "speak", done: anyClear ? "grin" : "wait" };
@@ -513,75 +535,77 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
         </p>
       </div>
 
-      <Notebook
-        topic={topic}
-        labels={labels}
-        notes={notes}
-        pencil={pencil}
-        answer={phase === "listening" || phase === "opening-mic" ? null : answer}
-      />
-
-      <div className="controls">
-        <p className="caption" role="status">
-          {caption}
-          {pencil && !pencil.live && <span className="unseen">{pencil.text}</span>}
-        </p>
-        <div className="choice">
-          {tryAgain && (
-            <button type="button" className="pill" onClick={startOver}>
-              Shuru se karo
-            </button>
-          )}
-          {phase === "ready" && retry && (
-            <button
-              type="button"
-              className="pill"
-              onClick={() => {
-                unlockSound();
-                retry();
-              }}
-            >
-              Phir se bhejo
-            </button>
-          )}
-          {((phase === "ready" && !retry) || phase === "listening") && lastVoice && (
-            <button type="button" className="pill" onClick={() => sayAgain(lastVoice)}>
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M2 7 H6 L11 3 V17 L6 13 H2 Z" fill="currentColor" />
-                <path
-                  d="M14 7 C15.6 8.6 15.6 11.4 14 13"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </svg>
-              Phir se suno
-            </button>
-          )}
-          {((phase === "ready" && !retry) || phase === "listening") && (
-            <button
-              type="button"
-              className="pill"
-              onClick={() => {
-                unlockSound();
-                dropRecording();
-                getReply({ dontKnow: true });
-              }}
-            >
-              {help === "answer" ? "Jawab batao" : "Pata nahi"}
-              {help === "hint" && <Bulb />}
-            </button>
-          )}
-        </div>
-        <MicButton
-          state={phase === "done" ? "start" : phase === "start" || phase === "ready" || phase === "listening" ? phase : "busy"}
-          invite={phase === "start" || (phase === "ready" && !retry)}
-          fading={fading}
-          label={micLabel[phase]}
-          onTap={phase === "start" ? begin : tryAgain ? tryOpenIdea : phase === "done" ? startOver : tapMic}
-          barsRef={bars}
+      <div className={`book ${drawing ? "drawing" : ""}`}>
+        <Notebook
+          topic={topic}
+          labels={labels}
+          notes={notes}
+          started={phase !== "start"}
+          ended={phase === "done"}
+          pencil={pencil}
+          drawing={drawing}
         />
+
+        <div className="controls">
+          <p className="caption" role="status">
+            {caption && phase !== "listening" && <span>{caption}</span>}
+            {pencil && !pencil.live && <span className="unseen">{pencil.text}</span>}
+          </p>
+          <div className="buttons">
+            {tryAgain ? (
+              <SideButton label="Shuru se" onTap={startOver}>
+                <Again />
+              </SideButton>
+            ) : phase === "ready" && retry ? (
+              <SideButton
+                label="Phir se bhejo"
+                onTap={() => {
+                  unlockSound();
+                  retry();
+                }}
+              >
+                <Again />
+              </SideButton>
+            ) : theirTurn && lastVoice ? (
+              <SideButton label="Phir se suno" onTap={() => sayAgain(lastVoice)}>
+                <svg width="26" height="26" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M2 7 H6 L11 3 V17 L6 13 H2 Z" fill="currentColor" />
+                  <path
+                    d="M14 7 C15.6 8.6 15.6 11.4 14 13"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </SideButton>
+            ) : (
+              <span className="side" />
+            )}
+            <MicButton
+              state={phase === "done" ? "start" : phase === "start" || phase === "ready" || phase === "listening" ? phase : "busy"}
+              invite={phase === "start" || (phase === "ready" && !retry)}
+              fading={fading}
+              label={micLabel[phase]}
+              onTap={phase === "start" ? begin : tryAgain ? tryOpenIdea : phase === "done" ? startOver : tapMic}
+              barsRef={bars}
+            />
+            {theirTurn ? (
+              <SideButton
+                label={help === "answer" ? "Jawab batao" : "Pata nahi"}
+                onTap={() => {
+                  unlockSound();
+                  dropRecording();
+                  getReply({ dontKnow: true });
+                }}
+              >
+                {help === "hint" ? <Bulb /> : <b aria-hidden="true">?</b>}
+              </SideButton>
+            ) : (
+              <span className="side" />
+            )}
+          </div>
+        </div>
       </div>
       {times && <p className="times">{times}</p>}
     </main>
