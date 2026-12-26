@@ -12,8 +12,7 @@ export type Mark = {
   quote: string; // the student's own words
   mistaken: boolean;
   asked: boolean; // he has asked about this idea
-  nudged: boolean; // he has asked for the missing bit once
-  help: number; // 0 none, 1 and 2 are hints, 3 is the answer
+  help: number; // 0 none, 1 the hint, 2 the answer
   left: boolean; // left open, with a "?" in his notebook
 };
 export type Memory = {
@@ -25,7 +24,6 @@ export type Memory = {
   leftInRow: number; // ideas left open in a row
 };
 
-export const HINTS = 2; // for each idea, before he looks up the answer
 const MAX_TURNS = 80;
 
 export function newMemory(lesson: Lesson): Memory {
@@ -37,7 +35,6 @@ export function newMemory(lesson: Lesson): Memory {
       quote: "",
       mistaken: false,
       asked: false,
-      nudged: false,
       help: 0,
       left: false,
     })),
@@ -77,8 +74,7 @@ export function readMemory(value: unknown, lesson: Lesson): Memory {
         quote: said ? said.slice(0, 300) : "",
         mistaken: !!said && m.mistaken === true,
         asked: m.asked === true,
-        nudged: m.nudged === true,
-        help: count(m.help, HINTS + 1),
+        help: count(m.help, 2),
         left: m.left === true,
       };
     }),
@@ -91,8 +87,8 @@ export function readMemory(value: unknown, lesson: Lesson): Memory {
 
 export const tooLong = (memory: Memory) => memory.turns.length >= MAX_TURNS - 5;
 
-/** Hints left for the idea he is on, or null once he has read out the answer. */
-export function hintsLeft(memory: Memory | null): number | null {
-  const help = memory?.marks.find((m) => m.id === memory.now)?.help ?? 0;
-  return help > HINTS ? null : HINTS - help;
+/** What "Pata nahi" gets the student now, for the idea he is on. */
+export function helpLeft(memory: Memory): "hint" | "answer" | null {
+  const help = memory.marks.find((m) => m.id === memory.now)?.help ?? 0;
+  return help === 0 ? "hint" : help === 1 ? "answer" : null;
 }

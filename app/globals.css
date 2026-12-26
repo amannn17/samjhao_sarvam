@@ -323,9 +323,14 @@ span.sign {
   font-weight: 700;
 }
 
-.left {
-  display: inline-flex;
-  gap: 2px;
+/* Only with ?time in the link */
+.times {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 11px;
 }
 
 .unseen {

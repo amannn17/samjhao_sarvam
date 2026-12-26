@@ -1,7 +1,7 @@
 import { lesson } from "@/lessons";
 import { SOUNDS } from "@/lib/chiku";
 import { errorResponse, fromOurPage } from "@/lib/http";
-import { voice } from "@/lib/voice";
+import { keepVoice } from "@/lib/voice";
 
 export const maxDuration = 30;
 
@@ -9,10 +9,10 @@ export const maxDuration = 30;
 export async function POST(req: Request) {
   if (!fromOurPage(req)) return Response.json({ error: "forbidden" }, { status: 403 });
   try {
-    const [wow, ...thinking] = await Promise.all(
-      [SOUNDS.wow, ...SOUNDS.thinking].map((s) => voice(s, lesson.language, true)),
+    const [wow, thinking] = await Promise.all(
+      [SOUNDS.wow, SOUNDS.thinking].map(async (s) => (await keepVoice(s, lesson.language))?.toString("base64") ?? null),
     );
-    return Response.json({ wow, thinking: thinking.filter(Boolean) });
+    return Response.json({ wow, thinking });
   } catch (e) {
     return errorResponse(e);
   }

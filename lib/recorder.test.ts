@@ -39,7 +39,7 @@ test("speaking again during the cue carries on", () => {
 });
 
 test("a short thinking pause does not cut the student off", () => {
-  assert.deepEqual(listen([[2, 0.1], [1.5, 0.003], [2, 0.1]]), []);
+  assert.deepEqual(listen([[2, 0.1], [0.8, 0.003], [2, 0.1]]), []);
 });
 
 test("nothing said is never sent", () => {

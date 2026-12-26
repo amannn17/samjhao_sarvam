@@ -5,10 +5,10 @@ import { test } from "node:test";
 import { fixedDeposit as lesson } from "../lessons/fixed-deposit.ts";
 import type { Lesson } from "../lessons/types.ts";
 import { LINES } from "./lines.ts";
-import { hintsLeft, newMemory, readMemory, type Memory } from "./memory.ts";
+import { helpLeft, newMemory, readMemory, type Memory } from "./memory.ts";
 import { MAX_LEFT_IN_ROW, nextStep, type Reply } from "./rules.ts";
 import type { Ask } from "./sarvam.ts";
-import { saysDontKnow, takeTurn } from "./turn.ts";
+import { saysDontKnow, takeTurn, upNext } from "./turn.ts";
 
 type Marks = Record<string, [status: string, quote: string, mistaken?: boolean]>;
 const marking = (marks: Marks, reply: Reply = "partly") =>
@@ -38,39 +38,32 @@ const A = "FD matlab bank mein paise rakhna, jaise meri mummy rakhti hain.";
 const B = "Bank mein ek saal ke liye rakhte hain, phir thode zyada paise milte hain.";
 
 test("the rules: every reply has one next step, whatever the lesson", () => {
-  const at = (help: number, nudged = false) => ({ ...newMemory(lesson).marks[0], asked: true, help, nudged });
-  const steps = (reply: Reply, nudged = false) => [0, 1, 2, 3].map((help) => nextStep(at(help, nudged), reply)).join(" ");
-  assert.equal(steps("wrong"), "hint hint answer leave");
+  const at = (help: number) => ({ ...newMemory(lesson).marks[0], asked: true, help });
+  const steps = (reply: Reply) => [0, 1, 2].map((help) => nextStep(at(help), reply)).join(" ");
+  assert.equal(steps("wrong"), "hint answer leave", "never more than three answers for one idea");
   assert.equal(steps("stuck"), steps("wrong"), "a wrong answer gets the same help as pata nahi");
-  assert.equal(steps("partly"), "nudge nudge nudge nudge");
-  assert.equal(steps("partly", true), steps("wrong"), "only one nudge");
-  assert.equal(steps("offTopic"), "steer steer steer steer");
+  assert.equal(steps("partly"), steps("wrong"), "and so does half an answer");
+  assert.equal(steps("offTopic"), "steer steer steer");
   assert.equal(nextStep({ ...at(1), status: "clear" }, "wrong"), "next");
   assert.equal(nextStep(at(1), "wrong", true), "ask", "no hint right after they explained something else");
 });
 
 test("a chat builds up: partly there, then clear, then the next idea", async () => {
-  const nudge = script(line("Achha! Gullak mein bhi toh paise aa jaate hain. Bank kyun?"));
-  const one = await answer(
-    newMemory(lesson),
-    A,
-    script(marking({ time: ["shaky", "bank mein paise rakhna"] })).ask,
-    nudge.ask,
-  );
+  const one = await answer(newMemory(lesson), A, script(marking({ time: ["shaky", "bank mein paise rakhna"] })).ask);
   assert.equal(status(one.memory), "shaky notyet notyet notyet");
-  assert.equal(one.understood, false);
   assert.equal(one.memory.now, "time", "he stays on the same idea");
-  assert.match(nudge.seen[0], /still missing/);
+  assert.equal(one.hint, true);
+  assert.ok(one.line.show.startsWith(LINES.tried.show));
 
   const write = script(line("Wah! Aur kitna milega, yeh kaun batata hai?"));
-  const two = await answer(
-    one.memory,
-    B,
-    script(marking({ time: ["clear", "ek saal ke liye rakhte hain"], extra: ["clear", "thode zyada paise milte hain"] }, "clear")).ask,
-    write.ask,
-  );
+  const clear = marking({ time: ["clear", "ek saal ke liye rakhte hain"], extra: ["clear", "thode zyada paise milte hain"] }, "clear");
+  const order: string[] = [];
+  const two = await takeTurn(one.memory, { said: B }, lesson, {
+    mark: script(clear).ask,
+    write: (...a) => (order.push("write"), write.ask(...a)),
+  }, () => order.push("Ohhh"));
+  assert.deepEqual(order, ["Ohhh", "write"], "he reacts before his next line is ready");
   assert.equal(status(two.memory), "clear clear notyet notyet");
-  assert.equal(two.understood, true);
   assert.equal(two.memory.now, "rate", "he skips what is already clear");
   assert.deepEqual(two.memory.page, ["time", "extra", "rate"], "the notebook only shows what has come up");
   assert.match(write.seen[0], /mummy/, "he gets the whole chat, not just the last answer");
@@ -79,9 +72,8 @@ test("a chat builds up: partly there, then clear, then the next idea", async () 
 test("a made-up quote is checked once more, then left as not yet", async () => {
   const fake = marking({ extra: ["clear", "the bank pays interest every year"] });
   const mark = script(fake, fake);
-  const { memory, understood } = await answer(newMemory(lesson), A, mark.ask);
+  const { memory } = await answer(newMemory(lesson), A, mark.ask);
   assert.equal(status(memory), "notyet notyet notyet notyet");
-  assert.equal(understood, false);
   assert.match(mark.seen[1], /did not say those exact words/);
 });
 
@@ -97,8 +89,8 @@ test("a mistake is never clear, and gets a hint", async () => {
   const mistake = marking({ time: ["clear", "jab chaho nikaal lo", true] });
   const { memory, hint, line: said } = await answer(newMemory(lesson), "FD se jab chaho nikaal lo", script(mistake).ask);
   assert.equal(status(memory), "shaky notyet notyet notyet");
-  assert.equal(hint, 1);
-  assert.ok(said.show.startsWith(LINES.wrong.show), "he doesn't pass over it");
+  assert.equal(hint, true);
+  assert.ok(said.show.startsWith(LINES.tried.show), "he doesn't pass over it");
 });
 
 test("a new mistake reopens a clear idea", async () => {
@@ -124,16 +116,16 @@ async function until(memory: Memory, reply: () => Promise<Awaited<ReturnType<typ
   return turns;
 }
 
-test("two hints, then still wrong: the answer, a check, then left open out loud, and an honest end", async () => {
+test("a hint, then still wrong: the answer, a check, then left open out loud, and an honest end", async () => {
   const memory = newMemory(lesson);
   const wrong = marking({}, "wrong");
   let i = 0;
   const turns = await until(memory, () => answer(memory, `Galat jawab number ${i++}`, script(wrong).ask));
   const lines = turns.map((t) => t.line.show);
-  assert.deepEqual(turns.slice(0, 3).map((t) => t.hint), [1, 2, undefined]);
-  assert.equal(turns[2].answer?.show, lesson.ideas[0].answer.show);
-  assert.ok(lines[3].startsWith(LINES.leave.show), "he never jumps to a new idea silently");
-  assert.equal(turns.length, 4 * MAX_LEFT_IN_ROW, "two in a row is enough for one sitting");
+  assert.equal(turns[0].hint, true);
+  assert.equal(turns[1].answer?.show, lesson.ideas[0].answer.show);
+  assert.ok(lines[2].startsWith(LINES.leave.show), "he never jumps to a new idea silently");
+  assert.equal(turns.length, 3 * MAX_LEFT_IN_ROW, "two in a row is enough for one sitting");
   assert.match(lines.at(-1)!, /break/);
   assert.doesNotMatch(lines.at(-1)!, /samajh aa gay/, "he doesn't claim to understand");
   assert.equal(new Set(lines).size, lines.length, "he never repeats a line");
@@ -141,14 +133,14 @@ test("two hints, then still wrong: the answer, a check, then left open out loud,
   // Then the student tries the open idea again, with fresh hints.
   const again = await takeTurn(memory, { retry: true }, lesson, { mark: script().ask, write: script().ask });
   assert.equal(again.memory.now, "time");
-  assert.equal(hintsLeft(again.memory), 2);
+  assert.equal(helpLeft(again.memory), "hint");
   assert.equal(again.kind, "question");
 });
 
 test("the end names what is clear and what is still open", async () => {
   const start = newMemory(lesson);
   for (const i of [0, 1, 2]) Object.assign(start.marks[i], { status: "clear", quote: "apne words mein", asked: true });
-  Object.assign(start.marks[3], { asked: true, help: 3 });
+  Object.assign(start.marks[3], { asked: true, help: 2 });
   start.now = "early";
   const open = await answer(start, "Kuch bhi", script(marking({}, "wrong")).ask);
   assert.equal(open.kind, "done");
@@ -173,14 +165,14 @@ test("another topic works with only its own lesson file", async () => {
       id,
       label: l(`${id} label`),
       asks: [l(`${id} kyun?`), l(`${id} kab?`)],
-      hints: [l(`${id} hint ek?`), l(`${id} hint do?`)],
+      hint: l(`${id} hint?`),
       answer: l(`${id} answer`),
       check: l(`${id} check?`),
     })),
   };
   let memory = newMemory(plants);
   const said: string[] = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 6; i++) {
     const turn = await takeTurn(memory, { dontKnow: true }, plants, { mark: script().ask, write: script().ask });
     memory = turn.memory;
     said.push(turn.answer?.show ?? "", turn.line.show);
@@ -191,56 +183,60 @@ test("another topic works with only its own lesson file", async () => {
 
 const stuck = (memory: Memory) => takeTurn(memory, { dontKnow: true }, lesson, { mark: script().ask, write: script().ask });
 
-test("Pata nahi: a different opening for each step", async () => {
+test("Pata nahi: a hint, then the answer, with the voice ready before each", async () => {
   const memory = newMemory(lesson);
-  const left = [hintsLeft(memory)];
+  const help = [helpLeft(memory)];
+  let ready = upNext(memory, lesson);
   const turns = await until(memory, async () => {
     const turn = await stuck(memory);
-    left.push(hintsLeft(turn.memory));
+    const said = turn.answer ? [turn.answer, turn.line] : turn.hint ? [turn.line] : [];
+    for (const { speak } of said) assert.ok(ready.some((l) => l.speak === speak), speak);
+    ready = upNext(turn.memory, lesson);
+    help.push(helpLeft(turn.memory));
     return turn;
   });
   const [time] = lesson.ideas;
   const lines = turns.map((t) => t.line.show);
-  assert.equal(lines[0], `${LINES.firstStuck.show} ${time.hints[0].show}`);
-  assert.equal(lines[1], `${LINES.second.show} ${time.hints[1].show}`);
-  assert.deepEqual(left.slice(0, 5), [2, 1, 0, null, 2]);
-  assert.equal(lines[2], time.check.show);
-  assert.ok(lines[4].startsWith(LINES.stuck.show));
+  assert.equal(lines[0], `${LINES.firstStuck.show} ${time.hint.show}`);
+  assert.equal(lines[1], time.check.show);
+  assert.deepEqual(help.slice(0, 4), ["hint", "answer", null, "hint"]);
+  assert.ok(lines[3].startsWith(LINES.stuck.show));
 });
 
 test("a chat that starts with Pata nahi can end with a clear idea", async () => {
   const one = await stuck(newMemory(lesson));
-  const write = script(line("Hmm! Aur bank mein rakhne se kya alag hota hai?"));
-  const two = await answer(one.memory, "Haan gullak mein", script(marking({})).ask, write.ask);
-  assert.match(write.seen[0], /small step closer/, "he builds on what they said");
-
-  const three = await stuck(two.memory);
-  assert.equal(three.hint, 2);
-  const four = await answer(three.memory, "Haan bank kitaab deta hai", script(marking({})).ask);
-  assert.equal(four.answer?.show, lesson.ideas[0].answer.show);
+  const two = await answer(one.memory, "Haan bank kitaab deta hai", script(marking({})).ask);
+  assert.equal(two.answer?.show, lesson.ideas[0].answer.show);
 
   const last = script(line("Achha, toh mujhe kya milega?"));
-  const five = await answer(four.memory, "Sau rupaye ek saal tak nikaalne nahi hain", script(marking({
+  const three = await answer(two.memory, "Sau rupaye ek saal tak nikaalne nahi hain", script(marking({
     time: ["clear", "ek saal tak nikaalne nahi hain"],
   }, "clear")).ask, last.ask);
-  assert.equal(five.understood, true);
-  assert.equal(five.memory.now, "extra");
+  assert.equal(three.memory.marks[0].status, "clear");
+  assert.equal(three.memory.now, "extra");
   assert.ok(!last.seen[0].includes("tay time"), "the lines he writes never see the answer");
 });
 
-test("getting there with a hint means no answer is read out", async () => {
-  const two = await stuck((await stuck(newMemory(lesson))).memory);
+test("getting there with the hint means no answer is read out", async () => {
+  const one = await stuck(newMemory(lesson));
   const mark = script(marking({ time: ["clear", "ek saal baad wapas milte hain"] }));
-  const { answer: read, understood } = await answer(two.memory, "Haan paise ek saal baad wapas milte hain", mark.ask);
+  const { answer: read, memory } = await answer(one.memory, "Haan paise ek saal baad wapas milte hain", mark.ask);
   assert.equal(read, undefined);
-  assert.equal(understood, true);
+  assert.equal(memory.marks[0].status, "clear");
+});
+
+test("half an answer to the check is left open, but not called hard", async () => {
+  const start = newMemory(lesson);
+  Object.assign(start.marks[0], { asked: true, help: 2 });
+  const { line: said } = await answer(start, "Bank mein paise rehte hain", script(marking({ time: ["shaky", "bank mein paise"] })).ask);
+  assert.ok(said.show.startsWith(LINES.leavePartly.show));
 });
 
 test("saying the answer back does not count", async () => {
   let { memory } = await stuck(newMemory(lesson));
-  for (let i = 0; i < 2; i++) ({ memory } = await stuck(memory));
-  const back = marking({ time: ["clear", "bank ko kuch paise dete ho ek tay time ke liye"] });
-  const after = await answer(memory, "FD mein tum bank ko kuch paise dete ho ek tay time ke liye", script(back, back).ask);
+  ({ memory } = await stuck(memory));
+  const back = marking({ time: ["clear", "bank ko paise dete ho ek tay time ke liye"] });
+  const after = await answer(memory, "FD mein tum bank ko paise dete ho ek tay time ke liye", script(back, back).ask);
   assert.equal(status(after.memory), "notyet notyet notyet notyet");
 });
 
@@ -252,7 +248,7 @@ test("saying pata nahi works like the button, but not inside an explanation", ()
 });
 
 test("he does not say the student's words back to them", async () => {
-  const mark = marking({ time: ["shaky", "bank mein paise rakhna"] });
+  const mark = marking({ time: ["clear", "bank mein paise rakhna"] }, "clear");
   const reply = (show: string, speak: string) => JSON.stringify({ show, speak, safety: false });
 
   // Only the opening repeats them, so he keeps just the question.
@@ -277,7 +273,7 @@ test("an off-topic answer is steered back, without using up a hint", async () =>
   const one = await answer(newMemory(lesson), "Car ke 4 wheels hote hai", script(off).ask, write.ask);
   assert.match(one.line.show, /^Hehe.*FD kya hota hai\?$/, "he may ask the same thing again here");
   assert.match(write.seen[0], /nothing to do with your question/);
-  assert.equal(hintsLeft(one.memory), 2);
+  assert.equal(helpLeft(one.memory), "hint");
   assert.equal(status(one.memory), "notyet notyet notyet notyet");
 
   // With no usable line from the model, he still steers back.

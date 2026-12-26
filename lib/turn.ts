@@ -4,7 +4,7 @@ import { brokenRule, ECHO, onlyQuestion, parseReply } from "./checkReply.ts";
 import { askPrompt, REPLY_SCHEMA, SAFETY, steerPrompt, systemPrompt } from "./chiku.ts";
 import { closing, join, LINES } from "./lines.ts";
 import { markChat } from "./marking.ts";
-import { HINTS, tooLong, type Memory } from "./memory.ts";
+import { tooLong, type Memory } from "./memory.ts";
 import { MAX_LEFT_IN_ROW, MAX_OFF_TOPIC, nextIdea, nextStep, openIdea, type Reply } from "./rules.ts";
 import type { Ask, Message } from "./sarvam.ts";
 
@@ -12,9 +12,8 @@ export type Kind = "question" | "opening" | "help" | "done" | "safety";
 export type TurnResult = {
   line: Line;
   kind: Kind;
-  understood: boolean; // an idea has just become clear
   prepared: boolean; // not written live, so its voice can be reused
-  hint?: number; // which hint this is, 1 or 2
+  hint?: boolean; // this line is a hint
   answer?: Line; // read out first, before the line
   memory: Memory;
 };
@@ -32,6 +31,7 @@ export async function takeTurn(
   input: Input,
   lesson: Lesson,
   ask: { mark: Ask; write: Ask },
+  onUnderstood?: (memory: Memory) => void, // an idea has just become clear, before he has his next line
 ): Promise<TurnResult> {
   const memory: Memory = structuredClone(before);
   if ("retry" in input) return tryAgain(memory, lesson);
@@ -51,6 +51,7 @@ export async function takeTurn(
   }
 
   const understood = newlyClear.length > 0;
+  if (understood) onUnderstood?.(memory);
   const mark = markOf(memory, memory.now);
   const idea = ideaOf(lesson, memory.now);
   const step = nextStep(mark, reply, understood);
@@ -65,32 +66,26 @@ export async function takeTurn(
       const next = nextIdea(memory);
       if (!next) return finish(talk, false);
       open(memory, next.id);
-      return write(talk, ideaOf(lesson, next.id), "ask", ask.write, before);
+      return write(talk, ideaOf(lesson, next.id), false, ask.write, before);
     }
     case "ask":
-      return write(talk, idea, "ask", ask.write, before);
-    case "nudge":
-      mark.nudged = true;
-      return write(talk, idea, "nudge", ask.write, before);
+      return write(talk, idea, false, ask.write, before);
     case "steer":
       if (++memory.offTopic > MAX_OFF_TOPIC) return finish(talk, true);
-      return write(talk, idea, "steer", ask.write, before);
+      return write(talk, idea, true, ask.write, before);
     case "hint": {
-      const first = memory.marks.every((m) => m.help === 0);
-      const opener = mark.help > 0 ? LINES.second : reply !== "stuck" ? LINES.wrong : first ? LINES.firstStuck : LINES.stuck;
-      mark.help++;
-      const line = join(opener, idea.hints[mark.help - 1]);
-      return { line, kind: "help", understood, prepared: true, hint: mark.help, memory: say(memory, line) };
+      const line = hintLine(memory, idea, reply === "stuck");
+      mark.help = 1;
+      return { line, kind: "help", prepared: true, hint: true, memory: say(memory, line) };
     }
     case "answer":
-      mark.help = HINTS + 1;
+      mark.help = 2;
       memory.turns.push({ who: "answer", text: idea.answer.show });
       return {
         line: idea.check,
         kind: "help",
-        understood,
         prepared: true,
-        answer: { show: idea.answer.show, speak: `${LINES.answer.speak} ${idea.answer.speak}` },
+        answer: answerLine(idea),
         memory: say(memory, idea.check),
       };
     case "leave": {
@@ -100,10 +95,25 @@ export async function takeTurn(
       if (!next || memory.leftInRow >= MAX_LEFT_IN_ROW) return finish(talk, memory.leftInRow >= MAX_LEFT_IN_ROW);
       open(memory, next.id);
       next.asked = true;
-      const line = join(LINES.leave, preparedAsk(memory, ideaOf(lesson, next.id)));
-      return { line, kind: "help", understood, prepared: true, memory: say(memory, line) };
+      const line = join(reply === "partly" ? LINES.leavePartly : LINES.leave, preparedAsk(memory, ideaOf(lesson, next.id)));
+      return { line, kind: "help", prepared: true, memory: say(memory, line) };
     }
   }
+}
+
+const hintLine = (memory: Memory, idea: Idea, stuck: boolean) =>
+  join(!stuck ? LINES.tried : memory.marks.every((m) => !m.help) ? LINES.firstStuck : LINES.stuck, idea.hint);
+const answerLine = (idea: Idea): Line => ({
+  show: idea.answer.show,
+  speak: `${LINES.answer.speak} ${idea.answer.speak}`,
+});
+
+/** The help the student may need next, so that its voice can be ready in time. */
+export function upNext(memory: Memory, lesson: Lesson): Line[] {
+  const idea = ideaOf(lesson, memory.now);
+  const { help } = markOf(memory, memory.now);
+  if (help === 0) return [hintLine(memory, idea, true), hintLine(memory, idea, false)];
+  return help === 1 ? [answerLine(idea), idea.check] : [];
 }
 
 type Talk = { memory: Memory; lesson: Lesson; understood: boolean };
@@ -119,7 +129,6 @@ function open(memory: Memory, id: string) {
 const safety = (memory: Memory): TurnResult => ({
   line: SAFETY,
   kind: "safety",
-  understood: false,
   prepared: true,
   memory,
 });
@@ -129,33 +138,32 @@ function tryAgain(memory: Memory, lesson: Lesson): TurnResult {
   const mark = openIdea(memory);
   if (tooLong(memory)) memory.turns = memory.turns.slice(-20);
   if (!mark) return finish({ memory, lesson, understood: false }, false);
-  Object.assign(mark, { asked: true, nudged: false, help: 0, left: false });
+  Object.assign(mark, { asked: true, help: 0, left: false });
   memory.leftInRow = memory.offTopic = 0;
   open(memory, mark.id);
   const line = join(LINES.retry, preparedAsk(memory, ideaOf(lesson, mark.id)));
-  return { line, kind: "question", understood: false, prepared: true, memory: say(memory, line) };
+  return { line, kind: "question", prepared: true, memory: say(memory, line) };
 }
 
 /** A live line, checked before Chiku says it. One second chance, then a prepared one. */
 async function write(
   { memory, lesson, understood }: Talk,
   idea: Idea,
-  why: "ask" | "nudge" | "steer",
+  steering: boolean,
   ask: Ask,
   before: Memory,
 ): Promise<TurnResult> {
   const mark = markOf(memory, idea.id);
-  const steering = why === "steer";
   const done = (line: Line, prepared: boolean): TurnResult => {
     if (!steering) mark.asked = true;
-    return { line, kind: "question", understood, prepared, memory: say(memory, line) };
+    return { line, kind: "question", prepared, memory: say(memory, line) };
   };
 
   const messages: Message[] = [
     { role: "system", content: systemPrompt(lesson) },
     {
       role: "user",
-      content: steering ? steerPrompt(memory, curiosity(memory, idea, lesson)) : askPrompt(memory, idea, why, understood),
+      content: steering ? steerPrompt(memory, curiosity(memory, idea, lesson)) : askPrompt(memory, idea, understood),
     },
   ];
   const check = (line: Line) => brokenRule(line, memory.turns, lesson, steering);
@@ -179,7 +187,7 @@ async function write(
   return done(join(opener, startOfChat(memory) ? lesson.opening : preparedAsk(memory, idea)), true);
 }
 
-const startOfChat = (memory: Memory) => memory.marks.every((m) => !m.asked && !m.nudged && !m.help);
+const startOfChat = (memory: Memory) => memory.marks.every((m) => !m.asked && !m.help);
 const curiosity = (memory: Memory, idea: Idea, lesson: Lesson) =>
   startOfChat(memory) ? `what "${lesson.title}" even is, because they have not told you yet` : idea.curious;
 
@@ -189,9 +197,9 @@ function preparedAsk(memory: Memory, idea: Idea): Line {
   return idea.asks.find((line) => !used(line)) ?? idea.asks[0];
 }
 
-function finish({ memory, lesson, understood }: Talk, tired: boolean): TurnResult {
+function finish({ memory, lesson }: Talk, tired: boolean): TurnResult {
   const line = closing(memory, lesson, tired);
-  return { line, kind: "done", understood, prepared: true, memory: say(memory, line) };
+  return { line, kind: "done", prepared: true, memory: say(memory, line) };
 }
 
 function say(memory: Memory, line: Line): Memory {

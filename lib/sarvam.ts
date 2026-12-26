@@ -17,7 +17,7 @@ export class SarvamError extends Error {
   }
 }
 
-async function call(path: string, body: FormData | object, timeoutMs: number) {
+async function request(path: string, body: FormData | object, timeoutMs: number): Promise<Response> {
   const key = process.env.SARVAM_API_KEY?.trim();
   if (!key) throw new SarvamError("no_key", "SARVAM_API_KEY is not set");
 
@@ -48,8 +48,10 @@ async function call(path: string, body: FormData | object, timeoutMs: number) {
           : "failed";
     throw new SarvamError(code, `${path} ${res.status}: ${detail}`, res.status);
   }
-  return res.json();
+  return res;
 }
+
+const call = async (path: string, body: FormData | object, timeoutMs: number) => (await request(path, body, timeoutMs)).json();
 
 /** Saaras: speech to text. "translit" writes Hindi in English letters, like the rest of the app. */
 export async function transcribe(audio: Blob, language: string, listenFor: string[]): Promise<string> {
@@ -133,14 +135,16 @@ export async function chat(model: string, messages: Message[], { schema, tempera
   }
 }
 
-/** Bulbul: text to speech. Returns base64 MP3, which stays small on slow connections. */
+const voiceRequest = (text: string, language: string) => ({
+  text,
+  language_code: language,
+  model: "bulbul:v4-flash",
+  output_audio_codec: "mp3", // stays small on slow connections
+});
+
+/** Bulbul: text to speech. Returns base64 MP3. */
 export async function speak(text: string, language: string): Promise<string | null> {
-  const base = {
-    text,
-    language_code: language,
-    model: "bulbul:v4-flash",
-    output_audio_codec: "mp3",
-  };
+  const base = voiceRequest(text, language);
   let data;
   try {
     data = await call("/text-to-speech", { ...base, ...VOICE }, 12_000);
@@ -151,4 +155,14 @@ export async function speak(text: string, language: string): Promise<string | nu
     data = await call("/text-to-speech", base, 12_000);
   }
   return typeof data?.audios?.[0] === "string" ? data.audios[0] : null;
+}
+
+/**
+ * Bulbul, streamed: the voice arrives in pieces while the rest is still being made.
+ * https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/streaming-api/http-stream
+ */
+export async function* speakLive(text: string, language: string): AsyncGenerator<Uint8Array> {
+  const res = await request("/text-to-speech/stream", { ...voiceRequest(text, language), ...VOICE }, 15_000);
+  if (!res.body) throw new SarvamError("failed", "/text-to-speech/stream: no sound");
+  yield* res.body as unknown as AsyncIterable<Uint8Array>;
 }

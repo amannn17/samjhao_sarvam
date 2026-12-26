@@ -6,10 +6,10 @@ export const MAX_SECONDS = 25; // Sarvam accepts up to 30 seconds per request
 
 // How long the student can be quiet before the mic stops itself.
 // Raise this if people get cut off while they are still thinking.
-export const SILENCE_MS = 3000;
+export const SILENCE_MS = 2000;
 // When the mic opens by itself, they get longer to start talking.
 export const PATIENCE_MS = 7000;
-const WARN_MS = 1000; // the "about to send" cue shows for this long before that
+const WARN_MS = 900; // the "about to send" cue shows for this long before that
 
 export type Result =
   | { kind: "audio"; audio: Blob }
@@ -35,7 +35,8 @@ export function wakeMeter() {
 
 export async function startRecording(
   onDone: (result: Result) => void,
-  onFading: (fading: boolean) => void,
+  // While it fades, "soFar" gives the recording up to now, so that it can already be sent.
+  onFading: (fading: boolean, soFar: () => Promise<Blob | null>) => void,
   patience = SILENCE_MS,
   onSound?: (ctx: AudioContext, source: AudioNode) => void, // for the live words
 ): Promise<Recording> {
@@ -91,6 +92,16 @@ export async function startRecording(
     if (recorder.state !== "inactive") recorder.stop();
   };
 
+  /** Only for WebM: an unfinished iPhone recording can't always be read. */
+  const soFar = async () => {
+    if (recorder.state !== "recording" || !recorder.mimeType.includes("webm")) return null;
+    await new Promise((ready) => {
+      recorder.addEventListener("dataavailable", ready, { once: true });
+      recorder.requestData();
+    });
+    return (await toWav(new Blob(chunks, { type: recorder.mimeType }))).wav;
+  };
+
   let ending: "send" | "cancel" | "notStarted" = "send";
   const timer = setTimeout(stop, MAX_SECONDS * 1000);
   recorder.onstop = async () => {
@@ -114,7 +125,7 @@ export async function startRecording(
     watchForSilence(
       loudness,
       {
-        onFading,
+        onFading: (fading) => onFading(fading, soFar),
         onQuiet: (spoke) => {
           if (!spoke) ending = "notStarted";
           stop();

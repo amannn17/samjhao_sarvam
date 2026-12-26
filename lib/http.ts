@@ -11,9 +11,11 @@ export function fromOurPage(req: Request): boolean {
   }
 }
 
-export function errorResponse(e: unknown): Response {
+export function errorCode(e: unknown): string {
   const code = e instanceof SarvamError ? e.code : "failed";
   // Logs the technical reason only, never what the student said.
   console.error("Samjhao error:", code, e instanceof Error ? e.message : "");
-  return Response.json({ error: code }, { status: 502 });
+  return code;
 }
+
+export const errorResponse = (e: unknown) => Response.json({ error: errorCode(e) }, { status: 502 });

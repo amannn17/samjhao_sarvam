@@ -40,19 +40,13 @@ export const fixedDeposit: Lesson = {
       shaky: "Only says that money is kept in a bank, or is vague about the time.",
       mistakes: "Says an FD is money you put in and take out whenever you like, as its normal use.",
       curious: "how this is different from keeping money in a gullak at home",
-      hints: [
-        {
-          show: "Tum paise kahan rakhte ho? Gullak mein?",
-          speak: "तुम पैसे कहाँ रखते हो? गुल्लक में?",
-        },
-        {
-          show: "Dost ko kitaab di aur bola, ek mahine baad lautana. Bank mein bhi aisa kuch hota hai kya?",
-          speak: "दोस्त को किताब दी और बोला, एक महीने बाद लौटाना। Bank में भी ऐसा कुछ होता है क्या?",
-        },
-      ],
+      hint: {
+        show: "Dost ko kitaab di, mahine baad lautana. Bank ko paise diye, toh wapas kab?",
+        speak: "दोस्त को किताब दी, महीने बाद लौटाना। Bank को पैसे दिए, तो वापस कब?",
+      },
       answer: {
-        show: "FD mein tum bank ko kuch paise dete ho, ek tay time ke liye. Jaise 1 saal. Tab tak paise wahin rehte hain.",
-        speak: "FD में तुम bank को कुछ पैसे देते हो, एक तय time के लिए। जैसे एक साल। तब तक पैसे वहीं रहते हैं।",
+        show: "Tum bank ko paise dete ho, ek tay time ke liye. Jaise 1 saal. Tab tak paise wahin rehte hain.",
+        speak: "तुम bank को पैसे देते हो, एक तय time के लिए। जैसे एक साल। तब तक पैसे वहीं रहते हैं।",
       },
       check: {
         show: "Maan lo maine aaj sau rupaye FD mein daale. Ab aage kya hoga?",
@@ -77,19 +71,13 @@ export const fixedDeposit: Lesson = {
       shaky: "Only says there is some benefit, or says the word interest without what it means.",
       mistakes: "Says you pay the bank extra, or that you get back only what you put in.",
       curious: "what the person gets out of leaving their money there",
-      hints: [
-        {
-          show: "Dost ko apni cycle ek hafte ke liye doge, toh badle mein kya chahoge?",
-          speak: "दोस्त को अपनी cycle एक हफ़्ते के लिए दोगे, तो बदले में क्या चाहोगे?",
-        },
-        {
-          show: "Bank un paison se apna kaam karta hai. Toh badle mein tumhe kya dega?",
-          speak: "Bank उन पैसों से अपना काम करता है। तो बदले में तुम्हें क्या देगा?",
-        },
-      ],
+      hint: {
+        show: "Bank un paison se apna kaam karta hai. Toh badle mein tumhe kya dega?",
+        speak: "Bank उन पैसों से अपना काम करता है। तो बदले में तुम्हें क्या देगा?",
+      },
       answer: {
-        show: "Bank un paison ko apne kaam mein laga sakta hai. Isliye time poora hone par woh tumhe thoda extra deta hai. Ise interest kehte hain.",
-        speak: "Bank उन पैसों को अपने काम में लगा सकता है। इसलिए time पूरा होने पर वो तुम्हें थोड़ा extra देता है। इसे interest कहते हैं।",
+        show: "Bank tumhare paise apne kaam mein lagata hai. Isliye baad mein thoda extra deta hai. Ise interest kehte hain.",
+        speak: "Bank तुम्हारे पैसे अपने काम में लगाता है। इसलिए बाद में थोड़ा extra देता है। इसे interest कहते हैं।",
       },
       check: {
         show: "Meri mummy ne FD karayi. Time poora hone par unhe kya milega, aur kyun?",
@@ -114,19 +102,13 @@ export const fixedDeposit: Lesson = {
       shaky: "Only says you get more than in an ordinary account, or is vague about when it is decided.",
       mistakes: "Says nobody knows until the end how much you will get, or that it is always the same everywhere.",
       curious: "when the person finds out how much money will come back",
-      hints: [
-        {
-          show: "Dukaan se kuch lete ho, toh daam pehle poochte ho ya baad mein?",
-          speak: "दुकान से कुछ लेते हो, तो दाम पहले पूछते हो या बाद में?",
-        },
-        {
-          show: "Kiraye ki cycle ka daam pehle hi bata dete hain. FD mein kab pata chalta hoga?",
-          speak: "किराये की cycle का दाम पहले ही बता देते हैं। FD में कब पता चलता होगा?",
-        },
-      ],
+      hint: {
+        show: "Kiraye ki cycle ka daam pehle batate hain. FD mein kab pata chalta hai?",
+        speak: "किराये की cycle का दाम पहले बताते हैं। FD में कब पता चलता है?",
+      },
       answer: {
-        show: "Kitna extra milega, yeh aam taur par pehle din hi tay ho jaata hai. Yeh aksar normal savings account se zyada hota hai.",
-        speak: "कितना extra मिलेगा, यह आम तौर पर पहले दिन ही तय हो जाता है। यह अक्सर normal savings account से ज़्यादा होता है।",
+        show: "Kitna extra milega, yeh aam taur par pehle din hi tay hota hai. Aksar normal account se zyada.",
+        speak: "कितना extra मिलेगा, यह आम तौर पर पहले दिन ही तय होता है। अक्सर normal account से ज़्यादा।",
       },
       check: {
         show: "Maine aaj FD karayi. Mujhe kaise pata chalega ki baad mein kitna milega?",
@@ -151,23 +133,17 @@ export const fixedDeposit: Lesson = {
       shaky: "Only says that you can, or that you should not, without what happens.",
       mistakes: "Says you lose all your money, or that taking it out early changes nothing.",
       curious: "what happens if the person suddenly needs their money before it is time",
-      hints: [
-        {
-          show: "Kaccha aam time se pehle tod liya, toh kaisa lagega?",
-          speak: "कच्चा आम time से पहले तोड़ लिया, तो कैसा लगेगा?",
-        },
-        {
-          show: "Race beech mein chhod di, toh poora inaam nahi milta. Aur FD beech mein todi toh?",
-          speak: "Race बीच में छोड़ दी, तो पूरा इनाम नहीं मिलता। और FD बीच में तोड़ी तो?",
-        },
-      ],
+      hint: {
+        show: "Race beech mein chhodi, toh poora inaam nahi. FD beech mein todi toh?",
+        speak: "Race बीच में छोड़ी, तो पूरा इनाम नहीं। FD बीच में तोड़ी तो?",
+      },
       answer: {
-        show: "Kai FD mein paise time se pehle nikaal sakte ho, par phir extra kam milta hai. Kuch FD mein beech mein nikaalna allowed nahi hota.",
-        speak: "कई FD में पैसे time से पहले निकाल सकते हो, पर फिर extra कम मिलता है। कुछ FD में बीच में निकालना allowed नहीं होता।",
+        show: "Beech mein nikaalo, toh aksar extra kam milta hai. Kuch FD mein beech mein nikaal hi nahi sakte.",
+        speak: "बीच में निकालो, तो अक्सर extra कम मिलता है। कुछ FD में बीच में निकाल ही नहीं सकते।",
       },
       check: {
-        show: "Meri FD ek saal ki hai. Main chhe mahine mein hi paise nikaal loon, toh?",
-        speak: "मेरी FD एक साल की है। मैं छह महीने में ही पैसे निकाल लूँ, तो?",
+        show: "Meri FD ek saal ki hai. Chhe mahine mein hi paise nikaal loon, toh?",
+        speak: "मेरी FD एक साल की है। छह महीने में ही पैसे निकाल लूँ, तो?",
       },
       asks: [
         {

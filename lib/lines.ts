@@ -5,23 +5,17 @@ import type { Memory } from "./memory.ts";
 import { openIdea } from "./rules.ts";
 
 export const LINES = {
-  // Before a hint
-  firstStuck: {
-    show: "Mujhe bhi nahi pata! Do hint lete hain, phir jawab dekhenge.",
-    speak: "मुझे भी नहीं पता! दो hint लेते हैं, फिर जवाब देखेंगे।",
-  },
-  stuck: { show: "Koi baat nahi, aise socho!", speak: "कोई बात नहीं, ऐसे सोचो!" },
-  wrong: { show: "Hmm, yeh mere dimaag mein baitha nahi. Ek hint lete hain!", speak: "हम्म, यह मेरे दिमाग में बैठा नहीं। एक hint लेते हैं!" },
-  second: { show: "Achha, ek aur hint!", speak: "अच्छा, एक और hint!" },
+  // Before the hint
+  firstStuck: { show: "Mujhe bhi nahi pata! Ek hint lete hain.", speak: "मुझे भी नहीं पता! एक hint लेते हैं।" },
+  stuck: { show: "Koi baat nahi!", speak: "कोई बात नहीं!" },
+  tried: { show: "Hmm, thoda aur!", speak: "हम्म, थोड़ा और!" }, // wrong, or only partly there
 
-  // Before he reads out the answer
-  answer: { show: "Ruko, kitaab mein mil gaya! Suno…", speak: "रुको, किताब में मिल गया! सुनो…" },
+  // Before he explains the answer
+  answer: { show: "Ruko, mil gaya! Suno…", speak: "रुको, मिल गया! सुनो…" },
 
   // When an idea is left open
-  leave: {
-    show: "Yeh wala thoda mushkil hai. Copy mein ? laga deta hoon, baad mein dekhenge.",
-    speak: "यह वाला थोड़ा मुश्किल है। Copy में question mark लगा देता हूँ, बाद में देखेंगे।",
-  },
+  leave: { show: "Yeh wala mushkil hai, baad mein dekhenge.", speak: "यह वाला मुश्किल है, बाद में देखेंगे।" },
+  leavePartly: { show: "Thoda samajh aaya! Baaki baad mein.", speak: "थोड़ा समझ आया! बाकी बाद में।" },
 
   // Off topic
   steer: [

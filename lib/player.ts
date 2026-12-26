@@ -1,5 +1,6 @@
 // Plays Chiku's voice and picks a mouth shape to match how loud it is.
 import type { Mouth } from "@/components/Chiku";
+import type { Sound } from "./sound";
 
 const SILENCE =
   "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
@@ -19,32 +20,73 @@ export class Player {
   }
 
   /** Resolves true once the voice has finished, or false if it could not play. */
-  async play(base64: string, onMouth: (m: Mouth) => void): Promise<boolean> {
+  async play(sound: Sound, onMouth: (m: Mouth) => void, onStart?: () => void): Promise<boolean> {
     this.stop();
     const audio = (this.audio ??= new Audio());
-    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-    const url = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
     let shapes: Mouth[] | null = null;
-    mouthShapes(bytes.buffer.slice(0)).then((s) => (shapes = s), () => {});
+    sound
+      .whole()
+      .then((blob) => blob.arrayBuffer())
+      .then(mouthShapes)
+      .then((s) => (shapes = s), () => {});
 
+    let moving = false;
     const timer = setInterval(() => {
+      if (!moving) return;
       const i = Math.floor(audio.currentTime / STEP);
       onMouth(shapes ? (shapes[i] ?? "closed") : LOOP[i % LOOP.length]);
     }, STEP * 1000);
 
+    const urls: string[] = [];
+    const load = (source: Blob | MediaSource) => {
+      // Only now, so that the end of an earlier sound doesn't count as this one's
+      audio.onended = () => ended();
+      audio.onplaying = () => {
+        if (!moving) onStart?.();
+        moving = true;
+      };
+      urls.push(URL.createObjectURL(source));
+      audio.src = urls.at(-1)!;
+    };
+    let stopped = false;
+    let ended = () => {};
+
     const played = await new Promise<boolean>((resolve) => {
-      this.finish = resolve;
-      audio.onended = () => resolve(true);
-      audio.onerror = () => resolve(false);
-      audio.src = url;
-      audio.play().catch(() => resolve(false));
+      this.finish = (ok) => {
+        stopped = true;
+        resolve(ok);
+      };
+      const playWhole = async () => {
+        const blob = await sound.whole();
+        if (stopped) return;
+        if (sound.empty) return resolve(false);
+        audio.onerror = () => resolve(false);
+        load(blob);
+        audio.play().catch(() => resolve(false));
+      };
+      ended = () => resolve(true);
+
+      // Chrome can start on the first piece. Other browsers wait for all of it.
+      if (sound.over || !canStartEarly()) return void playWhole();
+      let early = true;
+      const giveUp = () => {
+        if (!early || stopped) return;
+        early = false;
+        if (moving) resolve(true); // most of it was heard, so carry on
+        else playWhole();
+      };
+      const source = new MediaSource();
+      source.addEventListener("sourceopen", () => feed(source, sound, () => stopped).catch(giveUp), { once: true });
+      audio.onerror = giveUp;
+      load(source);
+      audio.play().catch((e: Error) => (e.name === "NotAllowedError" ? resolve(false) : giveUp()));
     });
 
-    audio.onended = audio.onerror = null;
+    audio.onended = audio.onerror = audio.onplaying = null;
     this.finish = null;
     clearInterval(timer);
     onMouth("closed");
-    URL.revokeObjectURL(url);
+    urls.forEach((url) => URL.revokeObjectURL(url));
     return played;
   }
 
@@ -52,6 +94,25 @@ export class Player {
     this.audio?.pause();
     this.finish?.(false);
   }
+}
+
+const canStartEarly = () => typeof MediaSource !== "undefined" && MediaSource.isTypeSupported("audio/mpeg");
+
+/** Hand the browser each piece of the voice as it arrives. */
+async function feed(source: MediaSource, sound: Sound, stopped: () => boolean) {
+  const buffer = source.addSourceBuffer("audio/mpeg");
+  for (let i = 0; ; i++) {
+    const part = await sound.part(i);
+    if (stopped()) return;
+    if (!part) break;
+    await new Promise<void>((done, fail) => {
+      buffer.onupdateend = () => done();
+      buffer.onerror = () => fail(new Error("sound"));
+      buffer.appendBuffer(part as BufferSource);
+    });
+  }
+  if (sound.empty) throw new Error("no sound");
+  source.endOfStream();
 }
 
 async function mouthShapes(data: ArrayBuffer): Promise<Mouth[]> {

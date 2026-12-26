@@ -26,7 +26,7 @@ One lesson, fixed deposit, as a full spoken conversation.
 
 1. Tap "Shuru karo" and Chiku asks his first question aloud.
 2. When he finishes speaking, the mic opens by itself. The first time, your browser asks if it may use it.
-3. Explain in Hindi, English or a mix. Your words appear in pencil in Chiku's notebook while you speak, with Hindi in its own script, and change to English letters when you finish. The mic stops after 3 seconds of silence, or when you tap it.
+3. Explain in Hindi, English or a mix. Your words appear in pencil in Chiku's notebook while you speak, with Hindi in its own script, and change to English letters when you finish. The mic stops after 2 seconds of silence, or when you tap it.
 4. Chiku reacts to what you said and stays on one idea until it is settled, with one question at a time. He remembers the whole chat, so he can bring back an example you gave earlier.
 5. When an idea becomes clear he goes "Ohhh!" and writes it in his notebook, **in your own words**, in blue ink with a tick. Then his next question appears under it.
 6. At the end he says what he understood and what is still open. If something is, he offers to try it again.
@@ -47,16 +47,16 @@ What Chiku does next depends only on the reply, never on the topic. The rules ar
 | The reply is | Chiku |
 |---|---|
 | Clear | Goes "Ohhh!", ticks it and moves to the next idea |
-| Partly there | Asks once about the missing bit |
-| Wrong, or "Pata nahi" | Gives the next bit of help, below |
+| Partly there, wrong, or "Pata nahi" | Gives the next bit of help, below |
 | Off topic | Giggles and asks again. No hint is used |
 
 **Stuck?** Tap "Pata nahi", or just say it. A wrong answer gets the same help, and Chiku never says that it was wrong:
 
-1. **Hint 1** comes from daily life: "Tum paise kahan rakhte ho? Gullak mein?" A sensible answer is something he builds on.
-2. **Hint 2** is a stronger clue. Two small bulbs on the button show how many hints are left.
-3. **The answer.** If two hints weren't enough, Chiku finds it in his book and reads it out. Then he asks a new question about it, to see if you can use the idea and not only repeat it.
-4. If that doesn't help, he says so kindly, leaves a "?" in his notebook and asks about something else. After two ideas like that in a row, he suggests a break.
+1. **One direct hint:** "Bank un paison se apna kaam karta hai. Toh badle mein tumhe kya dega?"
+2. **The answer.** If the hint wasn't enough, Chiku explains it in two or three short sentences. Then he asks a new question about it, to see if you can use the idea and not only repeat it.
+3. If that doesn't help, he says so kindly, leaves a "?" in his notebook and asks about something else. After two ideas like that in a row, he suggests a break.
+
+So one idea never takes more than three answers.
 
 Saying the answer back word for word does not earn a tick.
 
@@ -68,7 +68,7 @@ Saying the answer back word for word does not earn a tick.
 | Saaras (`saaras:v4`), full recording | Gives the finished text that Chiku goes by. It is told which lesson words to expect, but never the answer words | `transcribe` in [`lib/sarvam.ts`](lib/sarvam.ts) |
 | Sarvam-105B (`sarvam-105b`) | Checks which ideas the student has explained | [`lib/marking.ts`](lib/marking.ts) |
 | Sarvam-105B for conversations (`sarvam-105b-conversations`) | Writes Chiku's next line. It is the same model, tuned for live talk. If it isn't available, `sarvam-105b` takes over | prompt in [`lib/chiku.ts`](lib/chiku.ts), both called from `chat` in [`lib/sarvam.ts`](lib/sarvam.ts) |
-| Bulbul (`bulbul:v4-flash`) | Speaks as Chiku, including his short "Hmm…" while he thinks | `speak` in [`lib/sarvam.ts`](lib/sarvam.ts) |
+| Bulbul (`bulbul:v4-flash`) | Speaks as Chiku, starting while the rest of the line is still being made. A short "Hmm…" plays only if a reply takes long | `speakLive` in [`lib/sarvam.ts`](lib/sarvam.ts) |
 
 ## Fair marking
 
@@ -76,7 +76,7 @@ One model call checks the answer, and a separate one writes Chiku's line. The on
 
 The model only suggests marks. Code in [`lib/marking.ts`](lib/marking.ts) then decides:
 
-- **Every clear or partly clear mark needs a quote**, and the quote must really be in what the student said. If it isn't, the model gets one more try, and then the idea stays open.
+- **Every clear or partly clear mark needs a quote**, and the quote must really be in what the student said. If a tick's quote isn't, the model gets one more try, and then the idea stays open.
 - **Repeating Chiku's words, or the answer he read out, does not count.**
 - **A mistaken idea is never clear.** The student gets a hint instead.
 - **A clear idea stays clear**, unless the student later says something wrong about it.
@@ -88,7 +88,7 @@ We have not yet compared these marks with a person's. That test is next, and its
 
 ## Chiku's rules are checked, not only requested
 
-Before Chiku says a line that the model wrote, the server checks it in [`lib/checkReply.ts`](lib/checkReply.ts). It must be one question, 20 words or fewer, and not one he has already asked. It must not just say the student's own words back to them. It must not call the student wrong, or use an answer word such as "interest" before the student has. If a line fails, the model gets one more try. After that, Chiku uses a prepared question about the same idea.
+Before Chiku says a line that the model wrote, the server checks it in [`lib/checkReply.ts`](lib/checkReply.ts). It must be one question, 14 words or fewer, and not one he has already asked. It must not just say the student's own words back to them. It must not call the student wrong, or use an answer word such as "interest" before the student has. If a line fails, the model gets one more try. After that, Chiku uses a prepared question about the same idea.
 
 These are simple word checks, so they catch the common slips and not every possible one.
 
@@ -130,7 +130,7 @@ To change what Chiku says about the topic, edit [`lessons/fixed-deposit.ts`](les
 - **Hands-free, like a real chat.** You tap once to start. After that you and Chiku take turns, and a blue edge shows whenever the mic is on.
 - **The notebook fills in as you talk.** It starts with only the topic, so there is no list of blanks to get through.
 - **Your words appear as you speak.** You can see that you are being heard. The API key stays on the server: the sound passes through it on the way to Sarvam.
-- **A "Hmm…" fills the wait.** Chiku thinks aloud, so a slow reply feels like thinking and not like a broken app.
+- **Little waiting.** Your recording is already sent while you pause, "Ohhh!" comes before his next line is ready, and the help you may need next is voiced while you talk. Add `?time` to the link to see how long each step took.
 - **"Pata nahi" is always there on the student's turn.** Not knowing is a normal place to start, not an error.
 - **Chiku's hair shows his mood.** It curls into a "?" when he is curious and winds into a coil when he thinks. It shoots up into a "!" when he gets it.
 - **No scores and no comments on accent.**

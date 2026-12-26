@@ -10,8 +10,8 @@ export type Idea = {
   mistakes: string; // common mix-ups, which must never be marked clear
   curious: string; // what Chiku wonders about. It must not contain the answer.
   asks: Line[]; // prepared questions, used if the live one breaks a rule
-  hints: [Line, Line]; // first something from daily life, then a stronger clue
-  answer: Line; // Chiku reads this out if two hints weren't enough
+  hint: Line; // one direct clue, which doesn't give the answer
+  answer: Line; // Chiku explains this if the hint wasn't enough. Two or three short sentences.
   check: Line; // then he asks this, to see if they can use it. Not the same question again.
 };
 

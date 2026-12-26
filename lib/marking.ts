@@ -63,7 +63,7 @@ Rules:
 
 "reply": how the student's latest answer deals with the idea in "asking_about":
 - "clear": it explains that idea.
-- "partly": it is right so far but vague or missing something, or it is a sensible reply to an everyday hint question.
+- "partly": it is right so far but vague or missing something, or it answers the comparison in his hint and not the topic itself.
 - "wrong": it is about the topic, but it is mistaken or does not make sense.
 - "stuck": they say that they don't know or can't explain, and explain nothing.
 - "offTopic": it has nothing to do with the topic or with what Chiku just asked, such as a joke or another subject. An example or a comparison is not off topic.
@@ -182,7 +182,8 @@ export async function markChat(
       marking.marks = marking.marks.map((m) => {
         const problem = m.status === "notyet" ? null : quoteProblem(m.quote, m.status, turns);
         if (!problem) return m;
-        problems.push(`"${m.id}": ${problem}.`);
+        // Only a tick is worth the wait for a second try.
+        if (m.status === "clear") problems.push(`"${m.id}": ${problem}.`);
         return { ...m, status: "notyet", quote: "", mistaken: false };
       });
       best = marking;

@@ -1,37 +1,77 @@
+import { after } from "next/server";
 import { lesson } from "@/lessons";
-import { errorResponse, fromOurPage } from "@/lib/http";
+import type { Line } from "@/lessons/types";
+import type { ReplyEvent } from "@/lib/askChiku";
+import { errorCode, fromOurPage } from "@/lib/http";
 import { LINES } from "@/lib/lines";
-import { newMemory, readMemory } from "@/lib/memory";
+import { newMemory, readMemory, type Memory } from "@/lib/memory";
 import { CHIKU_MODEL, chat, MARKING_MODEL } from "@/lib/sarvam";
-import { takeTurn, type TurnResult } from "@/lib/turn";
-import { voice } from "@/lib/voice";
+import { takeTurn, upNext, type Input, type TurnResult } from "@/lib/turn";
+import { keepVoice, voice } from "@/lib/voice";
 
 export const maxDuration = 60;
 
+/** Sends the reply in pieces, as soon as each is ready. See ReplyEvent for the order. */
 export async function POST(req: Request) {
   if (!fromOurPage(req)) return Response.json({ error: "forbidden" }, { status: 403 });
 
   const body = await req.json().catch(() => null);
   const said = typeof body?.said === "string" ? body.said.trim().slice(0, 1500) : "";
-  if (body?.opening !== true && body?.dontKnow !== true && body?.retry !== true && !said)
-    return Response.json({ error: "bad_request" }, { status: 400 });
+  const input: Input | null = said ? { said } : body?.retry === true ? { retry: true } : body?.dontKnow === true ? { dontKnow: true } : null;
+  if (!input && body?.opening !== true) return Response.json({ error: "bad_request" }, { status: 400 });
 
-  try {
-    const turn: TurnResult =
-      body.opening === true
-        ? { line: lesson.opening, kind: "opening", understood: false, prepared: true, memory: newMemory(lesson) }
-        : await takeTurn(readMemory(body.memory, lesson), said ? { said } : body.retry ? { retry: true } : { dontKnow: true }, lesson, {
-            mark: (messages, options) => chat(MARKING_MODEL, messages, options),
-            write: (messages, options) => chat(CHIKU_MODEL, messages, options),
-          });
-    const [audio, answerAudio] = await Promise.all([
-      voice(turn.line.speak, lesson.language, turn.prepared),
-      turn.answer ? voice(turn.answer.speak, lesson.language, true) : null,
-    ]);
-    const { line, kind, understood, hint = null, memory } = turn;
-    const answer = turn.answer ? { intro: LINES.answer.show, text: turn.answer.show, audio: answerAudio } : null;
-    return Response.json({ text: line.show, kind, understood, hint, answer, memory, audio });
-  } catch (e) {
-    return errorResponse(e);
-  }
+  const encoder = new TextEncoder();
+  let next: Memory | null = null;
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: ReplyEvent) => {
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+        } catch {
+          // The student has closed the page
+        }
+      };
+      const say = async (which: "answer" | "line", line: Line, keep: boolean) => {
+        for await (const part of voice(line, lesson.language, keep)) send({ voice: which, part: part.toString("base64") });
+        send({ voice: which, part: null });
+      };
+
+      try {
+        const turn: TurnResult = input
+          ? await takeTurn(
+              readMemory(body.memory, lesson),
+              input,
+              lesson,
+              {
+                mark: (messages, options) => chat(MARKING_MODEL, messages, options),
+                write: (messages, options) => chat(CHIKU_MODEL, messages, options),
+              },
+              ({ marks, page }) => send({ understood: { marks, page } }),
+            )
+          : { line: lesson.opening, kind: "opening", prepared: true, memory: newMemory(lesson) };
+        const { line, kind, hint = false, answer, memory } = turn;
+        if (kind !== "done" && kind !== "safety") next = memory;
+        send({
+          reply: { text: line.show, kind, hint, answer: answer ? { intro: LINES.answer.show, text: answer.show } : null, memory },
+        });
+        await Promise.all([answer && say("answer", answer, true), say("line", line, turn.prepared)]);
+      } catch (e) {
+        send({ error: errorCode(e) });
+      }
+      try {
+        controller.close();
+      } catch {
+        // Already closed
+      }
+    },
+  });
+
+  // While the student talks, get the voice ready for the help they may need next.
+  after(async () => {
+    if (next) await Promise.allSettled(upNext(next, lesson).map((line) => keepVoice(line.speak, lesson.language)));
+  });
+
+  return new Response(stream, {
+    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform" },
+  });
 }

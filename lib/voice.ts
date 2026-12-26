@@ -1,22 +1,56 @@
-import { SarvamError, speak } from "./sarvam.ts";
+import type { Line } from "../lessons/types.ts";
+import { SarvamError, speak, speakLive } from "./sarvam.ts";
 
-// Lines that never change are only voiced once per server, so they start faster.
-const kept = new Map<string, string>();
+// Lines that never change are only voiced once per server, so they start at once.
+const kept = new Map<string, Promise<Buffer | null>>();
 
-/**
- * Chiku's voice for a line, or null if it fails: the words still reach the student.
- * A missing or wrong key is a setup problem, so that one is shown.
- */
-export async function voice(text: string, language: string, keep: boolean): Promise<string | null> {
-  const ready = kept.get(text);
-  if (ready) return ready;
+const setupProblem = (e: unknown) => e instanceof SarvamError && (e.code === "no_key" || e.code === "bad_key");
+
+/** A whole line. Null if it fails: the words still reach the student. */
+async function whole(text: string, language: string): Promise<Buffer | null> {
   try {
     const audio = await speak(text, language);
-    if (keep && audio) kept.set(text, audio);
-    return audio;
+    return audio ? Buffer.from(audio, "base64") : null;
   } catch (e) {
-    if (e instanceof SarvamError && (e.code === "no_key" || e.code === "bad_key")) throw e;
+    // A missing or wrong key is a setup problem, so that one is shown.
+    if (setupProblem(e)) throw e;
     console.error("Voice failed:", e instanceof Error ? e.message : "");
     return null;
+  }
+}
+
+/** Voice a line that never changes, and keep it. */
+export function keepVoice(text: string, language: string): Promise<Buffer | null> {
+  let audio = kept.get(text);
+  if (!audio) {
+    audio = whole(text, language);
+    kept.set(text, audio);
+    const forget = () => kept.delete(text); // try again next time
+    audio.then((a) => a ?? forget(), forget);
+  }
+  return audio;
+}
+
+/** Chiku's voice, piece by piece, so that he can start before it is finished. */
+export async function* voice({ speak: text }: Line, language: string, keep: boolean): AsyncGenerator<Buffer> {
+  const ready = kept.get(text);
+  if (ready) {
+    const audio = await ready;
+    if (audio) yield audio;
+    return;
+  }
+  const parts: Buffer[] = [];
+  try {
+    for await (const part of speakLive(text, language)) {
+      parts.push(Buffer.from(part));
+      yield parts.at(-1)!;
+    }
+    if (keep && parts.length) kept.set(text, Promise.resolve(Buffer.concat(parts)));
+  } catch (e) {
+    if (setupProblem(e)) throw e;
+    console.error("Live voice failed:", e instanceof Error ? e.message : "");
+    if (parts.length) return; // he has started talking, so don't start again
+    const audio = await whole(text, language);
+    if (audio) yield audio;
   }
 }
