@@ -75,8 +75,8 @@ const WAYS = [
   "Bring back a person or thing they mentioned earlier in the chat, inside your question. If there is none, just ask.",
 ];
 
-/** He never sees the recap, so he can't give it away. */
-const chat = (memory: Memory) => memory.turns.filter((t) => t.who !== "recap");
+/** The lines he writes never see the answer, so they can't give it away. */
+const chat = (memory: Memory) => memory.turns.filter((t) => t.who !== "answer");
 
 /** What Chiku gets for one line: the chat, his mood, and what to wonder about. */
 export function turnPrompt(memory: Memory, plan: Plan, justUnderstood: boolean): string {
@@ -86,7 +86,7 @@ export function turnPrompt(memory: Memory, plan: Plan, justUnderstood: boolean):
     shaky: `You only half get this: "${quote}". Do not say it back. Ask for a bit more, or for an example.`,
     missing: "You are curious.",
     bridge:
-      "They were stuck, so you asked something easy from daily life, and they answered. Use that to take one small step closer to what you are curious about. Keep it very easy.",
+      "They were stuck, so you gave a hint from daily life, and they answered. Use that to take one small step closer to what you are curious about. Keep it very easy.",
     dig: "You love what they just told you, and now you want to know why.",
   }[plan.why];
   return JSON.stringify({

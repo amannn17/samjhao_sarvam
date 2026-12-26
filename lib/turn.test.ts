@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fixedDeposit as lesson } from "../lessons/fixed-deposit.ts";
-import { MAX_FOLLOW_UPS, newMemory, readMemory, type Memory } from "./memory.ts";
+import { hintsLeft, MAX_FOLLOW_UPS, newMemory, readMemory, type Memory } from "./memory.ts";
 import type { Ask } from "./sarvam.ts";
 import { saysDontKnow, takeTurn } from "./turn.ts";
 
@@ -125,24 +125,29 @@ test("when one answer covers everything, he asks one bonus why and then ends", a
 
 const stuck = (memory: Memory) => takeTurn(memory, { dontKnow: true }, lesson, { mark: script().ask, write: script().ask });
 
-test("Pata nahi: an everyday question, then the recap, then he moves on, and it always ends", async () => {
+test("Pata nahi: two hints, then the answer and a check, then he moves on, and it always ends", async () => {
   let memory = newMemory(lesson);
   const turns = [];
+  const left = [hintsLeft(memory)];
   for (let i = 0; i < 20; i++) {
     const turn = await stuck(memory);
     turns.push(turn);
     memory = turn.memory;
+    left.push(hintsLeft(memory));
     if (turn.kind === "done") break;
   }
   const [time, extra] = lesson.ideas;
   const lines = turns.map((t) => t.line.show);
-  assert.equal(lines[0], `${lesson.dontKnow.first.show} ${time.everyday.show}`);
-  assert.equal(turns[1].recap, time.recap);
-  assert.ok(lines[2].startsWith(lesson.moveOn.show));
-  assert.equal(lines[3], `${lesson.dontKnow.again.show} ${extra.everyday.show}`);
-  assert.equal(turns[4].recap, extra.recap);
+  assert.equal(lines[0], `${lesson.dontKnow.first.show} ${time.hints[0].show}`);
+  assert.equal(lines[1], `${lesson.dontKnow.second.show} ${time.hints[1].show}`);
+  assert.deepEqual(turns.slice(0, 3).map((t) => t.hint), [1, 2, undefined]);
+  assert.deepEqual(left.slice(0, 5), [2, 1, 0, null, 2]);
+  assert.equal(turns[2].answer?.show, time.answer.show);
+  assert.equal(lines[2], time.check.show);
+  assert.ok(lines[3].startsWith(lesson.moveOn.show));
+  assert.equal(turns[6].answer?.show, extra.answer.show);
   assert.equal(new Set(lines).size, lines.length, "he never repeats a line");
-  assert.equal(turns.length, 6);
+  assert.equal(turns.length, 8);
   assert.equal(memory.followUps, 0);
   assert.equal(lines.at(-1), lesson.closing.none.show);
 });
@@ -152,25 +157,38 @@ test("a chat that starts with Pata nahi can end with a clear idea", async () => 
   const write = script(line("Hmm! Aur bank mein rakhne se kya alag hota hai?"));
   const two = await answer(one.memory, "Haan gullak mein", script(marking({})).ask, write.ask);
   assert.match(write.seen[0], /small step closer/);
-  assert.equal(two.memory.followUps, 0, "building on an everyday answer is free");
-  assert.equal(two.memory.now, "time");
+  assert.equal(two.memory.followUps, 0, "building on the first hint is free");
 
+  // The second hint doesn't get them there either, so he looks it up without being asked.
   const three = await stuck(two.memory);
-  assert.equal(three.recap, lesson.ideas[0].recap);
+  assert.equal(three.hint, 2);
+  const four = await answer(three.memory, "Haan bank kitaab deta hai", script(marking({})).ask);
+  assert.equal(four.answer?.show, lesson.ideas[0].answer.show);
+  assert.equal(four.line.show, lesson.ideas[0].check.show);
+
   const last = script(line("Achha, toh mujhe kya milega?"));
-  const four = await answer(three.memory, "Matlab ek saal tak paise nikaalna nahi hai", script(marking({
-    time: ["clear", "ek saal tak paise nikaalna nahi"],
+  const five = await answer(four.memory, "Sau rupaye ek saal tak nikaalne nahi hain", script(marking({
+    time: ["clear", "ek saal tak nikaalne nahi hain"],
   })).ask, last.ask);
-  assert.equal(four.understood, true);
-  assert.equal(four.memory.now, "extra");
-  assert.ok(!last.seen[0].includes("tay time"), "Chiku never sees the recap");
+  assert.equal(five.understood, true);
+  assert.equal(five.memory.now, "extra");
+  assert.ok(!last.seen[0].includes("tay time"), "the lines he writes never see the answer");
 });
 
-test("reading the recap back does not count", async () => {
+test("getting there with a hint means no answer is read out", async () => {
   const two = await stuck((await stuck(newMemory(lesson))).memory);
-  const read = marking({ time: ["clear", "bank ko kuch paise dete ho ek tay time ke liye"] });
-  const { memory } = await answer(two.memory, "FD mein tum bank ko kuch paise dete ho ek tay time ke liye", script(read, read).ask);
-  assert.equal(status(memory), "notyet notyet notyet notyet");
+  const mark = script(marking({ time: ["clear", "ek saal baad wapas milte hain"] }));
+  const { answer: read, understood } = await answer(two.memory, "Haan paise ek saal baad wapas milte hain", mark.ask);
+  assert.equal(read, undefined);
+  assert.equal(understood, true);
+});
+
+test("saying the answer back does not count", async () => {
+  let { memory } = await stuck(newMemory(lesson));
+  for (let i = 0; i < 2; i++) ({ memory } = await stuck(memory));
+  const back = marking({ time: ["clear", "bank ko kuch paise dete ho ek tay time ke liye"] });
+  const after = await answer(memory, "FD mein tum bank ko kuch paise dete ho ek tay time ke liye", script(back, back).ask);
+  assert.equal(status(after.memory), "notyet notyet notyet notyet");
 });
 
 test("stuck on a bonus question, he just moves on", async () => {
@@ -178,8 +196,8 @@ test("stuck on a bonus question, he just moves on", async () => {
   start.marks[1] = { id: "extra", status: "clear", quote: "zyada paise milte hain", mistaken: false };
   start.asked.push("dig:extra");
   start.now = "extra";
-  const { line: next, recap } = await stuck(start);
-  assert.equal(recap, undefined);
+  const { line: next, hint } = await stuck(start);
+  assert.equal(hint, undefined);
   assert.ok(next.show.startsWith(lesson.moveOn.show));
 });
 

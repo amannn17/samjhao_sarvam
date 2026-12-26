@@ -6,7 +6,7 @@ import { MicButton } from "./MicButton";
 import { Notebook } from "./Notebook";
 import { Player } from "@/lib/player";
 import { startLive, type Live } from "@/lib/live";
-import type { Mark, Memory } from "@/lib/memory";
+import { HINTS, hintsLeft, type Mark, type Memory } from "@/lib/memory";
 import { MAX_SECONDS, PATIENCE_MS, startRecording, wakeMeter, type Recording } from "@/lib/recorder";
 
 type Phase = "start" | "greeting" | "ready" | "opening-mic" | "listening" | "thinking" | "reacting" | "speaking" | "done" | "stopped";
@@ -14,7 +14,8 @@ type Reply = {
   text: string;
   kind: "question" | "opening" | "dontKnow" | "done" | "safety";
   understood: boolean; // an idea has just become clear
-  recap: string | null; // a hint to read, if they are stuck
+  hint: number | null; // which hint this is
+  answer: { intro: string; text: string; audio: string | null } | null; // read out before his question
   memory: Memory;
   audio: string | null;
 };
@@ -23,7 +24,6 @@ type Sounds = { wow: string | null; thinking: string[] };
 const HELLO = "Hi! Main Chiku.";
 const START_HINT = "Mujhe FD samajhna hai. Sikhaoge?";
 const HINT = "Mic khul raha hai. Phone pooche toh allow karo.";
-const READ_HINT = "Aaram se padho. Phir apne words mein batao.";
 const NEXT_HINT = "Ab tum batao. Apne words mein.";
 
 // Shown at the end, by how many ideas became clear. Never as a score.
@@ -90,6 +90,20 @@ async function post<T>(url: string, body: Blob | object, signal: AbortSignal): P
   return data as T;
 }
 
+/** One for each hint. It goes dark once the hint is used. */
+const Bulb = ({ lit }: { lit: boolean }) => (
+  <svg width="15" height="20" viewBox="0 0 15 20" aria-hidden="true">
+    <path
+      d="M7.5 1.5 C3.8 1.5 1.5 4.2 1.5 7.3 C1.5 10 4 11.2 4.4 13.5 H10.6 C11 11.2 13.5 10 13.5 7.3 C13.5 4.2 11.2 1.5 7.5 1.5 Z"
+      fill={lit ? "#ffc928" : "#fff"}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+    />
+    <path d="M5.2 16.4 H9.8 M6 18.8 H9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+  </svg>
+);
+
 export function TalkScreen({ title, opening, ideas }: { title: string; opening: string; ideas: number }) {
   const [phase, setPhase] = useState<Phase>("start");
   const [bubble, setBubble] = useState(HELLO);
@@ -100,7 +114,9 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
   const [lastVoice, setLastVoice] = useState<string | null>(null); // for "Phir se suno"
 
   const [face, setFace] = useState<Pose | null>(null); // a reaction, over his usual pose
-  const [recap, setRecap] = useState<string | null>(null);
+  const [hint, setHint] = useState<number | null>(null);
+  const [left, setLeft] = useState<number | null>(HINTS); // hints left for this question
+  const [answer, setAnswer] = useState<string | null>(null); // on a note, over the notebook
   const [words, setWords] = useState(""); // what the student is saying, live
   const [hurry, setHurry] = useState(false); // the recording is nearly full
   const [marks, setMarks] = useState<Mark[]>([]);
@@ -131,7 +147,8 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
   /** Resolves once his short "Hmm…" is over, so that it never cuts into his answer. */
   function startThinking(caption: string, aloud: boolean): Promise<unknown> {
     setRetry(null);
-    setRecap(null);
+    setHint(null);
+    setAnswer(null);
     setPhase("thinking");
     setBubble("Hmm… ruko, sochne do.");
     setCaption(caption);
@@ -178,10 +195,14 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
       else setMarks(reply.memory.marks);
       if (signal.aborted) return;
 
+      if (reply.answer) await readAnswer(reply.answer);
+      if (signal.aborted) return;
+
       setLastVoice(reply.kind === "safety" ? null : reply.audio);
-      setRecap(reply.recap);
+      setHint(reply.hint);
+      setLeft(hintsLeft(reply.memory));
       setBubble(reply.text);
-      const happy = reply.kind === "done" || (reply.kind === "dontKnow" && reply.memory.stuck === 1);
+      const happy = reply.kind === "done" || (reply.kind === "dontKnow" && reply.hint === 1);
       setFace(happy ? "grin" : null);
       setPhase("speaking");
       const heard = reply.audio ? await player.current!.play(reply.audio, setMouth) : false;
@@ -194,10 +215,7 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
         setPhase("done");
         setCaption(DONE[reply.memory.marks.filter((m) => m.status === "clear").length] ?? DONE[0]);
       } else {
-        // With a hint on screen the mic waits, so there is no rush to read it.
-        const hint = reply.recap ? READ_HINT : NEXT_HINT;
-        const note = heard ? hint : reply.audio ? MESSAGES.sound_blocked : MESSAGES.no_voice;
-        await yourTurn(note, heard && !reply.recap);
+        await yourTurn(heard ? NEXT_HINT : reply.audio ? MESSAGES.sound_blocked : MESSAGES.no_voice, heard);
       }
     } catch (e) {
       if (!signal.aborted) fail((e as Error).message, () => getReply(input));
@@ -216,6 +234,15 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
     setFace("write");
     setBubble("Ruko, likh leta hoon!");
     await wait(1300);
+  }
+
+  /** Two hints weren't enough: he looks it up, and reads it out from a note. */
+  async function readAnswer({ intro, text, audio }: NonNullable<Reply["answer"]>) {
+    setBubble(intro);
+    setAnswer(text);
+    setPhase("speaking");
+    const heard = audio ? await player.current!.play(audio, setMouth) : false;
+    await wait(heard ? 700 : 6000); // without his voice, leave time to read
   }
 
   /** Chiku has finished, so the mic opens by itself. */
@@ -272,7 +299,6 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
     const { signal } = run.current;
     let live: Live | null = null;
     setRetry(null);
-    setRecap(null); // so that they explain it, and don't read it out
     setWords("");
     setPhase("opening-mic");
     try {
@@ -321,7 +347,7 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
     const { signal } = run.current;
     setPhase("speaking");
     const heard = await player.current!.play(voice, setMouth);
-    if (!signal.aborted) await yourTurn(heard ? (recap ? READ_HINT : NEXT_HINT) : MESSAGES.sound_blocked, heard && !recap);
+    if (!signal.aborted) await yourTurn(heard ? NEXT_HINT : MESSAGES.sound_blocked, heard);
   }
 
   function startOver() {
@@ -336,7 +362,9 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
     setCaption(START_HINT);
     setFace(null);
     setMarks([]);
-    setRecap(null);
+    setHint(null);
+    setLeft(HINTS);
+    setAnswer(null);
     setMouth("closed");
     setRetry(null);
     setLastVoice(null);
@@ -376,7 +404,7 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
   const micLabel: Record<Phase, string> = {
     start: "Shuru karo",
     greeting: "Chiku aa raha hai",
-    ready: recap ? "Padh liya? Ab samjhao" : "Tap karke samjhao",
+    ready: "Tap karke samjhao",
     "opening-mic": "Mic khul raha hai",
     listening: fading ? "Bas? Bhej raha hoon…" : hurry ? "Bas 5 second aur…" : "Ho gaya? Tap karo",
     thinking: "Chiku soch raha hai",
@@ -400,11 +428,16 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
       <div className="stage">
         <Chiku pose={face ?? poses[phase] ?? "wait"} mouth={mouth} />
         <p className={`bubble ${bubble.length > 58 ? "long" : ""}`} aria-live="polite">
+          {hint && phase !== "thinking" && (
+            <span className="tag">
+              Hint {hint} / {HINTS}
+            </span>
+          )}
           {bubble}
         </p>
       </div>
 
-      <Notebook lines={ideas} marks={marks} hint={recap} />
+      <Notebook lines={ideas} marks={marks} answer={phase === "listening" || phase === "opening-mic" ? null : answer} />
 
       <div className="controls">
         {live ? (
@@ -455,7 +488,14 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
                 getReply({ dontKnow: true });
               }}
             >
-              Pata nahi
+              {left === 0 ? "Jawab batao" : "Pata nahi"}
+              {!!left && (
+                <span className="left" role="img" aria-label={`${left} hint baaki`}>
+                  {Array.from({ length: HINTS }, (_, i) => (
+                    <Bulb key={i} lit={i < left} />
+                  ))}
+                </span>
+              )}
             </button>
           )}
         </div>

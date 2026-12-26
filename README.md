@@ -41,11 +41,12 @@ An example we wrote, to show the idea:
 
 **Stuck?** Tap "Pata nahi", or just say it. Chiku is relieved, not disappointed: "Mujhe bhi nahi pata! Chalo saath mein sochte hain." Then he helps in small steps:
 
-1. He asks something easy from daily life: "Tum paise kahan rakhte ho? Gullak mein?" Whatever you answer, he builds on it.
-2. If you are still stuck, a short hint about that one idea appears on his notebook. Take your time to read it. It closes when you start explaining, so you use your own words.
-3. If that doesn't help, he leaves it kindly and asks about something else.
+1. **Hint 1** comes from daily life: "Tum paise kahan rakhte ho? Gullak mein?" Whatever you answer, he builds on it.
+2. **Hint 2** is a stronger clue. Two small bulbs on the button show how many hints are left.
+3. **The answer.** If two hints weren't enough, Chiku finds it in his book and reads it out. Then he asks a new question about it, to see if you can use the idea and not only repeat it.
+4. If that doesn't help, he leaves it kindly and asks about something else.
 
-None of this uses up a follow-up. Reading the hint back does not earn a tick.
+None of this uses up a follow-up. Saying the answer back word for word does not earn a tick.
 
 ## Sarvam products
 
@@ -64,7 +65,7 @@ One model call checks the answer, and a separate one writes Chiku's line. The on
 The model only suggests marks. Code in [`lib/marking.ts`](lib/marking.ts) then decides:
 
 - **Every clear or shaky mark needs a quote**, and the quote must really be in what the student said. If it isn't, the model gets one more try, and then the idea stays open.
-- **Repeating Chiku's words, or reading out the hint, does not count.**
+- **Repeating Chiku's words, or the answer he read out, does not count.**
 - **A mistaken idea is never clear.** Chiku gets curious about it before anything else.
 - **A clear idea stays clear**, unless the student later says something wrong about it.
 - Language, accent and grammar are not part of any mark.

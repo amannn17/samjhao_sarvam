@@ -2,8 +2,9 @@
 // with each answer, so nothing is stored on the server.
 import type { Idea, Lesson } from "../lessons/types.ts";
 
-// "recap" is the lesson's own text, shown on screen. Reading it back doesn't count.
-export type Turn = { who: "chiku" | "student" | "recap"; text: string };
+// "answer" is the lesson's own text, which he reads out when they are stuck.
+// Saying it back doesn't count.
+export type Turn = { who: "chiku" | "student" | "answer"; text: string };
 export type Status = "clear" | "shaky" | "notyet";
 export type Mark = { id: string; status: Status; quote: string; mistaken: boolean };
 export type Memory = {
@@ -45,7 +46,7 @@ export function readMemory(value: unknown, lesson: Lesson): Memory {
   const count = (x: unknown) => (Number.isInteger(x) && (x as number) > 0 ? Math.min(x as number, 50) : 0);
 
   const turns = list(v.turns)
-    .filter((t) => (t.who === "chiku" || t.who === "student" || t.who === "recap") && typeof t.text === "string")
+    .filter((t) => (t.who === "chiku" || t.who === "student" || t.who === "answer") && typeof t.text === "string")
     .slice(-40)
     .map((t) => ({ who: t.who, text: (t.text as string).slice(0, 1500) }) as Turn);
   const marks = list(v.marks);
@@ -63,6 +64,16 @@ export function readMemory(value: unknown, lesson: Lesson): Memory {
     stuck: count(v.stuck),
     offTopic: count(v.offTopic),
   };
+}
+
+export const HINTS = 2; // for each idea, before he looks up the answer
+
+/** Hints left for his latest question, or null if there are none to give. */
+export function hintsLeft(memory: Memory | null): number | null {
+  if (!memory?.now) return HINTS;
+  if (memory.marks.find((m) => m.id === memory.now)?.status === "clear") return null;
+  const left = HINTS - memory.helped.filter((id) => id === memory.now).length;
+  return left < 0 ? null : left;
 }
 
 export type Plan = { idea: Idea; why: "mistaken" | "missing" | "shaky" | "dig" | "bridge" };

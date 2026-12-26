@@ -1,9 +1,9 @@
 // One turn of the chat: mark the answer, choose what to ask, write the line.
-import type { Lesson, Line } from "../lessons/types.ts";
+import type { Idea, Lesson, Line } from "../lessons/types.ts";
 import { brokenRule, ECHO, onlyQuestion, parseReply } from "./checkReply.ts";
 import { REPLY_SCHEMA, SAFETY, steerPrompt, systemPrompt, turnPrompt } from "./chiku.ts";
 import { markChat } from "./marking.ts";
-import { FREE_OFF_TOPIC, MAX_ASKS, MAX_FOLLOW_UPS, planNext, type Memory, type Plan } from "./memory.ts";
+import { FREE_OFF_TOPIC, HINTS, MAX_ASKS, MAX_FOLLOW_UPS, planNext, type Memory, type Plan } from "./memory.ts";
 import type { Ask, Message } from "./sarvam.ts";
 
 export type Kind = "question" | "opening" | "dontKnow" | "done" | "safety";
@@ -12,7 +12,8 @@ export type TurnResult = {
   kind: Kind;
   understood: boolean; // an idea has just become clear
   prepared: boolean; // a line from the lesson file, so its voice can be reused
-  recap?: string; // shown on screen, for the idea they are stuck on
+  hint?: number; // which hint this is, 1 or 2
+  answer?: Line; // read out first, before the line
   memory: Memory;
 };
 
@@ -47,6 +48,12 @@ export async function takeTurn(
   if (marking.offTopic && !changed) return steerBack(memory, lesson, ask.write);
 
   const understood = clearNow.length > 0;
+  const stuckOn = lesson.ideas.findIndex((i) => i.id === memory.now);
+  if (stuckOn >= 0 && memory.marks[stuckOn].status !== "clear") {
+    // Both hints are used and it still isn't clear, so he looks it up.
+    const idea = lesson.ideas[stuckOn];
+    if (times(memory.helped, idea.id) === HINTS) return explain(memory, idea, lesson, understood);
+  }
   const plan = bridge(memory, before, lesson) ?? planNext(memory, lesson, clearNow.map((m) => m.id));
   if (!plan) return finish(memory, lesson, understood);
 
@@ -108,12 +115,12 @@ function preparedAsk(memory: Memory, plan: Plan): Line {
   return plan.idea.asks.find((line) => !used(line)) ?? plan.idea.asks[0];
 }
 
-/** They answered an everyday question, so he builds on it. This doesn't use up a follow-up. */
+/** They answered the first hint, so he builds on it. This doesn't use up a follow-up. */
 function bridge(memory: Memory, before: Memory, lesson: Lesson): Plan | null {
   const i = lesson.ideas.findIndex((x) => x.id === memory.now);
   if (i < 0 || memory.marks[i].status !== "notyet") return null;
-  const { id, everyday } = lesson.ideas[i];
-  const justAsked = before.turns.findLast((t) => t.who === "chiku")?.text.endsWith(everyday.show);
+  const { id, hints } = lesson.ideas[i];
+  const justAsked = before.turns.findLast((t) => t.who === "chiku")?.text.endsWith(hints[0].show);
   return justAsked && times(memory.asked, id) < MAX_ASKS ? { idea: lesson.ideas[i], why: "bridge" } : null;
 }
 
@@ -122,15 +129,19 @@ const join = (a: Line, b: Line): Line => ({ show: `${a.show} ${b.show}`, speak: 
 
 /**
  * "Pata nahi" costs nothing: it is never counted as one of the follow-ups.
- * First an everyday question, then the recap with an easier one, then he moves on.
+ * Two hints, then the answer and a question to check it, then he moves on.
  */
 function notSure(memory: Memory, lesson: Lesson): TurnResult {
   memory.stuck++;
   const { dontKnow, moveOn } = lesson;
-  const result = (line: Line, recap?: string): TurnResult => {
-    if (recap) memory.turns.push({ who: "recap", text: recap });
-    return { line, kind: "dontKnow", understood: false, prepared: true, recap, memory: say(memory, line) };
-  };
+  const result = (line: Line, hint?: number): TurnResult => ({
+    line,
+    kind: "dontKnow",
+    understood: false,
+    prepared: true,
+    hint,
+    memory: say(memory, line),
+  });
 
   const at = lesson.ideas.findIndex((i) => i.id === memory.now);
   const clear = at >= 0 && memory.marks[at].status === "clear"; // stuck on a bonus question
@@ -138,23 +149,35 @@ function notSure(memory: Memory, lesson: Lesson): TurnResult {
   if (idea && !clear) {
     memory.now = idea.id;
     const help = times(memory.helped, idea.id);
+    if (help === HINTS) return explain(memory, idea, lesson, false);
     memory.helped.push(idea.id);
-    if (help === 0) return result(join(memory.stuck === 1 ? dontKnow.first : dontKnow.again, idea.everyday));
-    if (help === 1) {
-      const question = preparedAsk(memory, { idea, why: "missing" });
-      memory.asked.push(idea.id, idea.id); // after this he won't bring it up again
-      return result(join(dontKnow.recap, question), idea.recap);
-    }
+    if (help === 0) return result(join(memory.stuck === 1 ? dontKnow.first : dontKnow.again, idea.hints[0]), 1);
+    if (help === 1) return result(join(dontKnow.second, idea.hints[1]), 2);
   }
 
-  // Stuck even with the recap. Two ideas like that are enough for one chat.
-  const left = lesson.ideas.filter((i) => times(memory.helped, i.id) > 2).length;
+  // Stuck even with the answer. Two ideas like that are enough for one chat.
+  const left = lesson.ideas.filter((i) => times(memory.helped, i.id) > HINTS + 1).length;
   const plan = left < 2 ? planNext(memory, lesson) : null;
   if (!plan) return finish(memory, lesson, false);
   const next = preparedAsk(memory, plan);
   memory.asked.push(plan.idea.id);
   memory.now = plan.idea.id;
   return result(join(moveOn, next));
+}
+
+/** He finds the answer and reads it out, then asks a new question to see if it makes sense to them. */
+function explain(memory: Memory, idea: Idea, lesson: Lesson, understood: boolean): TurnResult {
+  memory.helped.push(idea.id);
+  memory.asked.push(idea.id, idea.id); // after the check he won't bring it up again
+  memory.turns.push({ who: "answer", text: idea.answer.show });
+  return {
+    line: idea.check,
+    kind: "dontKnow",
+    understood,
+    prepared: true,
+    answer: { show: idea.answer.show, speak: `${lesson.dontKnow.answer.speak} ${idea.answer.speak}` },
+    memory: say(memory, idea.check),
+  };
 }
 
 function finish(memory: Memory, lesson: Lesson, understood: boolean): TurnResult {
