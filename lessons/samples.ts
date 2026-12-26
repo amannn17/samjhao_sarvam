@@ -5,11 +5,11 @@ export type Sample = {
   fact: string;
   about: string;
   said: string;
-  person?: boolean; // the mark a person already gave it, in the first round
+  person?: boolean; // the mark a person gave it. Leave it out for a new answer, and the page asks for one
 };
 
 const fd = (fact: string, about: string, said: string, person?: boolean): Sample => ({ lesson: "fixed-deposit", fact, about, said, person });
-const water = (fact: string, about: string, said: string): Sample => ({ lesson: "water-cycle", fact, about, said });
+const water = (fact: string, about: string, said: string, person?: boolean): Sample => ({ lesson: "water-cycle", fact, about, said, person });
 
 const TIME = "Kept for a fixed time";
 const EXTRA = "You get extra back";
@@ -27,13 +27,15 @@ export const samples: Sample[] = [
   fd("early", EARLY, "Beech mein tod di toh utna nahi milega jitna bola tha.", true),
   fd("early", EARLY, "Beech mein nikaalna nahi chahiye.", true),
 
-  // Round 2: new answers, so that we don't only tune Chiku to pass round 1
-  fd("time", TIME, "Paise lock ho jaate hain, paanch saal baad khulte hain."),
-  fd("time", TIME, "Har mahine bank jaake paise daalte hain."),
-  fd("extra", EXTRA, "Sau daale the, ek sau saat mil gaye."),
-  fd("extra", EXTRA, "Bank humare paise wapas kar deta hai, utne hi."),
-  fd("early", EARLY, "Jaldi nikaala toh byaj kat jaata hai."),
-  fd("early", EARLY, "Beech mein nikaalo toh bhi poora hi milta hai."),
-  water("up", "The sun makes water go up into the air", "Kapde sookhte hain toh unka paani hawa mein chala jaata hai."),
-  water("cloud", "Clouds are made of tiny drops of water", "Baadal dhuen se bante hain."),
+  // Round 2: new answers, so that we don't only tune Chiku to pass round 1. The
+  // two wrong ones, "poora hi milta hai" and "dhuen se", were first marked yes by
+  // mistake, and corrected after the results.
+  fd("time", TIME, "Paise lock ho jaate hain, paanch saal baad khulte hain.", true),
+  fd("time", TIME, "Har mahine bank jaake paise daalte hain.", false),
+  fd("extra", EXTRA, "Sau daale the, ek sau saat mil gaye.", true),
+  fd("extra", EXTRA, "Bank humare paise wapas kar deta hai, utne hi.", false),
+  fd("early", EARLY, "Jaldi nikaala toh byaj kat jaata hai.", true),
+  fd("early", EARLY, "Beech mein nikaalo toh bhi poora hi milta hai.", false),
+  water("up", "The sun makes water go up into the air", "Kapde sookhte hain toh unka paani hawa mein chala jaata hai.", true),
+  water("cloud", "Clouds are made of tiny drops of water", "Baadal dhuen se bante hain.", false),
 ];

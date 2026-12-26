@@ -41,10 +41,11 @@ export function MarkingTest() {
     if (prism !== null && prism <= data!.sureNo) return false;
     return marker;
   };
+  const total = samples.length;
   const old = samples.filter(isOld).length;
   const same = samples.map((_, i) => !!data && chiku(i) === mine[i]);
   const count = (from: number, to: number) => `${same.slice(from, to).filter(Boolean).length} of ${to - from}`;
-  const score = `Old answers: ${count(0, old)}. New answers: ${count(old, samples.length)}.`;
+  const score = old < total ? `Old: ${count(0, old)} · New: ${count(old, total)}` : count(0, total);
   const marker = (i: number) => {
     const { marker, refused } = data!.results[i];
     return refused && !marker ? `yes, but refused: ${refused}` : word(marker);
@@ -54,16 +55,21 @@ export function MarkingTest() {
     const rows = samples.map(
       (s, i) => `${i + 1}. ${s.said} | me: ${word(mine[i])} | Prism: ${prismSays(i)} | 105B: ${marker(i)}`,
     );
-    await navigator.clipboard.writeText([...rows, score].join("\n")).then(() => setState("copied"), () => {});
+    await navigator.clipboard.writeText([...rows, `Agreed: ${score}`].join("\n")).then(() => setState("copied"), () => {});
   };
 
   return (
     <main className="test">
       <h1>Does Chiku mark fairly?</h1>
-      <p>For each answer: does it explain the fact above it? Mark the {samples.length - old} new ones, then see what Sarvam says. Your marks for the first {old} come back with the results.</p>
+      <p>
+        For each answer: does it explain the fact above it?{" "}
+        {old < total
+          ? `Mark the ${total - old} new ones, then see what Sarvam says.${old ? ` Your marks for the first ${old} come back with the results.` : ""}`
+          : `A person has marked all ${total}. See if Sarvam agrees today.`}
+      </p>
       <ol>
         {samples.map((s, i) =>
-          isOld(s) && !data ? null : (
+          isOld(s) && old < total && !data ? null : (
             <li key={i}>
               <small>{s.about}</small>
               <p>“{s.said}”</p>
@@ -97,7 +103,7 @@ export function MarkingTest() {
             <b>
               Chiku agrees with you
               <br />
-              Old: {count(0, old)} · New: {count(old, samples.length)}
+              {score}
             </b>
             <button type="button" onClick={copy}>
               {state === "copied" ? "Copied" : "Copy results"}

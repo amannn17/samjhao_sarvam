@@ -10,9 +10,10 @@ import type { Reply } from "./rules.ts";
 import type { Ask, Decide, Message, Question } from "./sarvam.ts";
 
 // Prism is sure less often in Indian languages than in English, so it only
-// decides alone at the ends. Between these two, 105B decides.
+// decides alone at the ends. Between these two, 105B decides. Set with the
+// fairness test: at 0.3, Prism turned down a good answer that 105B accepted.
 export const SURE_YES = 0.75;
-export const SURE_NO = 0.3;
+export const SURE_NO = 0.15;
 const SAFETY_YES = 0.6;
 const SHORT = 9; // an answer of up to this many words goes into the notebook as it is
 

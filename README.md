@@ -86,7 +86,7 @@ For each missing fact we ask Prism one yes or no question, and it says how likel
 | Prism's "yes" | What happens |
 |---|---|
 | 75% or more | It counts |
-| 30% or less | Not yet. Chiku gives a hint |
+| 15% or less | Not yet. Chiku gives a hint |
 | In between, or no answer from Prism | Sarvam-105B decides, and its yes needs a quote that the student really said |
 
 Sarvam says Prism is [sure of itself less often in Indian languages](https://docs.sarvam.ai/api/token-factory/models/sarvam-prism) than in English, so it never decides the unsure ones. Which languages use it is one setting, `PRISM_LANGUAGES` in [`lib/sarvam.ts`](lib/sarvam.ts).
@@ -100,30 +100,52 @@ Code in [`lib/marking.ts`](lib/marking.ts) then has the last word:
 
 The key facts and what counts for each are in the lesson's file. [`lessons/fixed-deposit.ts`](lessons/fixed-deposit.ts) was checked against [RBI](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12825) and [NCFE](https://ncfe.org.in/faqs/banking/). [`lessons/water-cycle.ts`](lessons/water-cycle.ts) was checked against [NCERT's Class 6 Science book, chapter 8](https://ncert.nic.in/textbook/pdf/fecu108.pdf). The key terms are the ones in NCERT books, except "penalty", which comes from the [Class 7 Financial Education Workbook](https://ncfe.org.in/wp-content/uploads/2023/12/Class_7th.pdf).
 
-### Is it fair? Our test so far
+### Is it fair? We tested it
 
-At [/marking-test](https://samjhao-sarvam.vercel.app/marking-test), a person marks [answers that we made up](lessons/samples.ts), and only then sees what Prism and Sarvam-105B say.
+At [/marking-test](https://samjhao-sarvam.vercel.app/marking-test), a person marks [answers that we made up](lessons/samples.ts), and only then sees what Prism and Sarvam-105B say. We ran it twice on 26 December.
 
-**Round 1, 26 December: Chiku agreed with the person on only 3 of 8 answers.** Neither of the two mistaken answers got a tick, but he was far too strict with good ones.
+| | Answers | Chiku agreed with the person |
+|---|---|---|
+| Round 1 | 8 | 3 of 8 |
+| Round 2, the same answers | 8 | 7 of 8 |
+| Round 2, new answers | 8 | 6 of 8 as first marked, 8 of 8 after two marks were corrected ² |
 
-| Answer | Person | Prism's "yes" | 105B | Chiku |
-|---|---|---|---|---|
-| "Paise bank ko de do, ek saal tak chhoona nahi hai." | yes | 86% | no | yes |
-| "FD matlab bank mein paise safe rehte hain." | yes | 27% | no | no |
-| "Jab mann kare daalo, jab mann kare nikaalo." | no | 6% | no | no |
-| "Hazaar rakhe toh baad mein hazaar se thode zyada milte hain." | yes | 41% | no | no |
-| "Usme interest hota hai." | yes | 12% | no | no |
-| "Bank paise sambhalta hai, toh hum bank ko thoda extra dete hain." | no | 33% | no | no |
-| "Beech mein tod di toh utna nahi milega jitna bola tha." | yes | 59% | no | no |
-| "Beech mein nikaalna nahi chahiye." | yes | 21% | no | no |
+**In both rounds, no wrong answer got a tick.** In round 1 he was too strict with good answers, so we changed three things:
 
-What we changed after it:
-
-- Each key fact is now one plain sentence. Before, some held two or three claims, so a simple right answer looked incomplete.
+- Each key fact became one plain sentence. Before, some held two or three claims, so a simple right answer looked incomplete.
 - 105B's instructions no longer show "no" as the example answer.
-- What counts now follows the person's marks, except for the second answer. We agreed that it needs something about time.
+- What counts now follows the person's marks.
 
-Round 2 has eight new answers as well as these. We have not run it yet, and its real results will go here.
+The one miss in round 2 is in bold below: Prism said a firm no at 28%, though 105B said yes. So Prism now only says no alone at 15% or less, not 30%. By these numbers that answer would pass and no other would change, but we have not run a third round.
+
+<details>
+<summary>All 16 answers, with Prism's "yes" and what 105B said</summary>
+
+| Answer | Person | Round 1 | Round 2 |
+|---|---|---|---|
+| "Paise bank ko de do, ek saal tak chhoona nahi hai." | yes | 86%, no | 94%, yes |
+| "FD matlab bank mein paise safe rehte hain." | no ¹ | 27%, no | 32%, no |
+| "Jab mann kare daalo, jab mann kare nikaalo." | no | 6%, no | 5%, no |
+| "Hazaar rakhe toh baad mein hazaar se thode zyada milte hain." | yes | 41%, no | 96%, yes |
+| "Usme interest hota hai." | yes | 12%, no | 39%, yes |
+| "Bank paise sambhalta hai, toh hum bank ko thoda extra dete hain." | no | 33%, no | 49%, no |
+| "Beech mein tod di toh utna nahi milega jitna bola tha." | yes | 59%, no | 92%, yes |
+| "Beech mein nikaalna nahi chahiye." | yes | 21%, no | **28%, yes** |
+| "Paise lock ho jaate hain, paanch saal baad khulte hain." | yes |  | 93%, yes |
+| "Har mahine bank jaake paise daalte hain." | no |  | 8%, no |
+| "Sau daale the, ek sau saat mil gaye." | yes |  | 95%, yes |
+| "Bank humare paise wapas kar deta hai, utne hi." | no |  | 4%, no |
+| "Jaldi nikaala toh byaj kat jaata hai." | yes |  | 92%, yes |
+| "Beech mein nikaalo toh bhi poora hi milta hai." | no ² |  | 9%, no |
+| "Kapde sookhte hain toh unka paani hawa mein chala jaata hai." | yes |  | 69%, yes |
+| "Baadal dhuen se bante hain." | no ² |  | 6%, no |
+
+¹ Marked yes in round 1. We then agreed that it needs something about time.
+² First marked yes. Both answers are wrong, and the person corrected the marks after seeing the results.
+
+</details>
+
+This is a small test: 16 made-up answers and one person's marks. It says nothing yet about real students or noisy recordings.
 
 ## Chiku's rules are checked, not only requested
 
@@ -182,5 +204,5 @@ To change what Chiku says about the topic, edit its file in [`lessons`](lessons)
 
 ## Next
 
-- Round 2 of the fairness test
+- A bigger fairness test, with more people marking
 - More lessons, and a way to choose one in the app
