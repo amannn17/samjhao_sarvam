@@ -54,8 +54,9 @@ ${lesson.ideas
 Rules:
 - "clear": correct, in their own words or with a fitting example. It does not need to be complete or well put.
 - "shaky": partly right, vague, or mixed with a mistake.
-- "notyet": not mentioned, or they only repeated or agreed with what Chiku said, or only said back an "answer", which was read out to them.
-- "quote": for clear and shaky, copy the student's exact words, 3 to 10 words in a row from one answer, with their spelling. Never translate, fix or join words. For notyet, use "".
+- "notyet": not mentioned, or they only repeated or agreed with what Chiku said, or only recited an "answer", which is what he explained to them.
+- After an "answer", Chiku asks a new question about it. A short reply counts as clear if it answers that question correctly, even if it is not the answer you expected. Judge the meaning, not the wording.
+- "quote": for clear and shaky, copy the student's exact words, 2 to 10 words in a row from one answer, with their spelling. Never translate, fix or join words. For notyet, use "".
 - "mistaken": true only if what they last said about that idea is wrong. A mistaken idea is never clear.
 - When you are not sure between two marks, pick the lower one.
 - Never let language, accent, grammar or spelling affect a mark.
@@ -66,7 +67,7 @@ Rules:
 - "partly": it is right so far but vague or missing something, or it answers the comparison in his hint and not the topic itself.
 - "wrong": it is about the topic, but it is mistaken or does not make sense.
 - "stuck": they say that they don't know or can't explain, and explain nothing.
-- "offTopic": it has nothing to do with the topic or with what Chiku just asked, such as a joke or another subject. An example or a comparison is not off topic.
+- "offTopic": it has nothing to do with the topic or with what Chiku just asked, such as a joke or another subject. An example, a comparison or an unexpected answer about the topic is not off topic. If you are not sure, choose "partly".
 "safety": true only if the student seems to be in danger, being harmed, or in serious distress.
 
 Reply with JSON only:
@@ -84,10 +85,12 @@ export function plain(text: string): string {
 
 /** Return what is wrong with a quote, or null if the student really said it themselves. */
 export function quoteProblem(quote: string, status: string, turns: Turn[]): string | null {
+  // After his explanation he asks direct questions, so a short answer can be a good one.
+  const least = turns.some((t) => t.who === "answer") ? 2 : 3;
   const q = plain(quote);
   if (!q) return "the quote is empty";
   const words = q.split(" ");
-  if (status === "clear" && words.length < 3) return "the quote is too short to show they understood";
+  if (status === "clear" && words.length < least) return "the quote is too short to show they understood";
 
   let found = false;
   for (let i = 0; i < turns.length; i++) {
@@ -104,9 +107,9 @@ export function quoteProblem(quote: string, status: string, turns: Turn[]): stri
   return found ? "they only repeated what they had just heard or read" : "the student did not say those exact words";
 }
 
-/** Five words in a row from the answer, or the whole quote if it is shorter. */
+/** Five words in a row from his explanation. Shorter answers are bound to share its words. */
 function saysBack(words: string[], answer: string): boolean {
-  const run = Math.min(5, words.length);
+  const run = 5;
   for (let i = 0; i + run <= words.length; i++)
     if (` ${answer} `.includes(` ${words.slice(i, i + run).join(" ")} `)) return true;
   return false;

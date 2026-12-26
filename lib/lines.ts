@@ -10,12 +10,15 @@ export const LINES = {
   stuck: { show: "Koi baat nahi!", speak: "कोई बात नहीं!" },
   tried: { show: "Hmm, thoda aur!", speak: "हम्म, थोड़ा और!" }, // wrong, or only partly there
 
-  // Before he explains the answer
-  answer: { show: "Ruko, bana ke dikhata hoon!", speak: "रुको, बना के दिखाता हूँ!" },
+  // Before he explains the whole topic
+  explain: { show: "Chalo, poora samajhte hain. Dekho!", speak: "चलो, पूरा समझते हैं। देखो!" },
 
-  // When an idea is left open
-  leave: { show: "Yeh wala mushkil hai, baad mein dekhenge.", speak: "यह वाला मुश्किल है, बाद में देखेंगे।" },
-  leavePartly: { show: "Thoda samajh aaya! Baaki baad mein.", speak: "थोड़ा समझ आया! बाकी बाद में।" },
+  // Before he goes back to one part of it
+  again: { show: "Ruko, yeh wala phir se dekhte hain.", speak: "रुको, यह वाला फिर से देखते हैं।" },
+  almost: { show: "Achha, thoda samjha! Yahan dekho.", speak: "अच्छा, थोड़ा समझा! यहाँ देखो।" }, // half right
+
+  // Before he tells them an answer, and leaves the idea open
+  tell: { show: "Koi baat nahi, main batata hoon.", speak: "कोई बात नहीं, मैं बताता हूँ।" },
 
   // Off topic
   steer: [

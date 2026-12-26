@@ -4,14 +4,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Chiku, type Mouth, type Pose } from "./Chiku";
 import { MicButton } from "./MicButton";
 import { Notebook, type Pencil } from "./Notebook";
-import { drawingTime } from "./Sketch";
-import { askChiku, type Reply, type Spoken, type Understood } from "@/lib/askChiku";
+import { drawingTime, type Drawing } from "./Sketch";
+import { askChiku, type Explanation, type Reply, type Spoken, type Understood } from "@/lib/askChiku";
 import { Player } from "@/lib/player";
 import { startLive, type Live } from "@/lib/live";
 import { helpLeft, type Memory } from "@/lib/memory";
 import { MAX_SECONDS, PATIENCE_MS, startRecording, wakeMeter, type Recording } from "@/lib/recorder";
 import { Sound } from "@/lib/sound";
-import type { Sketch } from "@/lessons/types";
 
 type Phase = "start" | "greeting" | "ready" | "opening-mic" | "listening" | "thinking" | "reacting" | "speaking" | "done" | "stopped";
 type Sounds = { wow: Sound | null; thinking: Sound | null };
@@ -137,7 +136,8 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
   const [face, setFace] = useState<Pose | null>(null); // a reaction, over his usual pose
   const [isHint, setIsHint] = useState(false);
   const [times, setTimes] = useState("");
-  const [drawing, setDrawing] = useState<Sketch | null>(null); // the answer, in his notebook
+  const [closing, setClosing] = useState(false); // from his last line on
+  const [drawing, setDrawing] = useState<Drawing | null>(null); // while he explains the topic
   const [pencil, setPencil] = useState<Pencil | null>(null); // what the student is saying
   const [hurry, setHurry] = useState(false); // the recording is nearly full
   const [notes, setNotes] = useState(fresh); // what his notebook shows
@@ -172,7 +172,6 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
   function startThinking(caption: string) {
     setRetry(null);
     setIsHint(false);
-    setDrawing(null);
     setPhase("thinking");
     setBubble("Hmm…");
     setCaption(caption);
@@ -255,7 +254,7 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
       asked.current = reply.text;
 
       setPencil(null);
-      if (reply.answer) await readAnswer(reply.answer, spoken.answer);
+      if (reply.explain) await explain(reply.explain, spoken.steps, signal);
       if (signal.aborted) return;
       await sayLine(spoken, signal);
     } catch (e) {
@@ -266,9 +265,11 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
   async function sayLine({ reply, line }: Spoken, signal: AbortSignal) {
     const { kind, hint, text } = reply;
     const { marks } = reply.memory;
+    setDrawing(null);
     setNotes(reply.memory);
     setLastVoice(kind === "safety" ? null : line);
     setIsHint(hint);
+    setClosing(kind === "done");
     setBubble(text);
     setFace((kind === "done" && marks.some((m) => m.status === "clear")) || hint ? "grin" : null);
     setPhase("speaking");
@@ -312,16 +313,23 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
     await wait(700);
   }
 
-  /** The hint wasn't enough: he explains it, and draws it in his notebook. */
-  async function readAnswer({ intro, text, sketch }: NonNullable<Reply["answer"]>, voice: Sound) {
-    setBubble(intro);
-    setCaption(text);
-    setDrawing(sketch);
+  /** He explains the topic step by step, and draws each step as he says it. */
+  async function explain({ whole, steps, drawing }: Explanation, voices: Sound[], signal: AbortSignal) {
     setPhase("speaking");
-    const [heard] = await Promise.all([player.current!.play(voice, setMouth, showTimes), wait(drawingTime(sketch))]);
-    if (heard) await wait(900); // a last look, before the page flips
-    else await wait(7000); // without his voice, leave time to read
     setCaption("");
+    const last = drawing.length - 1;
+    for (const [i, { text, part }] of steps.entries()) {
+      setBubble(text);
+      setDrawing({ steps: drawing, upTo: whole ? (part ?? -1) : last, only: whole ? null : part });
+      const [heard] = await Promise.all([
+        player.current!.play(voices[i], setMouth, showTimes),
+        wait(part === null ? 0 : drawingTime(drawing[part])),
+      ]);
+      if (signal.aborted) return;
+      await wait(heard ? 300 : 3500); // without his voice, leave time to read
+      if (signal.aborted) return;
+    }
+    await wait(600); // a last look, before the page flips
   }
 
   /** Chiku has finished, so the mic opens by itself. */
@@ -462,6 +470,7 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
     setFace(null);
     setNotes(fresh);
     setIsHint(false);
+    setClosing(false);
     setTimes("");
     setDrawing(null);
     setMouth("closed");
@@ -535,13 +544,13 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
         </p>
       </div>
 
-      <div className={`book ${drawing ? "drawing" : ""}`}>
+      <div className="book">
         <Notebook
           topic={topic}
           labels={labels}
           notes={notes}
           started={phase !== "start"}
-          ended={phase === "done"}
+          ended={closing}
           pencil={pencil}
           drawing={drawing}
         />
@@ -592,7 +601,7 @@ export function TalkScreen({ topic, invite, opening, labels, fresh }: Props) {
             />
             {theirTurn ? (
               <SideButton
-                label={help === "answer" ? "Jawab batao" : "Pata nahi"}
+                label={help === "explain" ? "Samjha do" : "Pata nahi"}
                 onTap={() => {
                   unlockSound();
                   dropRecording();

@@ -3,7 +3,6 @@ import { lesson } from "@/lessons";
 import type { Line } from "@/lessons/types";
 import type { ReplyEvent } from "@/lib/askChiku";
 import { errorCode, fromOurPage } from "@/lib/http";
-import { LINES } from "@/lib/lines";
 import { newMemory, readMemory, type Memory } from "@/lib/memory";
 import { CHIKU_MODEL, chat, MARKING_MODEL } from "@/lib/sarvam";
 import { takeTurn, upNext, type Input, type TurnResult } from "@/lib/turn";
@@ -31,7 +30,7 @@ export async function POST(req: Request) {
           // The student has closed the page
         }
       };
-      const say = async (which: "answer" | "line", line: Line, keep: boolean) => {
+      const say = async (which: number | "line", line: Line, keep: boolean) => {
         for await (const part of voice(line, lesson.language, keep)) send({ voice: which, part: part.toString("base64") });
         send({ voice: which, part: null });
       };
@@ -49,12 +48,27 @@ export async function POST(req: Request) {
               ({ marks, page }) => send({ understood: { marks, page } }),
             )
           : { line: lesson.opening, kind: "opening", prepared: true, memory: newMemory(lesson) };
-        const { line, kind, hint = false, answer, memory } = turn;
+        const { line, kind, hint = false, explain, memory } = turn;
         if (kind !== "done" && kind !== "safety") next = memory;
         send({
-          reply: { text: line.show, kind, hint, answer: answer ? { intro: LINES.answer.show, text: answer.show, sketch: answer.sketch } : null, memory },
+          reply: {
+            text: line.show,
+            kind,
+            hint,
+            explain: explain
+              ? {
+                  whole: explain.whole,
+                  steps: explain.steps.map((s) => ({
+                    text: s.line.show,
+                    part: s.part ? lesson.ideas.findIndex((i) => i.id === s.part) : null,
+                  })),
+                  drawing: lesson.ideas.map((i) => i.sketch),
+                }
+              : null,
+            memory,
+          },
         });
-        await Promise.all([answer && say("answer", answer, true), say("line", line, turn.prepared)]);
+        await Promise.all([...(explain?.steps ?? []).map((s, i) => say(i, s.line, true)), say("line", line, turn.prepared)]);
       } catch (e) {
         send({ error: errorCode(e) });
       }

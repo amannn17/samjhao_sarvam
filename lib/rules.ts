@@ -2,8 +2,11 @@
 // is nothing about any topic in here.
 //
 // Chiku stays on one idea until it is settled: ticked, or left open with a "?".
-// What he does next depends only on the student's reply. One idea never takes
-// more than three answers: his question, one hint, then the answer and a check.
+// What he does next depends only on the student's reply.
+//
+// The student explains first. If one hint isn't enough, Chiku explains the whole
+// topic, once. From then on he only asks about what he has explained, and gives
+// each question two tries. He never drops one without telling them the answer.
 import type { Mark, Memory } from "./memory.ts";
 
 /** How the latest reply answers what he asked. */
@@ -13,15 +16,17 @@ export type Step =
   | "next" // the idea is clear, so go to the next one
   | "ask" // they explained another idea instead, so ask about this one
   | "hint" // not there yet: one direct hint
-  | "answer" // still not there: explain the answer, and ask a question to check it
-  | "leave" // not even then: leave it open, kindly
+  | "explain" // still not there: explain the whole topic, then start asking about it
+  | "again" // not there after that: go back to that part, and ask in an easier way
+  | "leave" // not even then: tell them the answer, and leave the idea open
   | "steer"; // off topic: giggle, and ask again
 
-export function nextStep(mark: Mark, reply: Reply, somethingElseIsClear = false): Step {
+export function nextStep(mark: Mark, reply: Reply, explained: boolean, somethingElseIsClear = false): Step {
   if (mark.status === "clear") return "next";
   if (somethingElseIsClear) return "ask";
   if (reply === "offTopic") return "steer";
-  return mark.help === 0 ? "hint" : mark.help === 1 ? "answer" : "leave";
+  if (!explained) return mark.hinted ? "explain" : "hint";
+  return mark.again ? "leave" : "again";
 }
 
 export const MAX_OFF_TOPIC = 3; // in a row

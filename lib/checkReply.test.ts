@@ -13,8 +13,8 @@ test("a good question passes", () => {
 });
 
 test("every prepared question passes the same rules, even if the student has said nothing yet", () => {
-  for (const { asks, hint, check: last } of fixedDeposit.ideas)
-    for (const line of [hint, last, ...asks])
+  for (const { asks, hint, easy, check: last } of fixedDeposit.ideas)
+    for (const line of [hint, last, easy, ...asks])
       assert.equal(check(line.show, line.speak, "Haan"), null, line.show);
 });
 

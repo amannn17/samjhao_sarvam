@@ -4,7 +4,7 @@
 
 **Try it: [samjhao-sarvam.vercel.app](https://samjhao-sarvam.vercel.app)**
 
-![Chiku draws the answer in his notebook while he explains it](docs/talk-screen.png)
+![Chiku draws the whole topic in his notebook while he explains it](docs/talk-screen.png)
 
 *The chat in this picture is an example we wrote.*
 
@@ -53,12 +53,11 @@ What Chiku does next depends only on the reply, never on the topic. The rules ar
 **Stuck?** Tap "Pata nahi", or just say it. A wrong answer gets the same help, and Chiku never says that it was wrong:
 
 1. **One direct hint:** "Bank un paison se apna kaam karta hai. Toh badle mein tumhe kya dega?"
-2. **The answer, drawn.** If the hint wasn't enough, Chiku explains it in two or three short sentences and draws it in his notebook as he talks. Then the page flips, so the answer is out of sight, and he asks a new question about it, to see if you can use the idea and not only repeat it.
-3. If that doesn't help, he says so kindly, leaves a "?" in his notebook and asks about something else. After two ideas like that in a row, he suggests a break.
+2. **The whole topic, drawn.** If the hint wasn't enough, Chiku explains all of it once, in four short steps. One drawing grows in his notebook as he talks.
+3. **Then he asks about it.** The page flips, so the drawing is out of sight, and he asks about one part at a time. The questions are new situations, to see if you can use the idea and not only repeat it.
+4. **An unexpected answer is not dropped.** He flips back to the drawing, shows the part that matters and asks in an easier way. If that doesn't work either, he tells you the answer, leaves a "?" and asks about the next part. After two like that in a row, he suggests a break.
 
-So one idea never takes more than three answers.
-
-Saying the answer back word for word does not earn a tick.
+Reciting his explanation does not earn a tick, but a short answer that shows the idea does.
 
 ## Sarvam products
 
@@ -77,7 +76,7 @@ One model call checks the answer, and a separate one writes Chiku's line. The on
 The model only suggests marks. Code in [`lib/marking.ts`](lib/marking.ts) then decides:
 
 - **Every clear or partly clear mark needs a quote**, and the quote must really be in what the student said. If a tick's quote isn't, the model gets one more try, and then the idea stays open.
-- **Repeating Chiku's words, or the answer he read out, does not count.**
+- **Repeating Chiku's question, or reciting his explanation, does not count.**
 - **A mistaken idea is never clear.** The student gets a hint instead.
 - **A clear idea stays clear**, unless the student later says something wrong about it.
 - Language, accent and grammar are not part of any mark.

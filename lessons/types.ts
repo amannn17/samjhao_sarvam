@@ -3,16 +3,12 @@ export type Line = { show: string; speak: string };
 
 export type Icon = "person" | "bank" | "coin" | "clock" | "paper" | "cross";
 
-// A simple picture on a 320 by 200 page. Its parts are drawn in this order.
+// Parts of a simple picture, on a page 320 wide and 268 high. Drawn in this order.
 export type SketchPart = { red?: boolean } & (
   | { icon: Icon; x: number; y: number; label?: string }
   | { arrow: [fromX: number, fromY: number, toX: number, toY: number]; bend?: number }
   | { text: string; x: number; y: number }
 );
-export type Sketch = {
-  says: string; // the same picture in words, for screen readers
-  parts: SketchPart[];
-};
 
 export type Idea = {
   id: string;
@@ -24,9 +20,16 @@ export type Idea = {
   curious: string; // what Chiku wonders about. It must not contain the answer.
   asks: Line[]; // prepared questions, used if the live one breaks a rule
   hint: Line; // one direct clue, which doesn't give the answer
-  answer: Line; // Chiku explains this if the hint wasn't enough. Two or three short sentences.
-  sketch: Sketch; // he draws this while he explains
-  check: Line; // then he asks this, to see if they can use it. Not the same question again.
+
+  // If the hint isn't enough, Chiku explains the whole topic. Each idea is one step
+  // of it, and adds its own parts to the same drawing.
+  tell: Line; // one short sentence
+  sketch: SketchPart[];
+
+  // Then he asks about it.
+  check: Line; // a new situation, not the same words again
+  easy: Line; // if that didn't work: about this part of the drawing
+  answer: Line; // if that didn't either: the answer to his check question
 };
 
 // Everything about one topic. The conversation itself works the same way for

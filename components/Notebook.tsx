@@ -1,11 +1,11 @@
 // Chiku's notebook. Each idea gets its own page: his question with a "?", the
 // student's words under it in pencil, and blue ink with a tick once it is clear.
-// If he has to explain the answer, he draws it there, and then the page flips so
-// that his check question starts on a clean one. The last page has it all.
+// When he explains the topic, he draws it on a page of its own. Then the page flips,
+// so that his question starts on a clean one, and flips back if they need another
+// look. The last page has everything he understood.
 import { useEffect, useRef, useState } from "react";
-import type { Sketch as Drawing } from "@/lessons/types";
 import type { Mark, Memory } from "@/lib/memory";
-import { Sketch } from "./Sketch";
+import { Sketch, type Drawing } from "./Sketch";
 
 export type Pencil = { text: string; live: boolean }; // live: still speaking
 
@@ -23,9 +23,10 @@ type Props = {
 };
 
 /** The page he is on. A new one means that the old one flips over. */
-function pageOf({ notes, ended }: Props): string {
+function pageOf({ notes, ended, drawing }: Props): string {
+  if (drawing) return "drawing";
   if (ended) return "end";
-  return `${notes.now} ${notes.marks.find((m) => m.id === notes.now)?.help === 2 ? "check" : "ask"}`;
+  return `${notes.now} ${notes.question}`;
 }
 
 export function Notebook(props: Props) {
@@ -46,21 +47,20 @@ export function Notebook(props: Props) {
   return (
     <section className="notebook" aria-label="Chiku ki copy">
       {/* The old page comes first, so that it isn't redrawn. CSS puts it on top. */}
-      {old && old.page !== page && <Page key={old.page} {...old.props} flipping />}
-      <Page key={page} {...props} />
+      {old && old.page !== page && <Page key={old.page} {...old.props} flipping={props.drawing?.only == null} />}
+      <Page key={page} {...props} back={props.drawing?.only != null} />
     </section>
   );
 }
 
 const isClear = (m: Mark) => m.status === "clear";
 
-function Page({ topic, labels, notes, started, ended, pencil, drawing, flipping }: Props & { flipping?: boolean }) {
+function Page({ topic, labels, notes, started, ended, pencil, drawing, flipping, back }: Props & { flipping?: boolean; back?: boolean }) {
   const list = useRef<HTMLUListElement | null>(null);
   const clear = notes.marks.filter(isClear);
   // What was already clear is on an earlier page
   const [before] = useState(() => new Set(clear.map((m) => m.id)));
   const now = notes.marks.find((m) => m.id === notes.now)!;
-  const checking = now.help === 2;
 
   // Keep the newest words in view
   useEffect(() => {
@@ -85,12 +85,12 @@ function Page({ topic, labels, notes, started, ended, pencil, drawing, flipping 
   const rows = ended
     ? notes.page.map((id) => row(notes.marks.find((m) => m.id === id)!, labels[id]))
     : [
-        row(now, checking ? checkQuestion(notes) : labels[now.id]),
+        row(now, notes.question || labels[now.id]),
         ...clear.filter((m) => m !== now && !before.has(m.id)).map((m) => row(m, "")),
       ];
 
   return (
-    <div className={`page ${flipping ? "flipping" : ""}`} aria-hidden={flipping}>
+    <div className={`page ${flipping ? "flipping" : ""} ${back ? "back" : ""}`} aria-hidden={flipping}>
       <h2>
         {topic}
         {!ended && clear.length > 0 && (
@@ -101,7 +101,7 @@ function Page({ topic, labels, notes, started, ended, pencil, drawing, flipping 
           </span>
         )}
       </h2>
-      {started && (
+      {started && !drawing && (
         <ul ref={list}>
           {rows}
           {pencil?.text && !ended && (
@@ -112,14 +112,9 @@ function Page({ topic, labels, notes, started, ended, pencil, drawing, flipping 
           )}
         </ul>
       )}
-      {drawing && !checking && !ended && <Sketch drawing={drawing} />}
+      {drawing && <Sketch {...drawing} />}
     </div>
   );
-}
-
-/** What he asked right after explaining the answer. */
-function checkQuestion({ turns }: Memory): string {
-  return turns[turns.findLastIndex((t) => t.who === "answer") + 1]?.text ?? "";
 }
 
 const Tick = ({ className }: { className?: string }) => (

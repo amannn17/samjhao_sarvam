@@ -1,13 +1,19 @@
-// Draws one of the lesson's answers in Chiku's notebook, line by line, like a
-// child with a pen. The drawing itself comes from the lesson file.
-import type { Icon, Sketch as Drawing } from "@/lessons/types";
+// Chiku's drawing of the whole topic, line by line, like a child with a pen. Each
+// step of his explanation adds a part. The drawing itself is in the lesson file.
+import type { Icon, SketchPart } from "@/lessons/types";
 
 const BLUE = "#1c3fb0";
 const RED = "#d93a20";
 const EACH = 0.45; // seconds between one thing and the next
 
-/** How long the whole drawing takes, in milliseconds. */
-export const drawingTime = ({ parts }: Drawing) => (0.7 + parts.length * EACH) * 1000;
+/** How long one step takes to draw, in milliseconds. */
+export const drawingTime = (parts: SketchPart[]) => (0.5 + parts.length * EACH) * 1000;
+
+export type Drawing = {
+  steps: SketchPart[][];
+  upTo: number; // the last step that is on the page
+  only: number | null; // going back to one step: the others are faint
+};
 
 // Every icon is drawn around its own centre.
 const ICONS: Record<Icon, string> = {
@@ -30,37 +36,46 @@ function arrow([x1, y1, x2, y2]: [number, number, number, number], bend = 0): st
   return `M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2} M${head(0.5)} L${x2} ${y2} L${head(-0.5)}`;
 }
 
-export function Sketch({ drawing }: { drawing: Drawing }) {
+export function Sketch({ steps, upTo, only }: Drawing) {
   return (
-    <svg className="sketch" viewBox="0 0 320 200" role="img" aria-label={drawing.says}>
-      {drawing.parts.map((part, i) => {
-        const style = { animationDelay: `${0.2 + i * EACH}s` };
-        const colour = part.red ? RED : BLUE;
-        const line = {
-          className: "stroke",
-          pathLength: 1,
-          fill: "none",
-          stroke: colour,
-          strokeWidth: 3,
-          strokeLinecap: "round",
-          strokeLinejoin: "round",
-          style,
-        } as const;
-        const text = (words: string, x: number, y: number) => (
-          <text x={x} y={y} fill={colour} fontSize="17" textAnchor="middle" style={style}>
-            {words}
-          </text>
-        );
-        if ("arrow" in part) return <path key={i} d={arrow(part.arrow, part.bend)} {...line} />;
-        if ("text" in part) return <g key={i}>{text(part.text, part.x, part.y)}</g>;
-        return (
-          <g key={i}>
-            {/* One stroke after another, as a hand would */}
-            <path d={ICONS[part.icon]} transform={`translate(${part.x} ${part.y})`} {...line} />
-            {part.label && text(part.label, part.x, part.y + (LABEL_AT[part.icon] ?? 32))}
-          </g>
-        );
-      })}
+    // His words are in the speech bubble, so screen readers can skip the picture
+    <svg className="sketch" viewBox="0 0 320 268" aria-hidden="true">
+      {steps.slice(0, upTo + 1).map((parts, i) => (
+        // A step is drawn when it first appears
+        <g key={i} className={only === null ? "" : only === i ? "again" : "faint"}>
+          {parts.map((part, j) => (
+            <Part key={j} part={part} delay={0.1 + j * EACH} />
+          ))}
+        </g>
+      ))}
     </svg>
+  );
+}
+
+function Part({ part, delay }: { part: SketchPart; delay: number }) {
+  const style = { animationDelay: `${delay}s` };
+  const colour = part.red ? RED : BLUE;
+  const line = {
+    className: "stroke",
+    pathLength: 1,
+    fill: "none",
+    stroke: colour,
+    strokeWidth: 3,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    style,
+  } as const;
+  const text = (words: string, x: number, y: number) => (
+    <text x={x} y={y} fill={colour} fontSize="17" textAnchor="middle" style={style}>
+      {words}
+    </text>
+  );
+  if ("arrow" in part) return <path d={arrow(part.arrow, part.bend)} {...line} />;
+  if ("text" in part) return text(part.text, part.x, part.y);
+  return (
+    <>
+      <path d={ICONS[part.icon]} transform={`translate(${part.x} ${part.y})`} {...line} />
+      {part.label && text(part.label, part.x, part.y + (LABEL_AT[part.icon] ?? 32))}
+    </>
   );
 }

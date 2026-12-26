@@ -12,13 +12,16 @@ export type Mark = {
   quote: string; // the student's own words
   mistaken: boolean;
   asked: boolean; // he has asked about this idea
-  help: number; // 0 none, 1 the hint, 2 the answer
+  hinted: boolean; // he has given the hint
+  again: boolean; // he has gone back to this part of his explanation
   left: boolean; // left open, with a "?" in his notebook
 };
 export type Memory = {
   turns: Turn[];
   marks: Mark[]; // one for each idea, in lesson order
   now: string; // the idea he is on
+  explained: boolean; // he has explained the whole topic
+  question: string; // what stands beside the "?" now. Empty: the idea's own label.
   page: string[]; // ideas in his notebook, in the order they appeared
   offTopic: number; // off-topic answers in a row
   leftInRow: number; // ideas left open in a row
@@ -35,10 +38,13 @@ export function newMemory(lesson: Lesson): Memory {
       quote: "",
       mistaken: false,
       asked: false,
-      help: 0,
+      hinted: false,
+      again: false,
       left: false,
     })),
     now: lesson.ideas[0].id,
+    explained: false,
+    question: "",
     page: [lesson.ideas[0].id],
     offTopic: 0,
     leftInRow: 0,
@@ -74,11 +80,14 @@ export function readMemory(value: unknown, lesson: Lesson): Memory {
         quote: said ? said.slice(0, 300) : "",
         mistaken: !!said && m.mistaken === true,
         asked: m.asked === true,
-        help: count(m.help, 2),
+        hinted: m.hinted === true,
+        again: m.again === true,
         left: m.left === true,
       };
     }),
     now,
+    explained: v.explained === true,
+    question: typeof v.question === "string" ? v.question.slice(0, 300) : "",
     page: page.includes(now) ? page : [...page, now],
     offTopic: count(v.offTopic, 50),
     leftInRow: count(v.leftInRow, 50),
@@ -87,8 +96,8 @@ export function readMemory(value: unknown, lesson: Lesson): Memory {
 
 export const tooLong = (memory: Memory) => memory.turns.length >= MAX_TURNS - 5;
 
-/** What "Pata nahi" gets the student now, for the idea he is on. */
-export function helpLeft(memory: Memory): "hint" | "answer" | null {
-  const help = memory.marks.find((m) => m.id === memory.now)?.help ?? 0;
-  return help === 0 ? "hint" : help === 1 ? "answer" : null;
+/** What "Pata nahi" gets the student now. */
+export function helpLeft(memory: Memory): "hint" | "explain" | null {
+  if (memory.explained) return null;
+  return memory.marks.find((m) => m.id === memory.now)?.hinted ? "explain" : "hint";
 }

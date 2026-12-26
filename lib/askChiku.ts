@@ -1,29 +1,37 @@
 // Sends the student's answer and reads Chiku's reply as it is made: first that
 // an idea has become clear, then his line, then his voice in small pieces.
-import type { Sketch } from "../lessons/types";
+import type { SketchPart } from "../lessons/types";
 import type { Memory } from "./memory";
 import type { Kind } from "./turn";
 import { Sound } from "./sound";
 
 export type Understood = Pick<Memory, "marks" | "page">;
+/** Each step has its own voice. "part" is the piece of the drawing that goes with it. */
+export type Explanation = {
+  whole: boolean; // draw it all, step by step. Otherwise go back to one part of it.
+  steps: { text: string; part: number | null }[];
+  drawing: SketchPart[][];
+};
 export type Reply = {
   text: string;
   kind: Kind;
   hint: boolean;
-  answer: { intro: string; text: string; sketch: Sketch } | null; // explained before his line
+  explain: Explanation | null; // said and drawn before his line
   memory: Memory;
 };
 /** One line of the response. The server sends these in this order. */
 export type ReplyEvent =
   | { understood: Understood }
   | { reply: Reply }
-  | { voice: "answer" | "line"; part: string | null } // null: that voice is complete
+  | { voice: number | "line"; part: string | null } // a step's number, or his line. null: that voice is complete
   | { error: string };
 
-export type Spoken = { reply: Reply; line: Sound; answer: Sound };
+export type Spoken = { reply: Reply; line: Sound; steps: Sound[] };
 
 export async function askChiku(body: object, signal: AbortSignal, onUnderstood: (now: Understood) => void): Promise<Spoken> {
-  const voices = { line: new Sound(), answer: new Sound() };
+  const line = new Sound();
+  const steps: Sound[] = [];
+  const voiceOf = (which: number | "line") => (which === "line" ? line : (steps[which] ??= new Sound()));
   const timed = AbortSignal.any ? AbortSignal.any([signal, AbortSignal.timeout(60_000)]) : signal;
 
   let res: Response;
@@ -51,20 +59,22 @@ export async function askChiku(body: object, signal: AbortSignal, onUnderstood: 
         text += decoder.decode(value, { stream: true });
         const lines = text.split("\n");
         text = lines.pop()!;
-        for (const line of lines) {
-          const event = JSON.parse(line) as ReplyEvent;
+        for (const json of lines) {
+          const event = JSON.parse(json) as ReplyEvent;
           if ("understood" in event) onUnderstood(event.understood);
-          else if ("reply" in event) resolve({ reply: event.reply, ...voices });
+          else if ("reply" in event) {
+            event.reply.explain?.steps.forEach((_, i) => voiceOf(i));
+            resolve({ reply: event.reply, line, steps });
+          }
           else if ("error" in event) throw new Error(event.error);
-          else if (event.part === null) voices[event.voice].end();
-          else voices[event.voice].add(event.part);
+          else if (event.part === null) voiceOf(event.voice).end();
+          else voiceOf(event.voice).add(event.part);
         }
       }
       throw new Error("failed"); // only matters if his line never came
     };
     read().catch((e: Error) => {
-      voices.line.end();
-      voices.answer.end();
+      for (const voice of [line, ...steps]) voice.end();
       const known = /^[a-z_]+$/.test(e.message);
       reject(new Error(known ? e.message : navigator.onLine ? "failed" : "offline"));
     });
