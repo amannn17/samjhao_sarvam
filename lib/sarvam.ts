@@ -1,5 +1,6 @@
 // The only file that talks to Sarvam. It runs on the server, so the API key
 // never reaches the browser.
+import WebSocket from "ws";
 import { VOICE } from "./chiku.ts";
 
 const BASE = "https://api.sarvam.ai";
@@ -59,6 +60,29 @@ export async function transcribe(audio: Blob, language: string): Promise<string>
   form.append("language_code", language);
   const data = await call("/speech-to-text", form, 20_000);
   return typeof data?.transcript === "string" ? data.transcript.trim() : "";
+}
+
+/**
+ * Saaras, live: words come back while the student is still speaking, in Hindi
+ * script. The finished text comes in English letters, like the rest of the app.
+ * https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/realtime-streaming
+ */
+export function openLiveListening(language: string): WebSocket {
+  const key = process.env.SARVAM_API_KEY?.trim();
+  if (!key) throw new SarvamError("no_key", "SARVAM_API_KEY is not set");
+  const settings = new URLSearchParams({
+    model: "saaras:v4",
+    language_code: language,
+    mode: "translit",
+    stream_type: "fast",
+    endpointing: "manual",
+    encoding: "linear16",
+    sample_rate: "16000",
+  });
+  return new WebSocket(`${BASE.replace("https", "wss")}/speech-to-text-realtime/ws?${settings}`, {
+    headers: { "Api-Subscription-Key": key },
+    handshakeTimeout: 8_000,
+  });
 }
 
 export type Message = { role: "system" | "user" | "assistant"; content: string };

@@ -288,6 +288,19 @@ h1 {
   text-align: center;
 }
 
+/* The student's words while they speak. The newest lines stay in view. */
+.controls .caption.live {
+  height: 42px;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  overflow: hidden;
+}
+
+.controls .caption.live span {
+  flex: none;
+}
+
 /* The space stays, so nothing jumps when the button hides */
 .choice {
   min-height: 44px;

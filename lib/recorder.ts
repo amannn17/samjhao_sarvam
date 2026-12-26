@@ -1,3 +1,5 @@
+import { prepareLive } from "./live.ts";
+
 // Records from the mic and hands back a small WAV file. Nothing is saved.
 
 export const MAX_SECONDS = 25; // Sarvam accepts up to 30 seconds per request
@@ -25,6 +27,7 @@ export function wakeMeter() {
   try {
     ctx ??= new AudioContext();
     ctx.resume().catch(() => {});
+    prepareLive(ctx);
   } catch {
     // Without it there are no moving bars or automatic stop. Tapping still works.
   }
@@ -34,6 +37,7 @@ export async function startRecording(
   onDone: (result: Result) => void,
   onFading: (fading: boolean) => void,
   patience = SILENCE_MS,
+  onSound?: (ctx: AudioContext, source: AudioNode) => void, // for the live words
 ): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined")
     throw new DOMException("No microphone support", "NotSupportedError");
@@ -104,6 +108,7 @@ export async function startRecording(
     }
   };
   recorder.start();
+  if (ctx?.state === "running" && source) onSound?.(ctx, source);
 
   watcher = setInterval(
     watchForSilence(

@@ -5,6 +5,7 @@ import { Chiku, type Mouth, type Pose } from "./Chiku";
 import { MicButton } from "./MicButton";
 import { Notebook } from "./Notebook";
 import { Player } from "@/lib/player";
+import { startLive, type Live } from "@/lib/live";
 import type { Mark, Memory } from "@/lib/memory";
 import { MAX_SECONDS, PATIENCE_MS, startRecording, wakeMeter, type Recording } from "@/lib/recorder";
 
@@ -97,6 +98,8 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
   const [lastVoice, setLastVoice] = useState<string | null>(null); // for "Phir se suno"
 
   const [face, setFace] = useState<Pose | null>(null); // a reaction, over his usual pose
+  const [words, setWords] = useState(""); // what the student is saying, live
+  const [hurry, setHurry] = useState(false); // the recording is nearly full
   const [marks, setMarks] = useState<Mark[]>([]);
 
   const asked = useRef(opening); // Chiku's latest question
@@ -104,6 +107,7 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
   const sounds = useRef<Sounds>({ wow: null, thinking: [] });
   const handsFree = useRef(true); // the mic opens by itself, unless it had a problem
   const recording = useRef<Recording | null>(null);
+  const hangUp = useRef<(() => void) | null>(null); // stops the live words
   const player = useRef<Player | null>(null);
   const run = useRef(new AbortController()); // cancelled when the student starts over
   const bars = useRef<HTMLSpanElement | null>(null);
@@ -132,11 +136,12 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
     return player.current!.play(thinking[Math.floor(Math.random() * thinking.length)], setMouth);
   }
 
-  async function sendAudio(audio: Blob) {
+  async function sendAudio(audio: Blob, live: Live | null = null) {
     const { signal } = run.current;
-    const hum = startThinking("", true);
+    const hum = startThinking("", true); // the live words stay up until the finished ones come
     try {
-      const { transcript } = await post<{ transcript: string }>("/api/listen", audio, signal);
+      const transcript =
+        (await live?.finish()) ?? (await post<{ transcript: string }>("/api/listen", audio, signal)).transcript;
       if (signal.aborted) return;
       if (transcript) await getReply({ said: transcript }, hum);
       else fail("silent");
@@ -248,21 +253,29 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
 
   async function openMic(patience?: number) {
     const { signal } = run.current;
+    let live: Live | null = null;
     setRetry(null);
+    setWords("");
     setPhase("opening-mic");
     try {
       const rec = await startRecording(
         (result) => {
           recording.current = null;
+          if (signal.aborted || result.kind !== "audio") live?.cancel();
           if (signal.aborted) return;
-          if (result.kind === "audio") sendAudio(result.audio);
+          if (result.kind === "audio") sendAudio(result.audio, live);
           else fail(result.kind === "silent" ? "silent" : "not_started");
         },
         setFading,
         patience,
+        (ctx, source) => {
+          live = startLive(ctx, source, setWords);
+          hangUp.current = () => live?.cancel();
+        },
       );
       if (signal.aborted) {
         rec.cancel();
+        hangUp.current?.();
         return;
       }
       recording.current = rec;
@@ -280,6 +293,8 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
   function dropRecording() {
     recording.current?.cancel();
     recording.current = null;
+    hangUp.current?.();
+    setWords("");
   }
 
   async function sayAgain(voice: string) {
@@ -316,11 +331,12 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
       if (still || !bars.current || !recording.current) return;
       bars.current.style.transform = `scaleY(${0.35 + 0.65 * recording.current.level()})`;
     }, 80);
-    const warning = setTimeout(() => setCaption("Bas 5 second aur."), (MAX_SECONDS - 5) * 1000);
+    const warning = setTimeout(() => setHurry(true), (MAX_SECONDS - 5) * 1000);
     return () => {
       clearInterval(meter);
       clearTimeout(warning);
       setFading(false);
+      setHurry(false);
     };
   }, [phase]);
 
@@ -333,6 +349,9 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
     return leave;
   }, []);
 
+  // The live words show until the finished ones, in English letters, replace them.
+  const live = words && (phase === "listening" || (phase === "thinking" && !caption));
+
   const poses: Partial<Record<Phase, Pose>> = { listening: "listen", thinking: "think", speaking: "speak", done: "grin" };
 
   const micLabel: Record<Phase, string> = {
@@ -340,7 +359,7 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
     greeting: "Chiku aa raha hai",
     ready: "Tap karke samjhao",
     "opening-mic": "Mic khul raha hai",
-    listening: fading ? "Bas? Bhej raha hoon…" : "Ho gaya? Tap karo",
+    listening: fading ? "Bas? Bhej raha hoon…" : hurry ? "Bas 5 second aur…" : "Ho gaya? Tap karo",
     thinking: "Chiku soch raha hai",
     reacting: "Chiku likh raha hai",
     speaking: "Chiku bol raha hai",
@@ -369,9 +388,16 @@ export function TalkScreen({ title, opening, ideas }: { title: string; opening: 
       <Notebook lines={ideas} marks={marks} />
 
       <div className="controls">
-        <p className="caption" role="status">
-          {caption}
-        </p>
+        {live ? (
+          // Newest words stay in view. Screen readers wait for the finished text.
+          <p className="caption live" lang="hi" aria-hidden="true">
+            <span>{words}</span>
+          </p>
+        ) : (
+          <p className="caption" role="status">
+            {caption}
+          </p>
+        )}
         <div className="choice">
           {phase === "ready" && retry && (
             <button

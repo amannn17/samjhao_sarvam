@@ -26,7 +26,7 @@ One lesson, fixed deposit, as a full spoken conversation.
 
 1. Tap "Shuru karo" and Chiku asks his first question aloud.
 2. When he finishes speaking, the mic opens by itself. The first time, your browser asks if it may use it.
-3. Explain in Hindi, English or a mix. The mic stops after 3 seconds of silence, or when you tap it.
+3. Explain in Hindi, English or a mix. Your words appear while you speak, with Hindi in its own script, and change to English letters when you finish. The mic stops after 3 seconds of silence, or when you tap it.
 4. Chiku reacts to what you said and asks up to four follow-ups, one at a time. He remembers the whole chat, so he can bring back an example you gave earlier.
 5. When an idea becomes clear he goes "Ohhh!" and writes it in his notebook, **in your own words**. Blue ink and a tick means clear. Grey and a squiggle means he half gets it.
 
@@ -45,7 +45,8 @@ An example we wrote, to show the idea:
 
 | Product | What it does here | Where |
 |---|---|---|
-| Saaras (`saaras:v4`) | Turns the student's speech into text, with Hindi written in English letters | `transcribe` in [`lib/sarvam.ts`](lib/sarvam.ts) |
+| Saaras (`saaras:v4`), live | Shows the student's words while they speak, then gives the finished text | `openLiveListening` in [`lib/sarvam.ts`](lib/sarvam.ts), passed on by [`lib/relay.ts`](lib/relay.ts) |
+| Saaras (`saaras:v4`), full recording | The backup, if the live line isn't available or drops | `transcribe` in [`lib/sarvam.ts`](lib/sarvam.ts) |
 | Sarvam-105B (`sarvam-105b`) | Checks which ideas the student has explained | [`lib/marking.ts`](lib/marking.ts) |
 | Sarvam-105B for conversations (`sarvam-105b-conversations`) | Writes Chiku's next line. It is the same model, tuned for live talk. If it isn't available, `sarvam-105b` takes over | prompt in [`lib/chiku.ts`](lib/chiku.ts), both called from `chat` in [`lib/sarvam.ts`](lib/sarvam.ts) |
 | Bulbul (`bulbul:v4-flash`) | Speaks as Chiku, including his short "Hmm…" while he thinks | `speak` in [`lib/sarvam.ts`](lib/sarvam.ts) |
@@ -80,6 +81,7 @@ These are simple word checks, so they catch the common slips and not every possi
 | The student is still thinking | The mic waits 7 seconds when it opened by itself, then switches off. Nothing is sent, and there is no error: "Aaram se socho. Ready ho toh tap karo." |
 | Nothing understood | A nudge to move closer and try again |
 | Background noise, such as a fan | The mic learns how loud the room is, so steady noise is less likely to count as speech |
+| The live words stop or never start | The student just keeps talking. The whole recording is sent at the end instead |
 | Internet drops, or a reply fails | "Phir se bhejo" sends the same answer again, with no need to repeat it |
 | Chiku's voice fails, or the browser blocks sound | His question is still on screen, and "Phir se suno" plays it if the sound was blocked |
 | A long answer | Recording stops at 25 seconds, with a warning 5 seconds before |
@@ -95,7 +97,9 @@ cp .env.example .env.local   # then add your key to .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. Checks: `npm test`, `npm run typecheck` and `npm run build`.
+Open http://localhost:3000. The live words need Vercel's connection: use `npx vercel dev` to see them on your computer. With `npm run dev`, everything else works and your words appear after you finish.
+
+Checks: `npm test`, `npm run typecheck` and `npm run build`.
 
 To change what Chiku says, edit [`lessons/fixed-deposit.ts`](lessons/fixed-deposit.ts). To change his voice, edit `VOICE` in [`lib/chiku.ts`](lib/chiku.ts).
 
@@ -104,6 +108,7 @@ To change what Chiku says, edit [`lessons/fixed-deposit.ts`](lessons/fixed-depos
 - **Never hold a button.** Holding a button through a long explanation is tiring, and easy to let go of by accident.
 - **The mic invites, and never rushes.** It opens when it is your turn, and waits quietly if you are not ready. Before it stops, it warns you for a second, and speaking again cancels that.
 - **Hands-free, like a real chat.** You tap once to start. After that you and Chiku take turns, and a blue edge shows whenever the mic is on.
+- **Your words appear as you speak.** You can see that you are being heard. The API key stays on the server: the sound passes through it on the way to Sarvam.
 - **A "Hmm…" fills the wait.** Chiku thinks aloud, so a slow reply feels like thinking and not like a broken app.
 - **"Pata nahi" is always there on the student's turn.** Not knowing is a normal place to start, not an error.
 - **Chiku's hair shows his mood.** It curls into a "?" when he is curious and winds into a coil when he thinks. It shoots up into a "!" when he gets it.

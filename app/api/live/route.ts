@@ -1,0 +1,18 @@
+import { upgradeWebSocket } from "@vercel/functions";
+import { fixedDeposit } from "@/lessons/fixed-deposit";
+import { fromOurPage } from "@/lib/http";
+import { relay } from "@/lib/relay";
+import { openLiveListening } from "@/lib/sarvam";
+
+export const maxDuration = 60;
+
+/** Live words while the student speaks. This needs Vercel; elsewhere the app works without it. */
+export async function GET(req: Request) {
+  if (!fromOurPage(req)) return Response.json({ error: "forbidden" }, { status: 403 });
+  try {
+    return await upgradeWebSocket((student) => relay(student, openLiveListening(fixedDeposit.language)));
+  } catch (e) {
+    console.error("Live words are off:", e instanceof Error ? e.message : "");
+    return Response.json({ error: "failed" }, { status: 501 });
+  }
+}
