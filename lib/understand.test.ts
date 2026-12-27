@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lessons } from "../lessons/index.ts";
-import { OPEN_TOPICS, topicsFor } from "../lessons/syllabus.ts";
+import { TOPICS, topicsFor } from "../lessons/syllabus.ts";
 import { hearClass, hearLanguage, hearSubject, hearTopic, needsHelp, soundsLow } from "./understand.ts";
 
 const each = <T>(hear: (said: string) => T, answers: [string, T][]) => {
@@ -81,18 +81,22 @@ test("the subject", () =>
     ["Sanskrit", null],
   ]));
 
-test("the topic, but only one that has a lesson", () => {
-  const topics = topicsFor(7, "Social Science");
-  const name = (said: string) => hearTopic(said, topics)?.lesson?.name ?? null;
+test("the topic, whatever the class", () => {
+  const topics = topicsFor("Social Science").map((t) => t.topic);
+  const name = (said: string) => hearTopic(said, topics)?.lesson.name ?? null;
   each(name, [
     ["FD wala topic", "fixed-deposit"],
     ["F.D.", "fixed-deposit"],
     ["fixed deposit", "fixed-deposit"],
     ["pehla wala", "fixed-deposit"],
-    ["doosra", null],
+    ["doosra", "water-cycle"],
+    ["paani wala", "water-cycle"],
+    ["fractions", "fractions"],
     ["India, a home to many", null],
   ]);
-  assert.equal(hearTopic("paani wala", topicsFor(6, "Science"))?.lesson?.name, "water-cycle");
+  // The chosen subject comes first, and nothing is left out
+  assert.equal(topicsFor("Maths")[0].topic.lesson.name, "fractions");
+  assert.equal(topicsFor("Hindi").length, TOPICS.length);
 });
 
 test("how they feel", () => {
@@ -102,9 +106,9 @@ test("how they feel", () => {
   for (const said of ["Mast hoon", "Main theek hoon", "Mar gaya garmi se"]) assert.ok(!needsHelp(said), said);
 });
 
-test("every open topic has its lesson in every language", () => {
+test("every topic has its lesson in every language", () => {
   for (const all of Object.values(lessons)) {
-    for (const { topic } of OPEN_TOPICS) assert.ok(all[topic.lesson!.name]);
-    assert.equal(Object.keys(all).length, OPEN_TOPICS.length);
+    for (const { topic } of TOPICS) assert.ok(all[topic.lesson.name]);
+    assert.equal(Object.keys(all).length, TOPICS.length);
   }
 });

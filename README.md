@@ -32,7 +32,7 @@ Three lessons, fixed deposit, the water cycle and fractions, each a full spoken 
 
 1. Tap "Shuru karo". Chiku says hello, then asks for your language, class and subject, one at a time. When he finishes speaking, the mic opens by itself. The first time, your browser asks if it may use it.
 2. Each answer is written on the cover of his notebook. A pencil beside it lets you change it, and you can always tap an answer instead of saying it.
-3. The notebook opens to the topics for your class and subject. Say one or tap it. Topics without a lesson say "Jaldi aa raha hai".
+3. The notebook opens to all the topics, with your subject first. Say one or tap it. There are only three lessons so far, so every class sees all of them.
 4. Next time, he goes straight to the topics. Your language, class and subject are remembered on your phone.
 
 **Then you teach him**
@@ -86,7 +86,7 @@ A lesson never places its drawing by hand. It picks a layout and says which icon
 
 Hinglish and English are written by us. Marathi, Bengali, Gujarati, Punjabi, Tamil, Telugu, Kannada, Malayalam and Odia are translated by Sarvam's Mayura, so every lesson opens in all of them without anyone writing it again.
 
-<img src="docs/languages.png" alt="Chiku asks which language to talk in. Nine of the eleven choices have a New tag" width="240">
+<img src="docs/languages.png" alt="Chiku asks which language to talk in" width="240">
 
 1. **It switches at once.** We wrote the notebook cover, the subjects and the main buttons in every language ([`lib/covers.ts`](lib/covers.ts)). They are there the moment a language is tapped, and Chiku says "one minute" in it while the rest arrives. On the next visit the app opens in that language.
 2. **Translated once, then saved.** Mayura translated Chiku's English lines, the buttons and the three lessons, and the result is in [`translations`](translations), one file for each language. So a language opens without waiting, and costs nothing to translate. We corrected some lines there by hand, where the meaning was wrong.
@@ -98,7 +98,7 @@ Hinglish and English are written by us. Marathi, Bengali, Gujarati, Punjabi, Tam
 
 When a student goes off topic in a translated language, Chiku uses a prepared line, because our checks on a new one only know Hinglish and English.
 
-**No fluent speaker has checked these nine languages yet**, so each has a "New" tag. A line may sound stiff, and a translated hint could say more than it should. The fairness test below was done in Hinglish only. To hide a language, take its line out of [`lib/languages.ts`](lib/languages.ts).
+**No fluent speaker has checked these nine languages yet.** A line may sound stiff, and a translated hint could say more than it should. The fairness test below was done in Hinglish only. To hide a language, take its line out of [`lib/languages.ts`](lib/languages.ts).
 
 ## Sarvam products
 
@@ -193,7 +193,7 @@ These are simple word checks, so they catch the common slips and not every possi
 | Mic is blocked, missing, busy or not supported | A different fix for each, in simple Hinglish |
 | The student is still thinking | The mic waits 7 seconds when it opened by itself, then switches off. Nothing is sent, and there is no error: "Aaram se socho. Ready ho toh tap karo." |
 | Nothing understood | A nudge to move closer and try again |
-| Background noise, such as a fan | The mic learns how loud the room is, so steady noise is less likely to count as speech |
+| Background noise, such as a fan or traffic | The mic compares each moment with the quietest ones around it, in the pitch range of speech, so a voice has to stand out from the room. If the room is too loud to tell, Chiku asks the student to hold the phone close and tap when done. Other people talking nearby can still be taken for the student |
 | The student jokes or goes off topic | Chiku giggles and slides back to his question. It doesn't use up a hint. After three in a row, he suggests a break |
 | The live words stop or never start | The student just keeps talking. The whole recording is sent at the end anyway |
 | Internet drops, or a reply fails | "Phir se bhejo" sends the same answer again, with no need to repeat it |
@@ -217,7 +217,7 @@ Open http://localhost:3000. Each lesson also has its own link, such as `/water-c
 
 Checks: `npm test`, `npm run typecheck` and `npm run build`.
 
-To change what Chiku says about the topic, edit its file in [`lessons`](lessons). To add a topic, write a file like those, with its English words in [`lessons/english.ts`](lessons/english.ts), which the other languages are translated from. Then list it in [`lessons/index.ts`](lessons/index.ts), where its name becomes its link, and in [`lessons/syllabus.ts`](lessons/syllabus.ts), which holds the topics for each class. What he says in every lesson is in [`lib/lines.ts`](lib/lines.ts), and on the home screen in [`lib/homeLines.ts`](lib/homeLines.ts). To change his voice, edit `VOICES` in [`lib/chiku.ts`](lib/chiku.ts).
+To change what Chiku says about the topic, edit its file in [`lessons`](lessons). To add a topic, write a file like those, with its English words in [`lessons/english.ts`](lessons/english.ts), which the other languages are translated from. Then list it in [`lessons/index.ts`](lessons/index.ts), where its name becomes its link, and in [`lessons/syllabus.ts`](lessons/syllabus.ts), which holds the topics on the home screen. What he says in every lesson is in [`lib/lines.ts`](lib/lines.ts), and on the home screen in [`lib/homeLines.ts`](lib/homeLines.ts). To change his voice, edit `VOICES` in [`lib/chiku.ts`](lib/chiku.ts).
 
 ## Design decisions
 

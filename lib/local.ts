@@ -3,7 +3,7 @@
 // A line that isn't there yet is translated live by Sarvam and kept, so that a new lesson works
 // in every language before anyone has saved its lines.
 import { lessons } from "../lessons/index.ts";
-import { OPEN_TOPICS } from "../lessons/syllabus.ts";
+import { TOPICS } from "../lessons/syllabus.ts";
 import type { Lesson, Line } from "../lessons/types.ts";
 import { SAVED } from "../translations/index.ts";
 import { SAFETY } from "./chiku.ts";
@@ -185,7 +185,7 @@ async function wordsIn(language: Language): Promise<Words> {
 
 async function questionsIn(language: Language): Promise<Record<string, string>> {
   const written = isWritten(language) ? language : "en-IN";
-  const ours = Object.fromEntries(OPEN_TOPICS.map(({ topic }) => [topic.lesson!.name, topic.lesson!.question[written]]));
+  const ours = Object.fromEntries(TOPICS.map(({ topic }) => [topic.lesson.name, topic.lesson.question[written]]));
   if (isWritten(language)) return ours;
   return once(`${language} questions`, () => translateObject(asSources(ours), language, live(language)));
 }

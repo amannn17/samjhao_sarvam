@@ -1006,13 +1006,6 @@ span.sign {
   font-weight: 700;
 }
 
-.none {
-  padding: 4px 16px 8px 62px;
-  font-size: 16px;
-  line-height: 1.3;
-  font-weight: 500;
-}
-
 .topics ul {
   list-style: none;
 }
@@ -1022,8 +1015,7 @@ span.sign {
   border-top: 1px solid var(--rule);
 }
 
-.topics li button,
-.topics .soon {
+.topics li button {
   width: 100%;
   min-height: 58px;
   padding: 6px 16px 6px 62px;
@@ -1038,11 +1030,6 @@ span.sign {
 .topics li button:active,
 .topics li button.picked {
   background: #dce6ff;
-}
-
-.topics .soon {
-  border-top-width: 1px;
-  color: #5a5f78;
 }
 
 .topics b {
@@ -1160,18 +1147,6 @@ span.sign {
 }
 
 /* On languages that Sarvam translates, and that no speaker has checked yet */
-.choices small {
-  position: absolute;
-  top: -10px;
-  right: 6px;
-  padding: 0 6px;
-  border-radius: 8px;
-  background: var(--yellow);
-  color: var(--navy);
-  font-size: 12px;
-  line-height: 1.35;
-}
-
 .choices button[aria-pressed="true"] {
   background: var(--blue);
   color: #fff;
@@ -1239,11 +1214,7 @@ span.sign {
   .home .topics button b {
     font-size: 19px;
   }
-  .home .topics .soon b {
-    font-size: 16px;
-  }
-  .home .topics li button,
-  .home .topics .soon {
+  .home .topics li button {
     min-height: 48px;
     padding-top: 2px;
     padding-bottom: 2px;

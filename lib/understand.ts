@@ -90,12 +90,12 @@ export function hearSubject(said: string): Subject | null {
 const FIRST = /\b(pehl[aie]|pahl[aie]|first|number (1|one|ek))\b|पहला|पहली/;
 const SECOND = /\b(d(oo|u)sr[aie]|second|number (2|two|do))\b|दूसरा|दूसरी/;
 
-/** Which of the topics on the page they mean. Only those with a lesson count. */
+/** Which of the topics on the page they mean. */
 export function hearTopic<T extends Topic>(said: string, topics: T[]): T | null {
   const text = plain(said);
-  const byName = last(text, topics.flatMap((t): [RegExp, T][] => (t.lesson ? [[t.lesson.heard, t]] : [])));
+  const byName = last(text, topics.flatMap((t): [RegExp, T][] => [[t.lesson.heard, t]]));
   const byPlace = FIRST.test(text) ? topics[0] : SECOND.test(text) ? topics[1] : null;
-  return byName ?? (byPlace?.lesson ? byPlace : null);
+  return byName ?? byPlace ?? null;
 }
 
 /** "How are you?" got a sad or tired answer, so "Main bhi mast!" would be wrong. */

@@ -1,9 +1,9 @@
-// The topics on the home screen, by class and subject. Chapter names were checked on
+// The topics on the home screen. Every student sees all of them, whatever their class, because
+// there are only a few so far. We still note where each belongs. Chapter names were checked on
 // 26 December 2026 against NCERT's own PDFs:
 // - Class 7 Social Science, Exploring Society Part 2: https://ncert.nic.in/textbook/pdf/gees2ps.pdf
 // - Class 6 Science, Curiosity: https://ncert.nic.in/textbook/pdf/fecu1ps.pdf
 // - Class 6 Maths, Ganita Prakash: https://ncert.nic.in/textbook/pdf/fegp1ps.pdf (27 December)
-// A topic opens once it has a lesson. The others say that they are coming soon.
 import type { Icon } from "../lib/icons.ts";
 import type { Written } from "../lib/languages.ts";
 
@@ -13,7 +13,7 @@ export type Subject = (typeof SUBJECTS)[number];
 
 export type Topic = {
   chapter: string;
-  lesson?: {
+  lesson: {
     name: string; // as in lessons/index.ts
     question: Record<Written, string>;
     sticker: Icon; // what Chiku sticks beside it once he understands
@@ -35,8 +35,6 @@ export const SYLLABUS: { cls: number; subject: Subject; topics: Topic[] }[] = [
           heard: /\b(f ?d|ef ?di|fix(ed)?|deposit|banks?|finance|pais[ae]|money)\b|एफ ?डी|बैंक|बँक|पैस|ব্যাংক|ব্যাঙ্ক|টাকা|બેંક|પૈસ|ਬੈਂਕ|ਪੈਸ|வங்கி|பேங்க்|பணம்|బ్యాంక|డబ్బు|ಬ್ಯಾಂಕ|ಹಣ|ബാങ്ക|പണം|ବ୍ୟାଙ୍କ|ଟଙ୍କା/,
         },
       },
-      { chapter: "India, a Home to Many" },
-      { chapter: "The State, the Government, and You" },
     ],
   },
   {
@@ -52,8 +50,6 @@ export const SYLLABUS: { cls: number; subject: Subject; topics: Topic[] }[] = [
           heard: /\b(water|cycle|pa+ni|ba+rish|rain|ba+dal|clouds?)\b|पानी|पाणी|बारिश|पाऊस|वाटर|वॉटर|জল|পানি|বৃষ্টি|પાણી|વરસાદ|ਪਾਣੀ|ਮੀਂਹ|தண்ணீர்|நீர்|மழை|నీ(రు|ళ్|టి)|వర్షం|ನೀರ|ಮಳೆ|വെള്ള|മഴ|ପାଣି|ବର୍ଷା/,
         },
       },
-      { chapter: "Exploring Magnets" },
-      { chapter: "Temperature and its Measurement" },
     ],
   },
   {
@@ -69,18 +65,14 @@ export const SYLLABUS: { cls: number; subject: Subject; topics: Topic[] }[] = [
           heard: /\b(fra(c|k)(tion|shan)s?|bhinn?|roti|pizza|half|a+dh[aei])\b|फ्र[ैेॅ]क्शन|भिन्न|अपूर्णांक|रोटी|ভগ্নাংশ|ফ্র্যাকশন|અપૂર્ણાંક|ફ્રેક્શન|ਭਿੰਨ|ਫਰੈਕਸ਼ਨ|பின்ன|భిన్న|ಭಿನ್ನ|ഭിന്ന|ଭଗ୍ନାଂଶ/,
         },
       },
-      { chapter: "Lines and Angles" },
-      { chapter: "Symmetry" },
     ],
   },
 ];
 
-export const topicsFor = (cls?: number, subject?: Subject): Topic[] =>
-  SYLLABUS.find((s) => s.cls === cls && s.subject === subject)?.topics ?? [];
+/** Every topic, with where it belongs. */
+export const TOPICS = SYLLABUS.flatMap(({ cls, subject, topics }) => topics.map((topic) => ({ cls, subject, topic })));
 
-/** Every topic that has a lesson, with where it belongs. */
-export const OPEN_TOPICS = SYLLABUS.flatMap(({ cls, subject, topics }) =>
-  topics.filter((t) => t.lesson).map((topic) => ({ cls, subject, topic })),
-);
+/** All of them, with the chosen subject first. */
+export const topicsFor = (subject?: Subject) => [...TOPICS].sort((a, b) => Number(b.subject === subject) - Number(a.subject === subject));
 
-export const stickerFor = (lesson: string): Icon | undefined => OPEN_TOPICS.find((t) => t.topic.lesson!.name === lesson)?.topic.lesson!.sticker;
+export const stickerFor = (lesson: string): Icon | undefined => TOPICS.find((t) => t.topic.lesson.name === lesson)?.topic.lesson.sticker;

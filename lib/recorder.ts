@@ -9,12 +9,15 @@ export const MAX_SECONDS = 25; // Sarvam accepts up to 30 seconds per request
 export const SILENCE_MS = 2000;
 // When the mic opens by itself, they get longer to start talking.
 export const PATIENCE_MS = 7000;
+// In a loud room the mic can miss a quiet voice, so it stays open longer and they can tap.
+const NOISY_PATIENCE_MS = 15000;
+const NOISY = 0.03; // a room this loud, from 0 to 1, can drown out a voice
 const WARN_MS = 900; // the "about to send" cue shows for this long before that
 
 export type Result =
   | { kind: "audio"; audio: Blob }
   | { kind: "silent" } // stopped by hand, but nothing was heard
-  | { kind: "notStarted" }; // the student hasn't said anything yet
+  | { kind: "notStarted"; noisy: boolean }; // the student hasn't said anything yet, or the room drowned it out
 
 export type Recording = { stop: () => void; cancel: () => void; level: () => number };
 
@@ -52,6 +55,7 @@ export async function startRecording(
   onFading: (fading: boolean, soFar: () => Promise<Blob | null>) => void,
   patience = SILENCE_MS,
   onSound?: (ctx: AudioContext, source: AudioNode) => void, // for the live words
+  onNoisy?: () => void, // the room is loud, and no voice stands out yet
 ): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined")
     throw new DOMException("No microphone support", "NotSupportedError");
@@ -84,7 +88,11 @@ export async function startRecording(
       source = ctx.createMediaStreamSource(stream);
       analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
-      source.connect(analyser);
+      // Only measure where speech is. Fans and traffic are mostly lower, and hiss is higher.
+      // The recording itself is not changed.
+      const low = new BiquadFilterNode(ctx, { type: "highpass", frequency: 180 });
+      const high = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 3400 });
+      source.connect(low).connect(high).connect(analyser);
     }
   } catch {
     analyser = null; // no automatic stop, but tapping still works
@@ -116,12 +124,13 @@ export async function startRecording(
   };
 
   let ending: "send" | "cancel" | "notStarted" = "send";
+  let noisy = false;
   const timer = setTimeout(stop, MAX_SECONDS * 1000);
   recorder.onstop = async () => {
     clearTimeout(timer);
     release();
     if (ending === "cancel") return;
-    if (ending === "notStarted") return onDone({ kind: "notStarted" });
+    if (ending === "notStarted") return onDone({ kind: "notStarted", noisy });
     const original = new Blob(chunks, { type: recorder.mimeType });
     try {
       const { wav, peak } = await toWav(original);
@@ -143,6 +152,10 @@ export async function startRecording(
           if (!spoke) ending = "notStarted";
           stop();
         },
+        onNoisy: () => {
+          noisy = true;
+          onNoisy?.();
+        },
       },
       patience,
     ),
@@ -160,22 +173,32 @@ export async function startRecording(
 }
 
 /**
- * Returns a function to call every 100 ms. It learns how noisy the room is, so
- * a fan isn't mistaken for a voice.
+ * Returns a function to call every 100 ms. It compares each moment with the quietest ones
+ * before and after it: a room makes a steady sound, but a voice rises and falls. So a voice has to stand
+ * out from the room, however loud the room is.
  */
 export function watchForSilence(
   loudness: () => number,
-  on: { onFading: (fading: boolean) => void; onQuiet: (spoke: boolean) => void },
+  on: { onFading: (fading: boolean) => void; onQuiet: (spoke: boolean) => void; onNoisy?: () => void },
   patience = SILENCE_MS, // how long to wait for the first word
   now: () => number = () => performance.now(),
 ) {
   const started = now();
-  let lastVoice = started;
-  let voiceChecks = 0;
-  let room = 0.01; // background noise: drops at once, rises slowly
+  const heard: { t: number; level: number }[] = [];
   let micWorks = false;
+  let ready = started; // when the mic began to work
+  let noisy = false;
   let fading = false;
   let done = false;
+
+  /** Nearly the quietest of some moments. */
+  const calm = (from: number, to: number) => {
+    const levels = heard.slice(Math.max(0, from), to).map((h) => h.level).sort((a, b) => a - b);
+    return levels[Math.floor(levels.length / 10)];
+  };
+  /** How loud the room is at one moment. Looking both ways, a fan that has just started is still the room. */
+  const roomAt = (i: number) => Math.max(calm(i - 30, i + 1), heard.length - i >= 8 ? calm(i, i + 15) : 0);
+  const isVoice = (i: number) => heard[i].level > Math.max(0.012, roomAt(i) * 2.5);
 
   return () => {
     if (done) return;
@@ -184,22 +207,25 @@ export function watchForSilence(
     // Some phones report exact zero while the mic warms up. Never stop on that.
     if (level > 0) micWorks = true;
     if (!micWorks) {
-      lastVoice = t;
+      ready = t;
       return;
     }
     if (t - started < 300) return; // skip the sound of the tap itself
+    heard.push({ t, level });
 
-    if (level > 0) room = Math.min(level, room * 1.02);
-    if (level > Math.min(0.04, Math.max(0.012, room * 2.5))) {
-      voiceChecks++;
-      lastVoice = t;
+    // Look at every moment again, because what came after it shows whether it was only the room
+    const voices = heard.filter((_, i) => isVoice(i));
+    // About a third of a second of sound within one second, so not a cough or a click
+    const spoke = voices.some((v, i) => i >= 2 && v.t - voices[i - 2].t <= 1000);
+    const quiet = t - (voices.at(-1)?.t ?? ready);
+
+    if (!spoke && !noisy && t - ready >= 2000 && roomAt(heard.length - 1) > NOISY) {
+      noisy = true;
+      on.onNoisy?.();
     }
-    const spoke = voiceChecks >= 3; // about a third of a second, so not a cough or a click
-    const quiet = t - lastVoice;
-
     const shouldFade = spoke && quiet >= SILENCE_MS - WARN_MS;
     if (shouldFade !== fading) on.onFading((fading = shouldFade));
-    if (quiet >= (spoke ? SILENCE_MS : patience)) {
+    if (quiet >= (spoke ? SILENCE_MS : noisy ? NOISY_PATIENCE_MS : patience)) {
       done = true;
       on.onQuiet(spoke);
     }

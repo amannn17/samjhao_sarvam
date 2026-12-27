@@ -376,7 +376,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
           if (signal.aborted || result.kind !== "audio") live?.cancel();
           if (signal.aborted) return;
           if (result.kind === "audio") sendAudio(result.audio, live, head?.text);
-          else fail(result.kind === "silent" ? "silent" : "not_started");
+          else fail(result.kind === "silent" ? "silent" : result.noisy ? "noisy" : "not_started");
         },
         (now, soFar) => {
           setFading(now);
@@ -389,6 +389,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
           live = startLive(about, ctx, source, (text) => setPencil({ text, live: true }));
           hangUp.current = () => live?.cancel();
         },
+        () => !signal.aborted && setCaption(words.problems.noisy),
       );
       if (signal.aborted) {
         rec.cancel();
@@ -568,7 +569,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
 
         <div className="controls">
           <p className="caption" role="status">
-            {caption && phase !== "listening" && <span>{caption}</span>}
+            {caption && (phase !== "listening" || caption === words.problems.noisy) && <span>{caption}</span>}
             {pencil && !pencil.live && <span className="unseen">{pencil.text}</span>}
           </p>
           <div className="buttons">

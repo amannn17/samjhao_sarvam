@@ -11,6 +11,7 @@ function listen(parts: [number, number][], room = 0.004, patience = SILENCE_MS) 
     () => level,
     {
       onFading: (f) => events.push(f ? "fading" : "back"),
+      onNoisy: () => events.push("noisy"),
       onQuiet: (spoke) => events.push(`${spoke ? "send" : "notStarted"} at ${(t / 1000).toFixed(1)}`),
     },
     patience,
@@ -66,4 +67,48 @@ test("a steady fan does not keep the mic open", () => {
 
 test("a mic that only reports zero is left alone", () => {
   assert.deepEqual(listen([[10, 0]]), []);
+});
+
+/** A room whose noise goes up and down by a third, and a voice on top of it that does so far more. */
+function inNoise(room: number, voice: number, from: number, to: number, until = 26) {
+  let t = 0;
+  let level = 0;
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const events: string[] = [];
+  const tick = watchForSilence(
+    () => level,
+    { onFading: () => {}, onNoisy: () => events.push("noisy"), onQuiet: (spoke) => events.push(`${spoke ? "send" : "notStarted"} at ${(t / 1000).toFixed(1)}`) },
+    7000,
+    () => t,
+  );
+  for (let i = 0; i < until * 10; i++) {
+    t += 100;
+    const speaking = t > from * 1000 && t <= to * 1000 && i % 4 !== 3;
+    level = Math.hypot(room * (0.67 + 0.66 * random()), speaking ? voice * (0.6 + 0.8 * random()) : 0);
+    tick();
+  }
+  return events;
+}
+const sentAt = (events: string[]) => Number(events.at(-1)!.match(/^send at (.+)/)?.[1]);
+
+test("in any room, noise alone is not an answer, and the mic closes after the voice ends", () => {
+  for (const room of [0.01, 0.02, 0.03, 0.045, 0.06]) {
+    assert.match(inNoise(room, 0, 0, 0).at(-1)!, /^notStarted/, `only noise, ${room}`);
+    const at = sentAt(inNoise(room, 0.2, 1, 6));
+    assert.ok(at >= 7.5 && at <= 8.5, `voice until 6 s, room ${room}: sent at ${at}`);
+  }
+});
+
+test("a loud room gets a tip and more time, a quiet one doesn't", () => {
+  assert.deepEqual(inNoise(0.06, 0, 0, 0), ["noisy", "notStarted at 15.0"]);
+  assert.deepEqual(inNoise(0.01, 0, 0, 0), ["notStarted at 7.0"]);
+});
+
+test("a fan that starts while they think is not a voice", () => {
+  assert.match(listen([[2, 0.003], [10, 0.018]], 0.018, 7000).at(-1)!, /^notStarted/);
+});
+
+test("a long answer without a break is not cut off", () => {
+  assert.deepEqual(inNoise(0.03, 0.2, 0.5, 20, 20), []);
 });

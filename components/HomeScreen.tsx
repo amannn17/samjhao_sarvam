@@ -6,7 +6,7 @@ import { MicButton } from "./MicButton";
 import { Again, List, SideButton, Speaker } from "./SideButton";
 import { Sticker } from "./Sticker";
 import { TalkScreen } from "./TalkScreen";
-import { CLASSES, OPEN_TOPICS, SUBJECTS, topicsFor, type Subject, type Topic } from "@/lessons/syllabus";
+import { CLASSES, SUBJECTS, TOPICS, topicsFor, type Subject, type Topic } from "@/lessons/syllabus";
 import { COVERS } from "@/lib/covers";
 import { hear } from "@/lib/hear";
 import type { HomeLine } from "@/lib/homeLines";
@@ -168,7 +168,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
       screens.current[id] = { ...screen, talks: { ...screens.current[id]?.talks } };
       if (screen.complete) saveScreen(id, screens.current[id]);
       void (async () => {
-        for (const { topic } of OPEN_TOPICS) await loadTalk(id, topic.lesson!.name);
+        for (const { topic } of TOPICS) await loadTalk(id, topic.lesson.name);
       })();
     });
 
@@ -252,7 +252,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
     if (at === "hello") prepare("language", "comfort");
     if (at === "language") prepare("cls");
     if (at === "cls") prepare("subject");
-    if (at === "subject") prepare("topic", "empty");
+    if (at === "subject") prepare("topic");
     const spoken = await say(line, now().home[line], signal);
     if (spoken === null) return;
     setPhase("idle");
@@ -275,6 +275,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
         },
         words: (text) => !signal.aborted && setHeard(text),
         fading: (now) => !signal.aborted && setFading(now),
+        noisy: () => !signal.aborted && setTip(now().words.problems.noisy),
         sent: () => !signal.aborted && setPhase("thinking"),
       });
       if (signal.aborted) return;
@@ -287,7 +288,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
       }
       setPhase("idle");
       setHeard("");
-      if (at === "hello" && answer.problem === "not_started") return void ask("language", "comfort");
+      if (at === "hello" && (answer.problem === "not_started" || answer.problem === "noisy")) return void ask("language", "comfort");
       showProblem(answer.problem === "failed" ? "not_heard" : answer.problem);
       setChoices(at !== "hello");
     } catch (e) {
@@ -316,7 +317,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
       if (found) return answer({ subject: found });
     }
     if (at === "topic") {
-      const found = hearTopic(said, shownTopics(known.current).map((t) => t.topic));
+      const found = hearTopic(said, topicsFor(known.current.subject).map((t) => t.topic));
       if (found) return void choose(found);
     }
     if (missed.current++) {
@@ -366,13 +367,13 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   /** On to the next thing he doesn't know. */
   function goOn() {
     const next = nextStep(known.current);
-    if (next === "topic") ask("topic", topicsFor(known.current.cls, known.current.subject).length ? "topic" : "empty");
+    if (next === "topic") ask("topic", "topic");
     else ask(next, next);
   }
 
   async function choose(chosen: Topic) {
     const signal = newTurn();
-    const { name } = chosen.lesson!;
+    const { name } = chosen.lesson;
     setChoices(false);
     setHeard("");
     if (!now().talks[name]) {
@@ -410,8 +411,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
         setProfile(known.current);
       }
     }
-    if (nextStep(known.current) === "topic")
-      ask("topic", topicsFor(known.current.cls, known.current.subject).length ? "back" : "empty");
+    if (nextStep(known.current) === "topic") ask("topic", "back");
     else ask("hello", "hello");
   }
 
@@ -521,7 +521,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
                 {(["language", "cls", "subject"] as const).map((field) => (
                   <Row key={field} name={words.fields[field]} value={values[field]} now={step === field} change={`${words.change}: ${words.fields[field]}`} onEdit={() => edit(field)} />
                 ))}
-                {topic?.lesson && (
+                {topic && (
                   <Row name={words.fields.topic} value={screen.questions[topic.lesson.name]} change={`${words.change}: ${words.fields.topic}`} onEdit={() => pick(goOn)} />
                 )}
               </dl>
@@ -542,7 +542,6 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
                   LANGUAGES.map((l) => (
                     <Choice key={l.id} on={isOn(l.id, profile.language)} onTap={() => take(l.id, () => answer({ language: l.id }))}>
                       <span lang={l.html}>{l.name}</span>
-                      {!isWritten(l.id) && <small>New</small>}
                     </Choice>
                   ))}
                 {step === "cls" &&
@@ -609,12 +608,6 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   );
 }
 
-/** What the notebook shows: the topics of their class, or every open one if there are none yet. */
-const shownTopics = ({ cls, subject }: Profile): { cls?: number; subject?: Subject; topic: Topic }[] => {
-  const own = topicsFor(cls, subject);
-  return own.length ? own.map((topic) => ({ topic })) : OPEN_TOPICS;
-};
-
 function TopicPage({
   profile,
   words,
@@ -633,7 +626,6 @@ function TopicPage({
   onPick: (topic: Topic) => void;
 }) {
   const subject = profile.subject && words.subjects[profile.subject];
-  const none = !topicsFor(profile.cls, profile.subject).length;
   return (
     <section className="topics" aria-label={words.notebook}>
       <div className="where">
@@ -644,24 +636,16 @@ function TopicPage({
           {subject} <Pencil />
         </button>
       </div>
-      {none && <p className="none">{words.noTopics}</p>}
       <ul>
-        {shownTopics(profile).map(({ topic, cls, subject: of }) =>
-          topic.lesson ? (
-            <li key={topic.chapter} className={learned.includes(topic.lesson.name) ? "learned" : ""}>
-              <button type="button" className={picked === topic.chapter ? "picked" : ""} onClick={() => onPick(topic)}>
-                <b>{questions[topic.lesson.name]}</b>
-                <span>{none ? `${words.fields.cls} ${cls}, ${words.subjects[of!]}` : topic.chapter}</span>
-              </button>
-              {learned.includes(topic.lesson.name) && <Sticker icon={topic.lesson.sticker} label={words.understood} />}
-            </li>
-          ) : (
-            <li key={topic.chapter} className="soon">
-              <b>{topic.chapter}</b>
-              <span>{words.soon}</span>
-            </li>
-          ),
-        )}
+        {topicsFor(profile.subject).map(({ topic, subject: of }) => (
+          <li key={topic.chapter} className={learned.includes(topic.lesson.name) ? "learned" : ""}>
+            <button type="button" className={picked === topic.chapter ? "picked" : ""} onClick={() => onPick(topic)}>
+              <b>{questions[topic.lesson.name]}</b>
+              <span>{words.subjects[of]}</span>
+            </button>
+            {learned.includes(topic.lesson.name) && <Sticker icon={topic.lesson.sticker} label={words.understood} />}
+          </li>
+        ))}
       </ul>
     </section>
   );

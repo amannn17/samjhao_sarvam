@@ -16,8 +16,6 @@ const hinglish = {
   justSay: "Bolo, main sun raha hoon.",
   pick: "Tap karke chuno",
   skip: "Aage badho",
-  soon: "Jaldi aa raha hai",
-  noTopics: "Iske topics jaldi aa rahe hain. Abhi yeh khule hain:",
   teach: "Chiku ko samjhao",
   sayAnswer: "Tap karke bolo",
   otherTopics: "Aur topics",
@@ -58,6 +56,7 @@ const hinglish = {
   problems: {
     not_started: "Aaram se socho. Ready ho toh tap karo.",
     silent: "Kuch sunai nahi diya. Mic ke paas aake phir se bolo?",
+    noisy: "Yahan shor hai. Phone paas laao, aur bolkar tap karo.",
     mic_blocked: "Mic band hai. Browser ki settings mein mic allow karo, phir tap karo.",
     mic_missing: "Koi mic nahi mila. Sound settings mein mic check karo, phir tap karo.",
     mic_busy: "Mic khul nahi raha. Doosre app ya call band karke phir tap karo.",
@@ -86,8 +85,6 @@ const english: Words = {
   justSay: "Go on, I'm listening.",
   pick: "Tap to choose",
   skip: "Skip",
-  soon: "Coming soon",
-  noTopics: "Topics for this are coming soon. These are open now:",
   teach: "Teach Chiku",
   sayAnswer: "Tap to speak",
   otherTopics: "More topics",
@@ -125,6 +122,7 @@ const english: Words = {
   problems: {
     not_started: "Take your time. Tap when you're ready.",
     silent: "I couldn't hear anything. Come closer to the mic and try again?",
+    noisy: "It's noisy here. Hold the phone close, and tap when you're done.",
     mic_blocked: "The mic is off. Allow it in your browser's settings, then tap.",
     mic_missing: "No mic found. Check your sound settings, then tap.",
     mic_busy: "The mic won't open. Close other apps or calls, then tap.",

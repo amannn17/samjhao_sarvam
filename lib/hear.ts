@@ -13,6 +13,7 @@ export async function hear(
     open: (recording: Recording) => void; // the mic is on
     words: (soFar: string) => void; // live
     fading: (fading: boolean) => void; // about to stop by itself
+    noisy: () => void; // the room is loud, so they may have to tap when they are done
     sent: () => void; // the mic is off, and the text is on its way
   },
 ): Promise<Heard> {
@@ -22,7 +23,7 @@ export async function hear(
 
   const audio = await new Promise<Blob | string>((done, fail) => {
     startRecording(
-      (result) => done(result.kind === "audio" ? result.audio : result.kind === "silent" ? "silent" : "not_started"),
+      (result) => done(result.kind === "audio" ? result.audio : result.kind === "silent" ? "silent" : result.noisy ? "noisy" : "not_started"),
       (fading, soFar) => {
         on.fading(fading);
         early = fading ? soFar().then((a) => (a ? read(a) : "")) : null;
@@ -30,6 +31,7 @@ export async function hear(
       },
       patience,
       (ctx, source) => (live = startLive(about, ctx, source, on.words)),
+      on.noisy,
     ).then((recording) => {
       const stop = () => {
         recording.cancel();

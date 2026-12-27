@@ -10,7 +10,6 @@ export type HomeLine =
   | "cls"
   | "subject"
   | "topic"
-  | "empty" // no lessons yet for that class and subject
   | "yes" // they chose a topic. The lesson's own opening question follows
   | "editLanguage"
   | "editClass"
@@ -28,7 +27,6 @@ export const HOME_LINES: Record<Written, Record<HomeLine, Line>> = {
     cls: { show: "Theek hai! Tum kaunsi class mein ho?", speak: "ठीक है! तुम कौनसी class में हो?" },
     subject: { show: "Wah! Aur kaunsa subject?", speak: "वाह! और कौनसा subject?" },
     topic: { show: "Inmein se mujhe kya samjhaoge?", speak: "इनमें से मुझे क्या समझाओगे?" },
-    empty: { show: "Yeh abhi mere paas nahi hai. Inmein se kuch samjhaoge?", speak: "यह अभी मेरे पास नहीं है। इनमें से कुछ समझाओगे?" },
     yes: { show: "Haan, yahi!", speak: "हाँ, यही!" },
     editLanguage: { show: "Achha, toh kaunsi bhasha?", speak: "अच्छा, तो कौनसी भाषा?" },
     editClass: { show: "Achha, toh kaunsi class?", speak: "अच्छा, तो कौनसी class?" },
@@ -43,7 +41,6 @@ export const HOME_LINES: Record<Written, Record<HomeLine, Line>> = {
     cls: say("Great! Which class are you in?"),
     subject: say("Wow! And which subject?"),
     topic: say("Which of these will you teach me?"),
-    empty: say("I don't have that yet. Will you teach me one of these?"),
     yes: say("Yes, this one!"),
     editLanguage: say("Okay, so which language?"),
     editClass: say("Okay, so which class?"),
