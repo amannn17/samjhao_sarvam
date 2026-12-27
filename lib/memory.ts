@@ -11,6 +11,7 @@ export type Mark = {
   status: Status;
   quote: string; // the student's own words
   hinted: boolean; // he has given the hint
+  asked: boolean; // only for a problem to solve: he has asked the smaller question
   again: boolean; // he has gone back to this part of his explanation
   left: boolean; // left open, with a "?" in his notebook
 };
@@ -22,6 +23,7 @@ export type Memory = {
   question: string; // what stands beside the "?" now. Empty: the fact's own label.
   page: string[]; // facts in his notebook, in the order they appeared
   offTopic: number; // off-topic answers in a row
+  guide?: true; // a problem to solve
   leftInRow: number; // facts left open in a row
 };
 
@@ -35,6 +37,7 @@ export function newMemory(lesson: Lesson): Memory {
       status: "notyet",
       quote: "",
       hinted: false,
+      asked: false,
       again: false,
       left: false,
     })),
@@ -44,6 +47,7 @@ export function newMemory(lesson: Lesson): Memory {
     page: [lesson.ideas[0].id],
     offTopic: 0,
     leftInRow: 0,
+    ...(lesson.guide && { guide: true as const }),
   };
 }
 
@@ -75,6 +79,7 @@ export function readMemory(value: unknown, lesson: Lesson): Memory {
         status: said ? "clear" : "notyet",
         quote: said ? said.slice(0, 300) : "",
         hinted: m.hinted === true,
+        asked: m.asked === true,
         again: m.again === true,
         left: m.left === true,
       };
@@ -85,6 +90,7 @@ export function readMemory(value: unknown, lesson: Lesson): Memory {
     page: page.includes(now) ? page : [...page, now],
     offTopic: count(v.offTopic, 50),
     leftInRow: count(v.leftInRow, 50),
+    ...(fresh.guide && { guide: true as const }),
   };
 }
 
@@ -92,8 +98,10 @@ export const tooLong = (memory: Memory) => memory.turns.length >= MAX_TURNS - 5;
 
 /** What "Pata nahi" gets the student now. */
 export function helpLeft(memory: Memory): "hint" | "explain" | null {
+  const mark = memory.marks.find((m) => m.id === memory.now);
+  if (memory.guide) return mark?.again ? null : "hint";
   if (memory.explained) return null;
-  return memory.marks.find((m) => m.id === memory.now)?.hinted ? "explain" : "hint";
+  return mark?.hinted ? "explain" : "hint";
 }
 
 /** Lower case, no punctuation, single spaces. Used only to compare words. */

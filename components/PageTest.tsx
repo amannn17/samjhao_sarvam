@@ -3,29 +3,14 @@
 // EXPERIMENT, for us and not for students: photograph a textbook page and see the lesson that
 // Sarvam makes from it, with how long each step took. Nothing else in the app links here.
 import { useEffect, useRef, useState } from "react";
-import type { Read, Sent, Written105B } from "@/app/api/page-test/route";
+import type { Written105B } from "@/app/api/page-test/route";
 import type { Written } from "@/lib/languages";
 import type { NoLesson, Second } from "@/lib/pageLesson";
 import type { PageProblem } from "@/lib/pageProblem";
+import type { Read } from "@/lib/pageSteps";
+import { readPhoto, sendPhoto } from "@/lib/photo";
 import { post } from "@/lib/post";
 import { Sketch } from "./Sketch";
-
-const LONGEST_SIDE = 2000; // pixels: enough to read small print, and quick to send
-const GIVE_UP_MS = 120_000;
-
-/** Makes the photo smaller and turns it the right way up. This also drops where it was taken. */
-async function shrink(file: File): Promise<Blob> {
-  const picture = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const size = Math.min(1, LONGEST_SIDE / Math.max(picture.width, picture.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(picture.width * size);
-  canvas.height = Math.round(picture.height * size);
-  canvas.getContext("2d")!.drawImage(picture, 0, 0, canvas.width, canvas.height);
-  picture.close();
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
-  if (!blob) throw new Error("not_a_photo");
-  return blob;
-}
 
 const STEPS = { send: "Sending the photo", read: "Document AI is reading the page", write: "Sarvam-105B is writing it, and Gemma is checking it" };
 type Step = keyof typeof STEPS;
@@ -33,7 +18,7 @@ type Step = keyof typeof STEPS;
 const PROBLEMS: Record<string, string> = {
   not_a_photo: "That file couldn't be opened as a photo. Try a JPEG or PNG.",
   unreadable: "Document AI couldn't read this photo. Try again in better light, with the page flat.",
-  slow: "Document AI took longer than 2 minutes, so I stopped waiting.",
+  slow: "Document AI took longer than a minute, so I stopped waiting.",
   offline: "The internet is gone. Try again when it's back.",
   busy: "Sarvam is busy, or the credits have run out. Try again in a minute.",
   limit: "Too many tries from this connection. Wait a few minutes.",
@@ -177,21 +162,8 @@ export function PageTest() {
       }
     };
     try {
-      const { job } = await timed("send", async () => {
-        const photo = await shrink(file).catch(() => {
-          throw new Error("not_a_photo");
-        });
-        return post<Sent>(`/api/page-test?step=send&book=${book}`, photo, signal);
-      });
-      const words = await timed("read", async () => {
-        const from = performance.now();
-        for (;;) {
-          const now = await post<Read>(`/api/page-test?step=read&job=${job}`, {}, signal);
-          if (now.state === "done") return now;
-          if (now.state === "failed") throw new Error("unreadable");
-          if (performance.now() - from > GIVE_UP_MS) throw new Error("slow");
-        }
-      });
+      const job = await timed("send", () => sendPhoto("/api/page-test", file, book, signal));
+      const words = await timed("read", () => readPhoto("/api/page-test", job, signal));
       setRead(words);
       setResult(await timed("write", () => post<Written105B>(`/api/page-test?step=write&job=${job}&lang=${lang}`, {}, signal)));
     } catch (e) {

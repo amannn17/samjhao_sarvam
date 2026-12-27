@@ -1,4 +1,4 @@
-// EXPERIMENT, only used by /page-test: a second model, from Sarvam's Token Factory, reads what
+// EXPERIMENT, for lessons made from a photo: a second model, from Sarvam's Token Factory, reads what
 // Sarvam-105B wrote before anyone sees it. Our own checks only know words and numbers. This one
 // looks at the meaning.
 import { list, object, readJson, string, text, type Send } from "./pageTools.ts";

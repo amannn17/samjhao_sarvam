@@ -205,8 +205,12 @@ export type Talk = {
 
 export async function talkIn(language: Language, name: string): Promise<Talk> {
   const [lesson, words] = await Promise.all([lessonIn(language, name), wordsIn(language)]);
+  return talkAbout(lesson, name, words);
+}
+
+export function talkAbout(lesson: Lesson, name: string, words: Words): Talk {
   return {
-    language,
+    language: lesson.language,
     lesson: name,
     words,
     topic: lesson.title,

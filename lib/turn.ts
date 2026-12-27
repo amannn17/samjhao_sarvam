@@ -2,11 +2,12 @@
 import type { Idea, Lesson, Line } from "../lessons/types.ts";
 import { brokenRule, ECHO, onlyQuestion, parseReply } from "./checkReply.ts";
 import { REPLY_SCHEMA, SAFETY, steerPrompt, systemPrompt } from "./chiku.ts";
-import { closing, join, linesOf } from "./lines.ts";
+import { closing, GUIDE, join, linesOf } from "./lines.ts";
 import { markChat, type Markers } from "./marking.ts";
 import { plain, tooLong, type Memory } from "./memory.ts";
 import { MAX_LEFT_IN_ROW, MAX_OFF_TOPIC, nextFact, nextStep, openFact, type Reply } from "./rules.ts";
-import { isWritten } from "./languages.ts";
+import { isWritten, type Written } from "./languages.ts";
+import { numbersIn } from "./numbers.ts";
 import type { Ask, Message } from "./sarvam.ts";
 
 export type Kind = "question" | "opening" | "help" | "done" | "safety";
@@ -45,6 +46,17 @@ const DONT_KNOW_LOCAL = new Set(
 export const saysDontKnow = (text: string) =>
   DONT_KNOW.test(text.toLowerCase().replace(/[^a-z]+/g, " ").trim()) || DONT_KNOW_LOCAL.has(plain(text));
 
+/** "Answer bata do na". Not "mera answer 15 hai", which tells him something. */
+export const asksForAnswer = (text: string) => {
+  const said = ` ${plain(text)} `;
+  return (
+    said.split(" ").length <= 11 &&
+    !numbersIn(text).length &&
+    / (answers?|ans|jawab|javab|uttar|solution|जवाब|उत्तर|आंसर|आन्सर|सॉल्यूशन) /.test(said) &&
+    / (bata|batao|bataao|bataiye|do|de|dedo|dena|kya|tell|give|what|whats|बता|बताओ|बताइए|दो|दे|देना|क्या) /.test(said)
+  );
+};
+
 export async function takeTurn(
   before: Memory,
   input: Input,
@@ -61,7 +73,8 @@ export async function takeTurn(
 
   let reply: Reply = "stuck";
   let newlyClear: string[] = [];
-  if ("said" in input && !saysDontKnow(said)) {
+  const asksIt = !!lesson.guide && asksForAnswer(said);
+  if ("said" in input && !saysDontKnow(said) && !asksIt) {
     const marking = await markChat(memory, lesson, ask);
     if (marking.safety) return safety(before, lesson);
     reply = marking.reply;
@@ -76,6 +89,16 @@ export async function takeTurn(
   if (understood) {
     onUnderstood?.(memory);
     memory.leftInRow = 0;
+  }
+  if (lesson.guide && !understood && "said" in input) {
+    // A number that isn't in the problem is what they worked out. He can't say if it is right, so he
+    // asks how to tell. Once is enough
+    const { finalAnswer } = guideLines(lesson);
+    const printed = numbersIn(lesson.guide.problem);
+    if (numbersIn(said).some((n) => !printed.includes(n)) && !memory.turns.some((t) => t.who === "chiku" && t.text === finalAnswer.show)) {
+      memory.offTopic = 0;
+      return { line: finalAnswer, kind: "question", prepared: true, memory: say(memory, finalAnswer) };
+    }
   }
   const { step, id } = nextStep(memory, reply, understood);
   if (step !== "steer") memory.offTopic = 0;
@@ -94,6 +117,10 @@ export async function takeTurn(
       case "steer":
         if (++memory.offTopic > MAX_OFF_TOPIC) return finish(memory, lesson, true);
         return steer(memory, lesson, idea, ask.write, before);
+      case "help": {
+        const lead = understood ? lines.more : asksIt ? guideLines(lesson).askedForAnswer : reply === "stuck" ? lines.stuck : guideLines(lesson).tried;
+        return guideOn(memory, lesson, id, lead);
+      }
       case "hint": {
         const line = understood ? join(lines.more, idea.hint) : hintLine(memory, lesson, idea, reply === "stuck");
         mark.hinted = true;
@@ -112,6 +139,7 @@ export async function takeTurn(
       case "leave":
         mark.left = true;
         memory.leftInRow++;
+        if (lesson.guide) return leaveStep(memory, lesson);
         return explain(memory, { whole: false, steps: [tellAnswer(lesson, idea)] }, (m) => {
           const after = nextFact(m);
           const tired = m.leftInRow >= MAX_LEFT_IN_ROW;
@@ -121,6 +149,32 @@ export async function takeTurn(
         });
     }
   }
+}
+
+const guideLines = (lesson: Lesson) => GUIDE[lesson.language as Written];
+
+/** A problem to solve: his next question for this step, each one smaller than the last. */
+function guideOn(memory: Memory, lesson: Lesson, id: string, lead: Line): TurnResult {
+  open(memory, id);
+  const mark = markOf(memory, id);
+  const idea = ideaOf(lesson, id);
+  const hint = !mark.hinted;
+  const ask = hint ? idea.hint : mark.asked ? idea.easy : idea.check;
+  if (hint) mark.hinted = true;
+  else if (!mark.asked) mark.asked = true;
+  else mark.again = true;
+  memory.question = hint ? "" : ask.show;
+  const line = join(lead, ask);
+  return { line, kind: hint ? "help" : "question", prepared: true, hint, memory: say(memory, line) };
+}
+
+/** Nothing worked for this step. He doesn't know it either, so it stays open for their teacher. */
+function leaveStep(memory: Memory, lesson: Lesson): TurnResult {
+  const { stillStuck } = guideLines(lesson);
+  const after = nextFact(memory);
+  const tired = memory.leftInRow >= MAX_LEFT_IN_ROW;
+  if (after && !tired) return guideOn(memory, lesson, after.id, stillStuck);
+  return finish(memory, lesson, tired, stillStuck);
 }
 
 /** Explain first, then say the line that "then" gives. */
@@ -160,6 +214,14 @@ export function upNext(memory: Memory, lesson: Lesson): Line[] {
   const idea = ideaOf(lesson, memory.now);
   const mark = markOf(memory, memory.now);
   const terms = newTerms(memory, lesson, [idea.id]);
+  if (lesson.guide) {
+    const { tried, finalAnswer } = guideLines(lesson);
+    const after = memory.marks.find((m) => m.status !== "clear" && !m.hinted && m !== mark);
+    const next = mark.again
+      ? [leaveStep(leftOpen(memory, idea.id), lesson).line]
+      : [lines.stuck, tried].map((lead) => guideOn(structuredClone(memory), lesson, idea.id, lead).line);
+    return [...next, finalAnswer, ...(after ? [join(lines.more, ideaOf(lesson, after.id).hint)] : [])];
+  }
   if (!memory.explained) {
     const after = memory.marks.find((m) => m.status !== "clear" && !m.hinted && m !== mark);
     return [
@@ -175,6 +237,14 @@ export function upNext(memory: Memory, lesson: Lesson): Line[] {
     ...(mark.again ? [tellAnswer(lesson, idea).line] : [join(lines.again, idea.tell), idea.easy]),
     ...(after ? [ideaOf(lesson, after.id).check] : []),
   ];
+}
+
+/** The same chat, if he leaves this one open now. */
+function leftOpen(memory: Memory, id: string): Memory {
+  const copy = structuredClone(memory);
+  markOf(copy, id).left = true;
+  copy.leftInRow++;
+  return copy;
 }
 
 const markOf = (memory: Memory, id: string) => memory.marks.find((m) => m.id === id)!;
@@ -201,12 +271,13 @@ function tryAgain(memory: Memory, lesson: Lesson): TurnResult {
   const mark = openFact(memory);
   if (tooLong(memory)) memory.turns = memory.turns.slice(-20);
   if (!mark) return finish(memory, lesson, false);
-  Object.assign(mark, { hinted: !memory.explained, again: false, left: false });
+  Object.assign(mark, { hinted: !memory.explained, asked: false, again: false, left: false });
   memory.leftInRow = memory.offTopic = 0;
   open(memory, mark.id);
   const idea = ideaOf(lesson, mark.id);
   if (!memory.explained) {
     const line = join(lines.retry, idea.hint);
+    memory.question = "";
     return { line, kind: "help", prepared: true, hint: true, memory: say(memory, line) };
   }
   // Everything has been explained, so go back to that part first
@@ -222,9 +293,11 @@ async function steer(memory: Memory, lesson: Lesson, idea: Idea, ask: Ask, befor
   const ready = () => {
     const openers = linesOf(lesson).steer;
     const opener = openers[(memory.offTopic - 1) % openers.length];
-    const last = start ? lesson.opening : !memory.explained ? idea.hint : mark.again ? idea.easy : idea.check;
+    const last = start ? lesson.opening : !memory.explained && !mark.asked ? idea.hint : mark.again ? idea.easy : idea.check;
     return done(join(opener, last), true);
   };
+  // With a problem to solve, a new line could give something away
+  if (lesson.guide) return ready();
   // Our checks on a new line only know Hinglish and English, so elsewhere he keeps to his own lines
   if (!isWritten(lesson.language)) return ready();
 
@@ -251,8 +324,9 @@ async function steer(memory: Memory, lesson: Lesson, idea: Idea, ask: Ask, befor
   return ready();
 }
 
-function finish(memory: Memory, lesson: Lesson, tired: boolean): TurnResult {
-  const line = closing(memory, lesson, tired);
+function finish(memory: Memory, lesson: Lesson, tired: boolean, lead?: Line): TurnResult {
+  const last = lesson.guide && !openFact(memory) ? guideLines(lesson).allDone : closing(memory, lesson, tired);
+  const line = lead ? join(lead, last) : last;
   return { line, kind: "done", prepared: true, memory: say(memory, line) };
 }
 

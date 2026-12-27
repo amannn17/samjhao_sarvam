@@ -1,4 +1,4 @@
-// EXPERIMENT, only used by /page-test: turns the words of one textbook page into a lesson with
+// EXPERIMENT: turns the words of one textbook page into a lesson with
 // the same shape as the files in "lessons". No person has checked such a lesson.
 //
 // One photo is always enough: he never asks for another page of the same book.
@@ -18,7 +18,8 @@ import type { Written } from "./languages.ts";
 import { arrange, drawingProblem } from "./layouts.ts";
 import { plain } from "./memory.ts";
 import { review, type Found } from "./pageChecker.ts";
-import { numbersIn, problemFrom, type PageProblem } from "./pageProblem.ts";
+import { numbersIn } from "./numbers.ts";
+import { problemFrom, type PageProblem } from "./pageProblem.ts";
 import { askUntilGood, count, DEVANAGARI, HOW_TO_WRITE, line, lineProblem, list, object, onPage, readJson, readLine, sender, string, text, type Send } from "./pageTools.ts";
 import type { Ask, Message } from "./sarvam.ts";
 

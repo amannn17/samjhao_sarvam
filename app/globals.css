@@ -939,6 +939,7 @@ span.sign {
   .pencil .term.named,
   .sign.pop,
   .topics,
+  .reading .print::after,
   .mic.invite .disc,
   .mic.invite .disc::after {
     animation: none;
@@ -1162,6 +1163,99 @@ span.sign {
   font-weight: 500;
 }
 
+/* Teach from your own book: the first line of the list, then the page with the photo */
+.topics .own button {
+  position: relative;
+  background: #fff6cf;
+}
+
+.topics .own svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  margin-top: -14px;
+  color: var(--blue);
+}
+
+.topics .own i {
+  margin-left: 4px;
+  padding: 0 8px;
+  border-radius: 9px;
+  background: #ffe48a;
+  font-size: 13px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.snap {
+  height: 236px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.home .snap {
+  display: grid;
+  grid-template-rows: 100%;
+  flex: 1 1 236px;
+  min-height: 90px;
+}
+
+.print {
+  position: relative;
+  width: 150px;
+  height: calc(100% - 32px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 6px solid #fff;
+  background: #f1f4ff;
+  color: #8fa3dd;
+  box-shadow: 0 3px 14px rgb(27 34 80 / 0.22);
+  transform: rotate(-3deg);
+}
+
+.print img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* His eyes go down the page */
+.reading .print::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 26%;
+  background: linear-gradient(#ffc92800, #ffc92899);
+  animation: read 2.4s infinite linear;
+}
+
+@keyframes read {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(400%);
+  }
+}
+
+label.side,
+label.mic {
+  cursor: pointer;
+}
+
+label:focus-within .round,
+label:focus-within .disc {
+  outline: 3px solid var(--navy);
+  outline-offset: 3px;
+}
+
+.buttons.alone {
+  justify-content: center;
+}
+
 .answer {
   flex: 1;
   display: flex;
@@ -1184,6 +1278,14 @@ span.sign {
   font-size: 17px;
   line-height: 1.3;
   font-weight: 500;
+}
+
+/* A long problem from a book */
+.at-ready .said p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 
 .heard {

@@ -1,4 +1,4 @@
-// EXPERIMENT, only used by /page-test: what lib/pageLesson.ts, lib/pageProblem.ts and
+// EXPERIMENT, for lessons made from a photo: what lib/pageLesson.ts, lib/pageProblem.ts and
 // lib/pageChecker.ts share.
 import type { Line } from "../lessons/types.ts";
 import type { Written } from "./languages.ts";

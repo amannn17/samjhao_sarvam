@@ -7,7 +7,7 @@ import { Notebook, type Pencil } from "./Notebook";
 import { Again, List, SideButton, Speaker } from "./SideButton";
 import { drawingTime, type Drawing } from "./Sketch";
 import { askChiku, type Explanation, type Reply, type Spoken, type Term, type Understood } from "@/lib/askChiku";
-import { htmlLang, liveLang } from "@/lib/languages";
+import { htmlLang, isWritten, liveLang } from "@/lib/languages";
 import { player } from "@/lib/player";
 import { effects } from "@/lib/effects";
 import { saveLearned } from "@/lib/profile";
@@ -15,6 +15,7 @@ import { stickerFor } from "@/lessons/syllabus";
 import { startLive, type Live } from "@/lib/live";
 import type { Talk } from "@/lib/local";
 import { helpLeft, type Mark } from "@/lib/memory";
+import { PHOTO_WORDS } from "@/lib/photoWords";
 import { post } from "@/lib/post";
 import { MAX_SECONDS, micProblem, PATIENCE_MS, startRecording, wakeMeter, type Recording } from "@/lib/recorder";
 import { Sound } from "@/lib/sound";
@@ -57,10 +58,11 @@ type Props = Talk & {
   // From the home screen, where he has already asked his first question. Then the mic opens at once.
   asked?: { voice: Sound | null };
   onExit?: () => void; // back to the home screen
+  pass?: string; // the lesson itself, locked, if it was made from a photo
 };
 
-export function TalkScreen({ language, lesson, words, topic, invite, opening, labels, terms, fresh, asked: fromHome, onExit }: Props) {
-  const about = `lesson=${lesson}&lang=${language}`; // for our server
+export function TalkScreen({ language, lesson, words, topic, invite, opening, labels, terms, fresh, asked: fromHome, onExit, pass }: Props) {
+  const about = `lesson=${lesson}&lang=${language}${pass ? `&topic=${encodeURIComponent(topic)}` : ""}`; // for our server
   const [phase, setPhase] = useState<Phase>(fromHome ? "opening-mic" : "start");
   const [bubble, setBubble] = useState(words.hello);
   const [caption, setCaption] = useState(invite);
@@ -181,7 +183,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     };
     try {
       let party: Promise<void> | undefined;
-      const spoken = await askChiku(about, { ...input, memory: memory.current }, signal, (now) => {
+      const spoken = await askChiku(about, { ...input, memory: memory.current, pass }, signal, (now) => {
         thought();
         party = celebrate(now, signal);
       });
@@ -211,7 +213,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     setLastVoice(kind === "safety" ? null : line);
     setIsHint(hint);
     setClosing(kind === "done");
-    if (kind === "done" && marks.every((m) => m.status === "clear")) saveLearned(lesson);
+    if (kind === "done" && !pass && marks.every((m) => m.status === "clear")) saveLearned(lesson);
     setBubble(text);
     setFace(kind === "done" && marks.some((m) => m.status === "clear") ? "grin" : hint ? "kind" : null);
     setPhase("speaking");
@@ -224,7 +226,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
       setCaption("");
     } else if (kind === "done") {
       setPhase("done");
-      setCaption(marks.every((m) => m.status === "clear") ? words.allClear : words.stillOpen);
+      setCaption(reply.memory.guide && isWritten(language) ? PHOTO_WORDS[language].checkAnswer : marks.every((m) => m.status === "clear") ? words.allClear : words.stillOpen);
     } else {
       await yourTurn(heard ? words.yourTurn : line.empty ? words.problems.no_voice : words.problems.sound_blocked, heard);
     }
@@ -333,7 +335,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     let note = words.problems.no_voice;
     let heard = false;
     try {
-      const { reply, line } = await askChiku(about, { opening: true }, signal, () => {});
+      const { reply, line } = await askChiku(about, { opening: true, pass }, signal, () => {});
       if (signal.aborted) return;
       memory.current = reply.memory;
       loadSounds(signal);

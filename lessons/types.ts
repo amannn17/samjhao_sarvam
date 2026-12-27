@@ -59,6 +59,7 @@ export type Lesson = {
   title: string;
   language: Language;
   lines?: Lines; // what he says in every lesson, if this one is translated
+  guide?: { problem: string }; // a problem to solve. Then he only asks, and never explains: see lib/rules.ts
   invite: string;
   avoid: string;
   listenFor: string[]; // helps Saaras hear the lesson's special words

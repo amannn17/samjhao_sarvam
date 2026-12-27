@@ -111,6 +111,8 @@ When a student goes off topic in a translated language, Chiku uses a prepared li
 | Sarvam-105B for conversations (`sarvam-105b-conversations`) | Writes Chiku's line when the student goes off topic. It is the same model, tuned for live talk. If it isn't available, `sarvam-105b` takes over | prompt in [`lib/chiku.ts`](lib/chiku.ts), both called from `chat` in [`lib/sarvam.ts`](lib/sarvam.ts) |
 | Mayura (`mayura:v1`) | Translates Chiku's lines, the buttons and the lessons into nine languages, once each | `translate` in [`lib/sarvam.ts`](lib/sarvam.ts), used by [`lib/local.ts`](lib/local.ts) |
 | Bulbul (`bulbul:v4-flash`) | Speaks as Chiku, starting while the rest of the line is still being made. A short "Hmm…" plays only if a reply takes long | `speakLive` in [`lib/sarvam.ts`](lib/sarvam.ts) |
+| Document AI | Reads a photo of the student's own book page. Experiment | `sendPage` in [`lib/sarvam.ts`](lib/sarvam.ts) |
+| Token Factory (`gemma4`) | Checks each lesson made from a photo before the student sees it. Experiment | [`lib/pageChecker.ts`](lib/pageChecker.ts) |
 
 ## Fair marking
 
@@ -241,14 +243,21 @@ To change what Chiku says about the topic, edit its file in [`lessons`](lessons)
 - This app does not save audio or conversations. Your language, class, subject and which topics have a sticker are kept on your own phone, with the app's text in your language. The chat stays in the browser until it is closed. Speech and text are sent to Sarvam to be processed.
 - Designed by a product designer and built with Claude during the hackathon.
 
+## Teach from your own book
+
+An experiment, in Hinglish and English. The student photographs one page, and Chiku asks to be taught it. No person has checked these lessons, and the app says so.
+
+1. **Document AI** reads the page.
+2. **Sarvam-105B** writes the lesson, in the same shape as ours. What kind depends on one question: is there an answer to copy?
+   - *An idea*: every key fact must point to a sentence on the page. If the page only asks a question, Sarvam-105B takes the core concept behind it, and the second reader has to agree with every fact ([`lib/pageLesson.ts`](lib/pageLesson.ts)).
+   - *A problem to solve*: Chiku only guides. He has a hint and two smaller questions for each step, and then says to ask the teacher. He doesn't know the answer: we never ask a model to work it out, and code blocks any number that isn't printed in the problem. He never says if theirs is right ([`lib/pageProblem.ts`](lib/pageProblem.ts), [`lib/guide.test.ts`](lib/guide.test.ts)).
+3. **Gemma 4 from Token Factory**, the second reader, looks for untrue facts and hints that say too much ([`lib/pageChecker.ts`](lib/pageChecker.ts)).
+
+The lesson lasts for one chat. The browser keeps it locked, and our server stores nothing ([`lib/pass.ts`](lib/pass.ts)). Sarvam keeps the photo for [45 days by default](https://docs.sarvam.ai/doc-ai/resources/data-retention), so Chiku asks for a photo with no people in it.
+
 ## Next
 
-- **Teach from your own book (experiment, not in the app yet).** You photograph a textbook page and Sarvam's Document AI reads it.
-  - *A page that explains an idea* becomes a lesson like ours, made by Sarvam-105B. Every key fact must point to a sentence on the page ([`lib/pageLesson.ts`](lib/pageLesson.ts)).
-  - *A page that only asks a question* works too, so nobody has to photograph a second page. Sarvam-105B breaks the question down to its core concept. Those facts are its own knowledge, so there is no lesson unless the second reader has checked them.
-  - *A maths problem* becomes steps to explain. Chiku only asks smaller and smaller questions. He doesn't know the answer: we never ask a model to work it out, and code blocks any number that isn't printed in the problem ([`lib/pageProblem.ts`](lib/pageProblem.ts)).
-  - *A second reader*, Gemma 4 from Sarvam's Token Factory, looks for untrue facts and hints that say too much ([`lib/pageChecker.ts`](lib/pageChecker.ts)).
-  - We have only started trying it with real pages. This app doesn't save the photo, but Sarvam keeps documents for [45 days by default](https://docs.sarvam.ai/doc-ai/resources/data-retention)
+- More tries of [teaching from your own book](#teach-from-your-own-book) with real pages
 - A bigger fairness test, with more people marking
 - Fluent speakers to check the nine new languages
 - More lessons

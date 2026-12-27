@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lessonFrom } from "./pageLesson.ts";
-import { LINES, numbersIn } from "./pageProblem.ts";
+import { GUIDE } from "./lines.ts";
+import { numbersIn } from "./numbers.ts";
 import { tidyMaths } from "./pageTools.ts";
 import type { Ask } from "./sarvam.ts";
 
@@ -76,7 +77,7 @@ test("if a page has no lesson but does have a problem, he takes the problem", as
 });
 
 test("what he says in every problem holds no number", () => {
-  for (const lines of Object.values(LINES)) for (const { show, speak } of Object.values(lines)) assert.deepEqual([...numbersIn(show), ...numbersIn(speak)], []);
+  for (const lines of Object.values(GUIDE)) for (const { show, speak } of Object.values(lines)) assert.deepEqual([...numbersIn(show), ...numbersIn(speak)], []);
 });
 
 test("if the sum can't be explained, he takes the concept, and still gives no answer", async () => {

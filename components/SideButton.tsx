@@ -21,6 +21,12 @@ export const SideButton = ({ label, onTap, children }: { label: string; onTap: (
   </button>
 );
 
+export const Cross = () => (
+  <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+    <path d="M4 4 L18 18 M18 4 L4 18" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
+  </svg>
+);
+
 export const Speaker = () => (
   <svg width="26" height="26" viewBox="0 0 20 20" aria-hidden="true">
     <path d="M2 7 H6 L11 3 V17 L6 13 H2 Z" fill="currentColor" />

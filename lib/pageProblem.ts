@@ -1,13 +1,15 @@
-// EXPERIMENT, only used by /page-test: a problem from a textbook page becomes something to explain.
+// EXPERIMENT: a problem from a textbook page becomes something to explain.
 // The student tells Chiku how to solve it, and he helps with smaller and smaller questions.
 //
 // He doesn't know the answer, and neither do we: nothing here works it out. The models are told
 // not to, and every line may only use numbers that are printed in the problem itself. So the
 // student can't get the answer from him, and he can't say if theirs is right.
-import type { Line } from "../lessons/types.ts";
+import type { Lesson, Line } from "../lessons/types.ts";
 import { mentions } from "./checkReply.ts";
 import { MAX_WORDS } from "./chiku.ts";
 import type { Written } from "./languages.ts";
+import { GUIDE } from "./lines.ts";
+import { numbersIn } from "./numbers.ts";
 import type { NoLesson, Second } from "./pageLesson.ts";
 import { plain } from "./memory.ts";
 import { review } from "./pageChecker.ts";
@@ -29,29 +31,10 @@ export type PageProblem = {
   language: Written;
   text: string; // the problem, as it stands on the page
   steps: SolveStep[];
-  lines: typeof LINES[Written];
+  lines: (typeof GUIDE)[Written];
   retried: string[];
   letThrough: string[];
   second: Second;
-};
-
-const say = (text: string): Line => ({ show: text, speak: text });
-/** The same for every problem, so they can't hold an answer. */
-export const LINES: Record<Written, Record<"opening" | "askedForAnswer" | "stillStuck" | "finalAnswer" | "lastPage", Line>> = {
-  "hi-IN": {
-    opening: { show: "Yeh toh mujhe aata hi nahi! Pehle kya karna hai?", speak: "यह तो मुझे आता ही नहीं! पहले क्या करना है?" },
-    askedForAnswer: { show: "Mujhe bhi nahi pata! Pehla step kya lagta hai?", speak: "मुझे भी नहीं पता! पहला step क्या लगता है?" },
-    stillStuck: { show: "Yeh wala teacher se poochte hain, phir mujhe sikhana!", speak: "यह वाला teacher से पूछते हैं, फिर मुझे सिखाना!" },
-    finalAnswer: { show: "Achha! Kaise pata chalega ki sahi hai?", speak: "अच्छा! कैसे पता चलेगा कि सही है?" },
-    lastPage: { show: "Answer khud check karo.", speak: "Answer खुद check करो।" },
-  },
-  "en-IN": {
-    opening: say("I don't know this one at all! What do we do first?"),
-    askedForAnswer: say("I don't know either! What do you think comes first?"),
-    stillStuck: say("Let's ask your teacher about this one, then you teach me!"),
-    finalAnswer: say("Ooh! How can we tell if it's right?"),
-    lastPage: say("Check the answer yourself."),
-  },
 };
 
 // A real question has one of these. Without one, it is an order with a question mark
@@ -109,63 +92,6 @@ ${
 
 Never say that anyone is right or wrong. No religion, politics, brands or anything frightening.
 Reply with JSON only.`;
-
-// Numbers that are written as words. "Ek" is also "a", and "do" is also "give", so those two are left out.
-const NUMBER_WORDS: [number, string][] = [
-  [2, "two"],
-  [3, "teen three तीन"],
-  [4, "chaar char four चार"],
-  [5, "paanch panch five पाँच पांच"],
-  [6, "chhe chhah chheh six छह छः छे"],
-  [7, "saat seven सात"],
-  [8, "aath eight आठ"],
-  [9, "nau nine नौ"],
-  [10, "das dus ten दस"],
-  [11, "gyarah gyaarah eleven ग्यारह"],
-  [12, "barah baarah twelve बारह"],
-  [15, "pandrah fifteen पंद्रह पन्द्रह"],
-  [20, "bees twenty बीस"],
-  [25, "pachees twentyfive पच्चीस"],
-  [50, "pachaas pachas fifty पचास"],
-  [100, "sau hundred सौ"],
-];
-const FRACTION_WORDS: [number, string][] = [
-  [2, "aadha aadhe aadhi half halves आधा आधे आधी"],
-  [3, "tihai tihaai third thirds तिहाई"],
-  [4, "chauthai chauthaai quarter quarters fourth fourths चौथाई"],
-  [5, "fifth fifths पाँचवाँ"],
-  [8, "eighth eighths"],
-];
-const wordsOf = (list: [number, string][]) => new Map(list.flatMap(([n, words]) => words.split(" ").map((w): [string, number] => [w, n])));
-const WHOLE = new Map([...wordsOf(NUMBER_WORDS), ["ek", 1], ["one", 1], ["एक", 1], ["do", 2], ["दो", 2]] as [string, number][]);
-const PLAIN = wordsOf(NUMBER_WORDS);
-const FRACTION = wordsOf(FRACTION_WORDS);
-const OVER = new Set("by upon over bata batta बटा बटे".split(" "));
-
-/** Every number in some words, written the same way: "teen chauthai" and "3 upon 4" are both "3/4". */
-export function numbersIn(s: string): string[] {
-  const tokens =
-    tidyMaths(s)
-      .toLowerCase()
-      .replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x966))
-      .replace(/(\d),(?=\d)/g, "$1")
-      .match(/\d+(?:\.\d+)?(?:\/\d+)?|[\p{L}\p{M}]+/gu) ?? [];
-  const value = (t: string | undefined, from: Map<string, number>) => (t === undefined ? undefined : /^\d/.test(t) ? t : from.get(t)?.toString());
-  const found: string[] = [];
-  for (let i = 0; i < tokens.length; i++) {
-    const [t, next, after] = tokens.slice(i, i + 3);
-    const top = value(t, WHOLE);
-    if (top && next && FRACTION.has(next)) {
-      found.push(`${top}/${FRACTION.get(next)}`);
-      i++;
-    } else if (top && OVER.has(next) && value(after, WHOLE)) {
-      found.push(`${top}/${value(after, WHOLE)}`);
-      i += 2;
-    } else if (FRACTION.has(t)) found.push(`1/${FRACTION.get(t)}`);
-    else if (value(t, PLAIN)) found.push(value(t, PLAIN)!);
-  }
-  return found;
-}
 
 type Read = Pick<PageProblem, "title" | "text" | "steps">;
 
@@ -259,8 +185,38 @@ export async function problemFrom(page: string, language: Written, send: Send, r
     const notes = (found ?? []).map((f) => `${f.id} "${f.line}": ${f.line === "step" ? "not a good step for this problem, or in the wrong place" : "gives too much away, misleads, or is unclear"}`);
     if (!found) second = null;
     else if (!last) second = notes;
-    if (!notes.length) return { ...made, language, lines: LINES[language], retried, letThrough: small, second };
+    if (!notes.length) return { ...made, language, lines: GUIDE[language], retried, letThrough: small, second };
     if (last) return { problem: "failed_checks", details: notes.map((n) => `the second reader: ${n}`) };
     written = await write({ your_last_try: made, a_reader_found: notes, now: "Write it all again, without these problems." });
   }
+}
+
+/** The same thing as a lesson for the chat. "guide" tells the chat that he only asks. */
+export function guideLesson({ title, language, text, steps, lines }: PageProblem): Lesson {
+  return {
+    title,
+    language,
+    guide: { problem: text },
+    invite: lines.opening.show,
+    avoid: "Never work anything out.",
+    listenFor: [title, "Chiku", ...(language === "hi-IN" ? ["pata nahi"] : [])],
+    opening: lines.opening,
+    layout: "steps",
+    ideas: steps.map((s) => ({
+      id: s.id,
+      label: s.label,
+      fact: s.step,
+      counts: s.counts,
+      not: s.not,
+      curious: s.label.show,
+      hint: s.hint,
+      check: s.smaller,
+      easy: s.smallest,
+      // He has nothing to tell or draw, because he doesn't know
+      tell: lines.stillStuck,
+      answer: lines.stillStuck,
+      sketch: [],
+    })),
+    giveaways: steps.map((s) => s.giveaways),
+  };
 }

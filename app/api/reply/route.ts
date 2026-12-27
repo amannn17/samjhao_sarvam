@@ -5,6 +5,8 @@ import type { ReplyEvent } from "@/lib/askChiku";
 import { errorCode, fromOurPage } from "@/lib/http";
 import { arrange } from "@/lib/layouts";
 import { lessonIn } from "@/lib/local";
+import { unseal } from "@/lib/pass";
+import { PHOTO } from "@/lib/photoWords";
 import { newMemory, readMemory, type Memory } from "@/lib/memory";
 import { CHIKU_MODEL, chat, decide, MARKING_MODEL, PRISM_LANGUAGES } from "@/lib/sarvam";
 import { takeTurn, upNext, type Input, type TurnResult } from "@/lib/turn";
@@ -20,7 +22,9 @@ export async function POST(req: Request) {
   const said = typeof body?.said === "string" ? body.said.trim().slice(0, 1500) : "";
   const input: Input | null = said ? { said } : body?.retry === true ? { retry: true } : body?.dontKnow === true ? { dontKnow: true } : null;
   if (!input && body?.opening !== true) return Response.json({ error: "bad_request" }, { status: 400 });
-  const lesson = await lessonIn(languageOf(req), lessonName(req));
+  const fromPhoto = new URL(req.url).searchParams.get("lesson") === PHOTO;
+  const lesson = fromPhoto ? unseal(body.pass) : await lessonIn(languageOf(req), lessonName(req));
+  if (!lesson) return Response.json({ error: "photo_gone" }, { status: 400 });
 
   const encoder = new TextEncoder();
   let next: Memory | null = null;

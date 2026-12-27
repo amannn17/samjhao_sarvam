@@ -53,6 +53,29 @@ const english: Lines = {
 
 export const LINES: Record<Written, Lines> = { "hi-IN": hinglish, "en-IN": english };
 
+/** For a problem to solve. They are the same every time, so they can't hold an answer. */
+type GuideLine = "opening" | "askedForAnswer" | "tried" | "stillStuck" | "finalAnswer" | "allDone" | "lastPage";
+export const GUIDE: Record<Written, Record<GuideLine, Line>> = {
+  "hi-IN": {
+    opening: { show: "Yeh toh mujhe aata hi nahi! Pehle kya karna hai?", speak: "यह तो मुझे आता ही नहीं! पहले क्या करना है?" },
+    askedForAnswer: { show: "Mujhe bhi nahi pata!", speak: "मुझे भी नहीं पता!" }, // then his next question
+    tried: { show: "Achha, ek baat batao!", speak: "अच्छा, एक बात बताओ!" }, // never "a bit more", which would judge their answer
+    stillStuck: { show: "Yeh wala teacher se poochte hain, phir mujhe sikhana!", speak: "यह वाला teacher से पूछते हैं, फिर मुझे सिखाना!" },
+    finalAnswer: { show: "Achha! Kaise pata chalega ki sahi hai?", speak: "अच्छा! कैसे पता चलेगा कि सही है?" },
+    allDone: { show: "Ab mujhe tareeka samajh aa gaya! Answer tum khud check karna.", speak: "अब मुझे तरीका समझ आ गया! Answer तुम खुद check करना।" },
+    lastPage: { show: "Answer khud check karo.", speak: "Answer खुद check करो।" },
+  },
+  "en-IN": {
+    opening: say("I don't know this one at all! What do we do first?"),
+    askedForAnswer: say("I don't know either!"),
+    tried: say("Okay, tell me one thing!"),
+    stillStuck: say("Let's ask your teacher about this one, then you teach me!"),
+    finalAnswer: say("Ooh! How can we tell if it's right?"),
+    allDone: say("Now I get how to do it! Check the answer yourself."),
+    lastPage: say("Check the answer yourself."),
+  },
+};
+
 /** A translated lesson brings its own lines. */
 export const linesOf = (lesson: Lesson): Lines => lesson.lines ?? LINES[lesson.language as Written];
 

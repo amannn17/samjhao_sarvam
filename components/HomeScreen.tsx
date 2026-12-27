@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Chiku, type Mouth, type Pose } from "./Chiku";
 import { MicButton, showLevel } from "./MicButton";
+import { PhotoButtons, PhotoPage, PhotoRow } from "./PhotoPage";
 import { Again, List, SideButton, Speaker } from "./SideButton";
 import { Sticker } from "./Sticker";
 import { TalkScreen } from "./TalkScreen";
@@ -12,6 +13,10 @@ import { hear } from "@/lib/hear";
 import type { HomeLine } from "@/lib/homeLines";
 import { DEFAULT_LANGUAGE, htmlLang, isWritten, LANGUAGES, liveLang, type Language, type Translated, type Written } from "@/lib/languages";
 import type { Screen, Talk } from "@/lib/local";
+import type { PhotoLesson } from "@/app/api/page/route";
+import type { NoLesson } from "@/lib/pageLesson";
+import { readPhoto, sendPhoto } from "@/lib/photo";
+import { PHOTO_LINES, PHOTO_WORDS, type PhotoLine } from "@/lib/photoWords";
 import { player } from "@/lib/player";
 import { post } from "@/lib/post";
 import { readLearned, readProfile, savedScreen, saveProfile, saveScreen, type Profile } from "@/lib/profile";
@@ -22,7 +27,8 @@ import { problem, type Words } from "@/lib/words";
 
 // Chiku asks for these in turn, and writes each answer on the cover of his notebook.
 type Field = "language" | "cls" | "subject";
-type Step = "start" | "hello" | Field | "topic" | "ready" | "stopped";
+type Step = "start" | "hello" | Field | "topic" | "photo" | "reading" | "ready" | "stopped";
+type Spoken = HomeLine | PhotoLine | "safety" | "wait";
 type Phase = "idle" | "speaking" | "opening-mic" | "listening" | "thinking";
 
 const EDIT = { language: "editLanguage", cls: "editClass", subject: "editSubject" } as const;
@@ -48,6 +54,8 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   const [topic, setTopic] = useState<Topic | null>(null);
   const [mouth, setMouth] = useState<Mouth>("closed");
   const [talking, setTalking] = useState(false); // the lesson is open
+  const [photo, setPhoto] = useState<string | null>(null); // what they photographed, only on this screen
+  const [own, setOwn] = useState<PhotoLesson | null>(null); // the lesson made from it. It lasts for one chat
   const [learned, setLearned] = useState<string[]>([]); // lessons with a sticker
 
   const known = useRef<Profile>({}); // the same as profile, for the steps below
@@ -85,6 +93,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
       setTalking(false);
       setLearned(readLearned());
       setTopic(null);
+      setOwn(null);
       setStep("topic");
       setBubble(now().home.topic);
       setCanHear(false);
@@ -195,21 +204,22 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   }
 
   /** His voice for a line. Asked for early where possible, so that there is no wait. */
-  function voiceFor(line: HomeLine | "safety" | "wait", lesson = ""): Promise<Sound | null> {
+  function voiceFor(line: Spoken, lesson = "", pass?: string): Promise<Sound | null> {
     const query = `line=${line}&lang=${speaks()}&lesson=${lesson}`;
-    let voice = voices.current.get(query);
+    const key = query + (pass ?? "");
+    let voice = voices.current.get(key);
     if (!voice) {
-      voice = post<{ audio: string | null }>(`/api/home-voice?${query}`, {}, new AbortController().signal).then(
+      voice = post<{ audio: string | null }>(`/api/home-voice?${query}`, { pass }, new AbortController().signal).then(
         ({ audio }) => (audio ? Sound.from(audio) : null),
       );
-      voices.current.set(query, voice);
-      const forget = () => voices.current.delete(query); // try again next time
+      voices.current.set(key, voice);
+      const forget = () => voices.current.delete(key); // try again next time
       voice.then((v) => v ?? forget(), forget);
     }
     return voice;
   }
 
-  const prepare = (...lines: HomeLine[]) => lines.forEach((line) => voiceFor(line).catch(() => {}));
+  const prepare = (...lines: Spoken[]) => lines.forEach((line) => voiceFor(line).catch(() => {}));
 
   function newTurn(): AbortSignal {
     turn.current.abort();
@@ -222,14 +232,14 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   }
 
   /** Chiku says a line. Resolves with whether it was heard, or null if a tap ended the turn. */
-  async function say(line: HomeLine | "safety" | "wait", text: string, signal: AbortSignal, lesson = ""): Promise<boolean | null> {
+  async function say(line: Spoken, text: string, signal: AbortSignal, lesson = "", pass?: string): Promise<boolean | null> {
     setPhase("speaking");
     setBubble(text);
     setTip("");
     lastVoice.current = null;
     setCanHear(false);
     let problemName = "no_voice";
-    const voice = await voiceFor(line, lesson).catch((e: Error) => {
+    const voice = await voiceFor(line, lesson, pass).catch((e: Error) => {
       if (e.message === "no_key" || e.message === "bad_key" || e.message === "limit" || e.message === "offline") problemName = e.message;
       return null;
     });
@@ -248,6 +258,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
     if (line !== "again") missed.current = 0;
     setStep(at);
     setHeard("");
+    setPhoto(null);
     setChoices(showChoices);
     if (at === "hello") prepare("language", "comfort");
     if (at === "language") prepare("cls");
@@ -358,7 +369,10 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
       }
     }
     const moved = (change.cls && change.cls !== known.current.cls) || (change.subject && change.subject !== known.current.subject);
-    if (moved) setTopic(null);
+    if (moved) {
+      setTopic(null);
+      setOwn(null);
+    }
     remember(change);
     if (topic && !moved) choose(topic);
     else goOn();
@@ -385,11 +399,66 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
         return showProblem(trouble);
       }
     }
+    setOwn(null);
     setTopic(chosen);
     setStep("ready");
     const spoken = await say("yes", `${now().home.yes} ${now().talks[name].opening}`, signal, name);
     if (spoken !== null) setPhase("idle");
   }
+
+  // ---- Teaching from a photo of their own book
+
+  /** He asks for a photo, or for another one. */
+  async function askPhoto(line: PhotoLine = "photo-ask", note = "") {
+    const signal = newTurn();
+    setStep("photo");
+    setHeard("");
+    setChoices(false);
+    prepare("photo-reading");
+    const text = PHOTO_LINES[speaks() as Written][line].show;
+    if ((await say(line, text, signal)) === null) return;
+    setPhase("idle");
+    if (note) setTip(note);
+  }
+
+  async function usePhoto(file: File) {
+    const signal = newTurn();
+    const speaking = speaks() as Written;
+    const ours = PHOTO_WORDS[speaking];
+    setPhoto(URL.createObjectURL(file));
+    setStep("reading");
+    void say("photo-reading", PHOTO_LINES[speaking]["photo-reading"].show, signal).then((s) => s !== null && setPhase("thinking"));
+    const slow = setTimeout(() => !signal.aborted && setTip(ours.slow), 12_000);
+    try {
+      const job = await sendPhoto("/api/page", file, known.current.subject === "Hindi" ? "hi-IN" : "en-IN", signal);
+      await readPhoto("/api/page", job, signal);
+      const made = await post<PhotoLesson | { none: NoLesson["problem"] }>(`/api/page?step=write&job=${job}&lang=${speaking}`, {}, signal);
+      if (signal.aborted) return;
+      if ("none" in made) return void askPhoto(made.none === "few_words" ? "photo-unclear" : made.none === "not_a_lesson" ? "photo-other" : "photo-failed");
+      const then = newTurn();
+      setTopic(null);
+      setOwn(made);
+      setStep("ready");
+      const spoken = await say("photo-yes", `${PHOTO_LINES[speaking]["photo-yes"].show} ${made.talk.opening}`, then, "", made.pass);
+      if (spoken === null) return;
+      setPhase("idle");
+      if (spoken) setTip(made.problem ? `“${made.problem}”` : ours.byAI);
+    } catch (e) {
+      if (signal.aborted) return;
+      const code = (e as Error).message;
+      if (code === "unreadable" || code === "not_a_photo") return void askPhoto("photo-unclear");
+      const { problems } = now().words;
+      const known = code === "offline" || code === "busy" || code === "limit" || code === "no_key" || code === "bad_key";
+      askPhoto("photo-failed", known ? problems[code] : ours.again);
+    } finally {
+      clearTimeout(slow);
+    }
+  }
+
+  // The photo is only kept while it is on the screen
+  useEffect(() => {
+    if (photo) return () => URL.revokeObjectURL(photo);
+  }, [photo]);
 
   async function stopForSafety() {
     const signal = newTurn();
@@ -467,15 +536,18 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
     setTalking(true);
   }
 
+  if (talking && own) return <TalkScreen {...own.talk} pass={own.pass} asked={{ voice: lastVoice.current }} onExit={() => history.back()} />;
   if (talking && topic?.lesson)
     return <TalkScreen {...screen.talks[topic.lesson.name]} asked={{ voice: lastVoice.current }} onExit={() => history.back()} />;
 
   const asking = step === "language" || step === "cls" || step === "subject";
   const onPage = step === "topic";
-  const waiting = phase === "idle" && step !== "start" && step !== "ready" && step !== "stopped";
+  const snapping = step === "photo" || step === "reading";
+  const ours = isWritten(language) ? PHOTO_WORDS[language] : null; // other languages don't have it yet
+  const waiting = phase === "idle" && !snapping && step !== "start" && step !== "ready" && step !== "stopped";
   const yourTurn = waiting || phase === "listening";
   const note =
-    tip || (step === "start" ? words.volume : !yourTurn || heard ? "" : onPage ? words.sayTopic : asking && choices ? words.sayOrPick : phase === "listening" ? words.justSay : "");
+    tip || (step === "photo" ? ours!.tip : step === "reading" ? ours!.reading : step === "start" ? words.volume : !yourTurn || heard ? "" : onPage ? words.sayTopic : asking && choices ? words.sayOrPick : phase === "listening" ? words.justSay : "");
   const pose: Pose = step === "ready" ? "grin" : phase === "listening" ? "listen" : phase === "thinking" ? "think" : phase === "speaking" ? "speak" : "wait";
 
   const values: Record<Field, string | undefined> = {
@@ -512,8 +584,10 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
       </div>
 
       <div className="copy">
-        {onPage ? (
-          <TopicPage profile={profile} words={words} questions={screen.questions} picked={picked} learned={learned} onEdit={edit} onPick={(t) => take(t.chapter, () => choose(t))} />
+        {snapping ? (
+          <PhotoPage words={ours!} photo={photo} reading={step === "reading"} />
+        ) : onPage ? (
+          <TopicPage photoRow={ours && <PhotoRow words={ours} onTap={() => pick(askPhoto)} />} profile={profile} words={words} questions={screen.questions} picked={picked} learned={learned} onEdit={edit} onPick={(t) => take(t.chapter, () => choose(t))} />
         ) : (
           <section className="cover" aria-label={words.notebook}>
             <div className="sticker">
@@ -522,6 +596,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
                 {(["language", "cls", "subject"] as const).map((field) => (
                   <Row key={field} name={words.fields[field]} value={values[field]} now={step === field} change={`${words.change}: ${words.fields[field]}`} onEdit={() => edit(field)} />
                 ))}
+                {own && <Row name={words.fields.topic} value={own.talk.topic} change={`${words.change}: ${words.fields.topic}`} onEdit={() => pick(goOn)} />}
                 {topic && (
                   <Row name={words.fields.topic} value={screen.questions[topic.lesson.name]} change={`${words.change}: ${words.fields.topic}`} onEdit={() => pick(goOn)} />
                 )}
@@ -560,6 +635,19 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
               </div>
             )}
           </div>
+          {snapping ? (
+            <PhotoButtons
+              words={ours!}
+              reading={step === "reading"}
+              onTap={() => {
+                tapped();
+                newTurn(); // quiet, while the camera is open
+                setPhase("idle");
+              }}
+              onPhoto={usePhoto}
+              onBack={() => pick(goOn)}
+            />
+          ) : (
           <div className="buttons">
             {canHear && (yourTurn || step === "ready") && phase !== "speaking" ? (
               <SideButton label={words.hearAgain} onTap={hearAgain}>
@@ -604,6 +692,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
               <span className="side" />
             )}
           </div>
+          )}
         </div>
       </div>
     </main>
@@ -617,9 +706,11 @@ function TopicPage({
   questions,
   picked,
   learned,
+  photoRow,
   onEdit,
   onPick,
 }: {
+  photoRow: ReactNode;
   profile: Profile;
   words: Words;
   questions: Record<string, string>;
@@ -640,6 +731,7 @@ function TopicPage({
         </button>
       </div>
       <ul>
+        {photoRow}
         {topicsFor(profile.subject).map(({ topic, subject: of }) => (
           <li key={topic.chapter} className={learned.includes(topic.lesson.name) ? "learned" : ""}>
             <button type="button" className={picked === topic.chapter ? "picked" : ""} onClick={() => onPick(topic)}>
