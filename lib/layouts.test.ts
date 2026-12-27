@@ -35,7 +35,8 @@ function checkPage(drawing: Part[][], name: string) {
 const draw = (layout: Layout, steps: Piece[][]) => arrange({ layout, ideas: steps.map((sketch) => ({ sketch }) as Idea) });
 
 test("every lesson's drawing fits the page, and nothing overlaps", () => {
-  for (const [name, lesson] of Object.entries(lessons)) checkPage(arrange(lesson), name);
+  for (const [language, all] of Object.entries(lessons))
+    for (const [name, lesson] of Object.entries(all)) checkPage(arrange(lesson), `${name}, ${language}`);
 });
 
 test("any icon fits in either layout", () => {
@@ -50,6 +51,6 @@ test("any icon fits in either layout", () => {
 });
 
 test("a cycle joins every step to the next, and the last to the first", () => {
-  const drawing = arrange(lessons["water-cycle"]);
+  const drawing = arrange(lessons["hi-IN"]["water-cycle"]);
   assert.ok(drawing.every((step) => step.filter((p) => "arrow" in p).length === 1));
 });

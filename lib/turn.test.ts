@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fixedDeposit as lesson } from "../lessons/fixed-deposit.ts";
 import type { Lesson } from "../lessons/types.ts";
+import { fixedDepositEnglish } from "../lessons/english.ts";
 import { waterCycle } from "../lessons/water-cycle.ts";
 import { LINES } from "./lines.ts";
 import { askMarker, markingPrompt } from "./marking.ts";
@@ -81,7 +82,7 @@ test("some facts missing: a hint for one of them, and then the next", async () =
   assert.equal(status(one.memory), OPEN);
   assert.equal(one.memory.now, "time");
   assert.equal(one.hint, true);
-  assert.ok(one.line.show.startsWith(LINES.tried.show));
+  assert.ok(one.line.show.startsWith(LINES["hi-IN"].tried.show));
 
   let shown = "";
   const mark = script(marking({ time: "ek saal ke liye rakhte hain", extra: "thode zyada paise milte hain" }));
@@ -383,4 +384,29 @@ test("the marking request shows no example verdict that could be copied, and say
   const { explained, refused } = await askMarker(memory, lesson, script(fake, fake).ask);
   assert.deepEqual(explained, {});
   assert.match(refused.extra, /did not say/);
+});
+
+test("an English chat stays in English, from the first hint to the end", async () => {
+  const english = fixedDepositEnglish;
+  const hindi = /[\u0900-\u097F]|\b(hai|nahi|kya|toh|aur|paise|mein)\b/;
+  const { ask } = script();
+  const lines: string[] = [];
+  let memory = newMemory(english);
+  for (let i = 0; i < 12; i++) {
+    const turn = await takeTurn(memory, { said: "I don't know" }, english, { mark: ask, write: ask });
+    for (const l of [...(turn.explain?.steps.map((s) => s.line) ?? []), turn.line, ...upNext(turn.memory, english)]) lines.push(l.show, l.speak);
+    memory = turn.memory;
+    if (turn.kind === "done") break;
+  }
+  assert.match(lines.at(-1) + lines.join(" "), /break/);
+  for (const l of lines) assert.doesNotMatch(l, hindi);
+  // The marking looks for the same facts in both languages
+  assert.deepEqual(english.ideas.map((i) => [i.id, i.fact, i.counts, i.not]), lesson.ideas.map((i) => [i.id, i.fact, i.counts, i.not]));
+
+  const all = script(marking({ time: "one year", extra: "more money back", early: "you get less" }));
+  const said = "One year, then more money back, and if you break it you get less";
+  const end = await takeTurn(newMemory(english), { said }, english, { mark: all.ask, write: all.ask });
+  assert.equal(end.kind, "done");
+  assert.deepEqual(end.terms!.map((t) => t.show).length, 3);
+  assert.match(end.line.show, /^Now I get all of it/);
 });

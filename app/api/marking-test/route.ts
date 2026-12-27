@@ -12,7 +12,7 @@ export type Result = { prism: number | null; marker: boolean | null; refused?: s
 export type Results = { results: Result[]; sureYes: number; sureNo: number };
 
 async function run({ lesson: name, fact, said }: Sample): Promise<Result> {
-  const lesson = lessons[name];
+  const lesson = lessons["hi-IN"][name];
   const memory = newMemory(lesson);
   memory.now = fact;
   memory.turns.push({ who: "student", text: said });

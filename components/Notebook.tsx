@@ -6,6 +6,7 @@
 // look. The last page has everything he understood.
 import { useEffect, useRef, useState } from "react";
 import type { Mark, Memory } from "@/lib/memory";
+import type { Words } from "@/lib/words";
 import { Sketch, type Drawing } from "./Sketch";
 
 export type Pencil = { text: string; live: boolean }; // live: still speaking
@@ -14,6 +15,7 @@ const FLIP_MS = 800;
 const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 type Props = {
+  words: Words;
   topic: string;
   labels: Record<string, string>; // the open question for each fact
   terms: Record<string, string | undefined>; // the word for it in school books
@@ -47,7 +49,7 @@ export function Notebook(props: Props) {
   }, [old]);
 
   return (
-    <section className="notebook" aria-label="Chiku ki copy">
+    <section className="notebook" aria-label={props.words.notebook}>
       {/* The old page comes first, so that it isn't redrawn. CSS puts it on top. */}
       {old && old.page !== page && <Page key={old.page} {...old.props} flipping={props.drawing?.only == null} />}
       <Page key={page} {...props} back={props.drawing?.only != null} />
@@ -57,7 +59,7 @@ export function Notebook(props: Props) {
 
 const isClear = (m: Mark) => m.status === "clear";
 
-function Page({ topic, labels, terms, notes, started, ended, pencil, drawing, flipping, back }: Props & { flipping?: boolean; back?: boolean }) {
+function Page({ words, topic, labels, terms, notes, started, ended, pencil, drawing, flipping, back }: Props & { flipping?: boolean; back?: boolean }) {
   const list = useRef<HTMLUListElement | null>(null);
   const clear = notes.marks.filter(isClear);
   // What was already clear is on an earlier page
@@ -75,7 +77,7 @@ function Page({ topic, labels, terms, notes, started, ended, pencil, drawing, fl
       // A new key makes a changed line write itself again
       <li key={mark.id + mark.quote} className="clear">
         <Tick className="sign" />
-        <span className="unseen">Samajh aa gaya:</span>
+        <span className="unseen">{words.understood}:</span>
         <span className="words">{upper(mark.quote)}</span>{" "}
         {term(mark)}
       </li>
@@ -99,7 +101,7 @@ function Page({ topic, labels, terms, notes, started, ended, pencil, drawing, fl
       <h2>
         {topic}
         {!ended && clear.length > 0 && (
-          <span className="ticks" role="img" aria-label={`${clear.length} samajh aa gaya`}>
+          <span className="ticks" role="img" aria-label={`${clear.length}: ${words.understood}`}>
             {clear.map((m) => (
               <Tick key={m.id} />
             ))}

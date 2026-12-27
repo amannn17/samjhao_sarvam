@@ -26,7 +26,7 @@ const lastQuestion = (text: string) => text.split(/(?<=[?!.…])\s+/).findLast((
 
 // Small words that most lines share, so they don't show that he is repeating the student.
 const COMMON = new Set(
-  "kya kyun kyu kaise kab hai hain ho hota hoti hote toh to par aur mein me ka ke ki ko se na bhi hi yeh woh main mujhe".split(" "),
+  "kya kyun kyu kaise kab hai hain ho hota hoti hote toh to par aur mein me ka ke ki ko se na bhi hi yeh woh main mujhe what why how when where who is are was the a an of it and but so that this you your my i do does did can if".split(" "),
 );
 /** Whole words only, so "rate" is not found inside "karate". */
 function mentions(text: string, phrase: string): boolean {
@@ -35,7 +35,7 @@ function mentions(text: string, phrase: string): boolean {
 
 // Little sounds and words that are fine at the start of any line.
 const REACTIONS = new Set(
-  "achha accha acha arre are haan han hmm hm wah wow oho hehe haha ruko sach sachi pakka theek ek do bas phir ab".split(" "),
+  "achha accha acha arre are haan han hmm hm wah wow oho hehe haha ruko sach sachi pakka theek ek do bas phir ab oh ooh ok okay hey really wait yay no yes and so but then".split(" "),
 );
 
 /** The line without its opening reaction, if it has one. */
@@ -68,8 +68,9 @@ export function brokenRule(reply: Line, turns: Turn[], lesson: Lesson): string |
   const said = turns.filter((t) => t.who === "student").map((t) => t.text).join(" . ");
 
   if (!show || !reply.speak) return "The line was empty.";
+  const hinglish = lesson.language === "hi-IN";
   if (/[\u0900-\u097F]/.test(reply.show)) return '"show" must use English letters only.';
-  if (!/[\u0900-\u097F]/.test(reply.speak)) return '"speak" must write Hindi words in Devanagari.';
+  if (hinglish && !/[\u0900-\u097F]/.test(reply.speak)) return '"speak" must write Hindi words in Devanagari.';
   if (!show.endsWith("?")) return "The line must end with your question.";
   // A one-word echo such as "Roz?" before the real question is allowed.
   const questions = show.split(/(?<=[?!.])\s+/).filter((s) => s.endsWith("?") && s.split(/\s+/).length > 2);

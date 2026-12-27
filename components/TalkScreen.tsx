@@ -1,52 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Chiku, type Mouth, type Pose } from "./Chiku";
 import { MicButton } from "./MicButton";
 import { Notebook, type Pencil } from "./Notebook";
+import { Again, List, SideButton, Speaker } from "./SideButton";
 import { drawingTime, type Drawing } from "./Sketch";
 import { askChiku, type Explanation, type Reply, type Spoken, type Understood } from "@/lib/askChiku";
-import { Player } from "@/lib/player";
+import { htmlLang, type Language } from "@/lib/languages";
+import { player } from "@/lib/player";
 import { startLive, type Live } from "@/lib/live";
 import { helpLeft, type Memory } from "@/lib/memory";
-import { MAX_SECONDS, PATIENCE_MS, startRecording, wakeMeter, type Recording } from "@/lib/recorder";
+import { post } from "@/lib/post";
+import { MAX_SECONDS, micProblem, PATIENCE_MS, startRecording, wakeMeter, type Recording } from "@/lib/recorder";
 import { Sound } from "@/lib/sound";
+import { problem, WORDS } from "@/lib/words";
 
 type Phase = "start" | "greeting" | "ready" | "opening-mic" | "listening" | "thinking" | "reacting" | "speaking" | "done" | "stopped";
 type Sounds = { wow: Sound | null; thinking: Sound | null };
-
-const HELLO = "Hi! Main Chiku.";
-const HINT = "Mic khul raha hai. Phone pooche toh allow karo.";
-const NEXT_HINT = "Ab tum batao. Apne words mein.";
-
-// Shown at the end. Never a score.
-const ALL_CLEAR = "Tumne Chiku ko sab samjha diya!";
-const STILL_OPEN = "Copy mein jahan ? hai, woh abhi baaki hai.";
-
-const MESSAGES: Record<string, string> = {
-  not_started: "Aaram se socho. Ready ho toh tap karo.",
-  silent: "Kuch sunai nahi diya. Mic ke paas aake phir se bolo?",
-  mic_blocked: "Mic band hai. Browser ki settings mein mic allow karo, phir tap karo.",
-  mic_missing: "Koi mic nahi mila. Sound settings mein mic check karo, phir tap karo.",
-  mic_busy: "Mic khul nahi raha. Doosre app ya call band karke phir tap karo.",
-  mic_unsupported: "Is browser mein mic nahi chalta. Link ko Chrome ya Safari mein kholo.",
-  offline: "Internet chala gaya. Wapas aaye toh phir se bhejo.",
-  busy: "Chiku abhi thoda busy hai. Ek minute baad phir se bhejo.",
-  no_key: "Setup baaki hai: SARVAM_API_KEY jodo, phir redeploy karo.",
-  bad_key: "Sarvam key kaam nahi kar rahi. SARVAM_API_KEY check karo.",
-  failed: "Kuch atak gaya. Tumhari baat yaad hai, phir se bhejo.",
-  no_voice: "Awaaz nahi aayi, par Chiku ka sawaal upar likha hai.",
-  sound_blocked: "Awaaz nahi chali. “Phir se suno” dabao.",
-};
-
-// The browser's name for each mic problem, matched to advice that fixes it.
-const MIC_ERRORS: Record<string, string> = {
-  NotAllowedError: "mic_blocked",
-  SecurityError: "mic_blocked",
-  NotFoundError: "mic_missing",
-  OverconstrainedError: "mic_missing",
-  NotSupportedError: "mic_unsupported",
-};
 
 // If a reply takes longer than this, he says "Hmm…" once.
 const HUM_AFTER_MS = 1200;
@@ -56,34 +27,9 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** A tiny buzz on phones that support it. */
 const buzz = () => navigator.vibrate?.(15);
 
-async function post<T>(url: string, body: Blob | object, signal: AbortSignal): Promise<T> {
-  const isBlob = body instanceof Blob;
-  const timed = new AbortController();
-  const cancel = () => timed.abort();
-  const timer = setTimeout(cancel, 60_000);
-  signal.addEventListener("abort", cancel, { once: true });
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": isBlob ? body.type || "application/octet-stream" : "application/json" },
-      body: isBlob ? body : JSON.stringify(body),
-      signal: timed.signal,
-    });
-  } catch {
-    throw new Error(navigator.onLine ? "failed" : "offline");
-  } finally {
-    clearTimeout(timer);
-    signal.removeEventListener("abort", cancel);
-  }
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data) throw new Error(data?.error ?? "failed");
-  return data as T;
-}
-
 /** On "Pata nahi", while there is still a hint to get. */
-const Bulb = () => (
-  <svg width="20" height="27" viewBox="0 0 15 20" role="img" aria-label="Hint milega">
+const Bulb = ({ label }: { label: string }) => (
+  <svg width="20" height="27" viewBox="0 0 15 20" role="img" aria-label={label}>
     <path
       d="M7.5 1.5 C3.8 1.5 1.5 4.2 1.5 7.3 C1.5 10 4 11.2 4.4 13.5 H10.6 C11 11.2 13.5 10 13.5 7.3 C13.5 4.2 11.2 1.5 7.5 1.5 Z"
       fill="#ffc928"
@@ -95,28 +41,8 @@ const Bulb = () => (
   </svg>
 );
 
-const Again = () => (
-  <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
-    <path
-      d="M19 12 a7 7 0 1 1 -2.2 -5.1 M17.5 2.5 V7.3 H12.7"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-/** A small round button beside the mic. */
-const SideButton = ({ label, onTap, children }: { label: string; onTap: () => void; children: ReactNode }) => (
-  <button type="button" className="side" onClick={onTap}>
-    <span className="round">{children}</span>
-    {label}
-  </button>
-);
-
-type Props = {
+export type TalkProps = {
+  language: Language;
   lesson: string; // its name in the link
   topic: string;
   invite: string; // what he says he wants to learn, before the chat starts
@@ -126,9 +52,17 @@ type Props = {
   fresh: Memory; // a chat that hasn't started
 };
 
-export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fresh }: Props) {
-  const [phase, setPhase] = useState<Phase>("start");
-  const [bubble, setBubble] = useState(HELLO);
+type Props = TalkProps & {
+  // From the home screen, where he has already asked his first question. Then the mic opens at once.
+  asked?: { voice: Sound | null };
+  onExit?: () => void; // back to the home screen
+};
+
+export function TalkScreen({ language, lesson, topic, invite, opening, labels, terms, fresh, asked: fromHome, onExit }: Props) {
+  const words = WORDS[language];
+  const about = `lesson=${lesson}&lang=${language}`; // for our server
+  const [phase, setPhase] = useState<Phase>(fromHome ? "opening-mic" : "start");
+  const [bubble, setBubble] = useState(words.hello);
   const [caption, setCaption] = useState(invite);
   const [mouth, setMouth] = useState<Mouth>("closed");
   const [fading, setFading] = useState(false); // the mic is about to stop by itself
@@ -153,12 +87,11 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
   const handsFree = useRef(true); // the mic opens by itself, unless it had a problem
   const recording = useRef<Recording | null>(null);
   const hangUp = useRef<(() => void) | null>(null); // stops the live words
-  const player = useRef<Player | null>(null);
   const run = useRef(new AbortController()); // cancelled when the student starts over
   const bars = useRef<HTMLSpanElement | null>(null);
 
   const unlockSound = () => {
-    (player.current ??= new Player()).unlock();
+    player.unlock();
     wakeMeter();
   };
 
@@ -167,7 +100,7 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
     setPhase("ready");
     setFace(null);
     setBubble(asked.current);
-    setCaption(MESSAGES[code] ?? MESSAGES.failed);
+    setCaption(problem(words, code));
     setRetry(again ? () => again : null);
   }
 
@@ -182,7 +115,7 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
     hum.current = {
       timer: setTimeout(() => {
         const { thinking } = sounds.current;
-        if (thinking && !signal.aborted) hum.current.playing = player.current!.play(thinking, setMouth);
+        if (thinking && !signal.aborted) hum.current.playing = player.play(thinking, setMouth);
       }, HUM_AFTER_MS),
     };
   }
@@ -194,7 +127,7 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
   }
 
   const listenTo = async (audio: Blob, signal: AbortSignal) =>
-    (await post<{ transcript: string }>(`/api/listen?lesson=${lesson}`, audio, signal)).transcript;
+    (await post<{ transcript: string }>(`/api/listen?${about}`, audio, signal)).transcript;
 
   /** The student has paused. Send what they said so far, in case that was all of it. */
   function listenEarly(soFar: () => Promise<Blob | null>) {
@@ -235,7 +168,7 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
   async function getReply(input: { said: string } | { dontKnow: true } | { retry: true }, thinking = false) {
     const { signal } = run.current;
     if (!thinking) {
-      startThinking("dontKnow" in input ? "“Pata nahi”" : "");
+      startThinking("dontKnow" in input ? `“${words.dontKnow}”` : "");
       clock.current = null;
     }
     setPencil("said" in input ? { text: input.said, live: false } : null);
@@ -244,7 +177,7 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
     };
     try {
       let party: Promise<void> | undefined;
-      const spoken = await askChiku(lesson, { ...input, memory: memory.current }, signal, (now) => {
+      const spoken = await askChiku(about, { ...input, memory: memory.current }, signal, (now) => {
         thought();
         party = celebrate(now, signal);
       });
@@ -277,7 +210,7 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
     setBubble(text);
     setFace((kind === "done" && marks.some((m) => m.status === "clear")) || hint ? "grin" : null);
     setPhase("speaking");
-    const heard = await player.current!.play(line, setMouth, showTimes);
+    const heard = await player.play(line, setMouth, showTimes);
     if (signal.aborted) return;
     setFace(null);
     if (kind === "safety") {
@@ -285,9 +218,9 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
       setCaption("");
     } else if (kind === "done") {
       setPhase("done");
-      setCaption(marks.every((m) => m.status === "clear") ? ALL_CLEAR : STILL_OPEN);
+      setCaption(marks.every((m) => m.status === "clear") ? words.allClear : words.stillOpen);
     } else {
-      await yourTurn(heard ? NEXT_HINT : line.empty ? MESSAGES.no_voice : MESSAGES.sound_blocked, heard);
+      await yourTurn(heard ? words.yourTurn : line.empty ? words.problems.no_voice : words.problems.sound_blocked, heard);
     }
   }
 
@@ -309,7 +242,7 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
     setFace("wow");
     setBubble("Ohhh!");
     const { wow } = sounds.current;
-    await Promise.all([wait(600), wow && player.current!.play(wow, setMouth)]);
+    await Promise.all([wait(600), wow && player.play(wow, setMouth)]);
     if (signal.aborted) return;
     setPencil(null);
     setNotes({ ...memory.current, marks, page }); // his next question comes on the next page
@@ -323,7 +256,7 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
       setPhase("speaking");
       setFace("grin");
       setBubble(text);
-      const heard = await player.current!.play(voices[i], setMouth, showTimes);
+      const heard = await player.play(voices[i], setMouth, showTimes);
       if (signal.aborted) return;
       await wait(heard ? 250 : 2500); // without his voice, leave time to read
       if (signal.aborted) return;
@@ -340,7 +273,7 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
       setBubble(text);
       setDrawing({ steps: drawing, upTo: whole ? (part ?? -1) : last, only: whole ? null : part });
       const [heard] = await Promise.all([
-        player.current!.play(voices[i], setMouth, showTimes),
+        player.play(voices[i], setMouth, showTimes),
         wait(part === null ? 0 : drawingTime(drawing[part])),
       ]);
       if (signal.aborted) return;
@@ -361,6 +294,22 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
     if (!signal.aborted) await openMic(PATIENCE_MS);
   }
 
+  /** His short sounds load while he talks. Without them he just thinks quietly. */
+  function loadSounds(signal: AbortSignal) {
+    post<Record<keyof Sounds, string | null>>(`/api/sounds?${about}`, {}, signal).then(
+      ({ wow, thinking }) => (sounds.current = { wow: wow ? Sound.from(wow) : null, thinking: thinking ? Sound.from(thinking) : null }),
+      () => {},
+    );
+  }
+
+  /** He has asked his first question on the home screen, and they tapped "Chiku ko samjhao". */
+  function carryOn(voice: Sound | null) {
+    loadSounds(run.current.signal);
+    setBubble(opening);
+    setLastVoice(voice);
+    yourTurn(words.micTip, true);
+  }
+
   // Browsers only allow sound after a tap, so "Shuru karo" lets Chiku speak first.
   async function begin() {
     unlockSound();
@@ -369,26 +318,22 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
     setPhase("greeting");
     setCaption("");
     setNotes(fresh);
-    let note = MESSAGES.no_voice;
+    let note = words.problems.no_voice;
     let heard = false;
     try {
-      const { reply, line } = await askChiku(lesson, { opening: true }, signal, () => {});
+      const { reply, line } = await askChiku(about, { opening: true }, signal, () => {});
       if (signal.aborted) return;
       memory.current = reply.memory;
-      // His short sounds load while he talks. Without them he just thinks quietly.
-      post<Record<keyof Sounds, string | null>>(`/api/sounds?lesson=${lesson}`, {}, signal).then(
-        ({ wow, thinking }) => (sounds.current = { wow: wow ? Sound.from(wow) : null, thinking: thinking ? Sound.from(thinking) : null }),
-        () => {},
-      );
+      loadSounds(signal);
       setBubble(reply.text);
       setLastVoice(line);
       setPhase("speaking");
-      heard = await player.current!.play(line, setMouth);
-      if (heard) note = HINT;
-      else if (!line.empty) note = MESSAGES.sound_blocked;
+      heard = await player.play(line, setMouth);
+      if (heard) note = words.micTip;
+      else if (!line.empty) note = words.problems.sound_blocked;
     } catch (e) {
       const code = (e as Error).message;
-      if (code === "no_key" || code === "bad_key") note = MESSAGES[code];
+      if (code === "no_key" || code === "bad_key") note = words.problems[code];
     }
     if (signal.aborted) return;
     // Even without his voice, the question shows and the student can carry on.
@@ -435,7 +380,7 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
         },
         patience,
         (ctx, source) => {
-          live = startLive(lesson, ctx, source, (text) => setPencil({ text, live: true }));
+          live = startLive(about, ctx, source, (text) => setPencil({ text, live: true }));
           hangUp.current = () => live?.cancel();
         },
       );
@@ -447,12 +392,12 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
       recording.current = rec;
       handsFree.current = true;
       setPhase("listening");
-      setCaption("Sun raha hoon. Aaram se bolo.");
+      setCaption(words.listeningTip);
     } catch (e) {
       if (signal.aborted) return;
       console.warn("Mic problem:", (e as Error).name);
       handsFree.current = false; // wait for a tap next time
-      fail(MIC_ERRORS[(e as Error).name] ?? "mic_busy");
+      fail(micProblem(e));
     }
   }
 
@@ -470,8 +415,8 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
     dropRecording();
     const { signal } = run.current;
     setPhase("speaking");
-    const heard = await player.current!.play(voice, setMouth);
-    if (!signal.aborted) await yourTurn(heard ? NEXT_HINT : MESSAGES.sound_blocked, heard);
+    const heard = await player.play(voice, setMouth);
+    if (!signal.aborted) await yourTurn(heard ? words.yourTurn : words.problems.sound_blocked, heard);
   }
 
   function startOver() {
@@ -479,11 +424,11 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
     run.current = new AbortController();
     dropRecording();
     clearTimeout(hum.current.timer);
-    player.current?.stop();
+    player.stop();
     asked.current = opening;
     memory.current = fresh;
     setPhase("start");
-    setBubble(HELLO);
+    setBubble(words.hello);
     setCaption(invite);
     setFace(null);
     setNotes(fresh);
@@ -515,11 +460,15 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
 
   // Let go of the mic and stop the voice if the page is closed.
   useEffect(() => {
-    const leave = () => {
-      recording.current?.cancel();
-      player.current?.stop();
+    if (run.current.signal.aborted) run.current = new AbortController();
+    if (fromHome) carryOn(fromHome.voice);
+    return () => {
+      run.current.abort();
+      clearTimeout(hum.current.timer);
+      dropRecording();
+      player.stop();
     };
-    return leave;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the screen opens
   }, []);
 
   const help = helpLeft(notes); // what "Pata nahi" gets them now
@@ -531,23 +480,23 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
   const poses: Partial<Record<Phase, Pose>> = { listening: "listen", thinking: "think", speaking: "speak", done: anyClear ? "grin" : "wait" };
 
   const micLabel: Record<Phase, string> = {
-    start: "Shuru karo",
-    greeting: "Chiku aa raha hai",
-    ready: "Tap karke samjhao",
-    "opening-mic": "Mic khul raha hai",
-    listening: fading ? "Bas? Bhej raha hoon…" : hurry ? "Bas 5 second aur…" : "Ho gaya? Tap karo",
-    thinking: "Chiku soch raha hai",
-    reacting: "Chiku likh raha hai",
-    speaking: "Chiku bol raha hai",
-    done: tryAgain ? "Haan, try karte hain" : "Phir se samjhao",
-    stopped: "Khel ruk gaya hai",
+    start: words.start,
+    greeting: words.greeting,
+    ready: words.ready,
+    "opening-mic": words.openingMic,
+    listening: fading ? words.sending : hurry ? words.hurry : words.listening,
+    thinking: words.thinking,
+    reacting: words.reacting,
+    speaking: words.speaking,
+    done: tryAgain ? words.tryAgain : words.teachAgain,
+    stopped: words.stopped,
   };
 
   return (
-    <main className={`screen ${phase}`}>
+    <main className={`screen ${phase}`} lang={htmlLang(language)}>
       <header>
-        <h1>Chiku ki copy</h1>
-        <button type="button" className="close" aria-label="Band karke shuru se karo" onClick={startOver}>
+        <h1>{words.notebook}</h1>
+        <button type="button" className="close" aria-label={onExit ? words.close : words.startAgain} onClick={onExit ?? startOver}>
           <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
             <path d="M4 4 L18 18 M18 4 L4 18" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
           </svg>
@@ -564,6 +513,7 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
 
       <div className="book">
         <Notebook
+          words={words}
           topic={topic}
           labels={labels}
           terms={terms}
@@ -581,12 +531,12 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
           </p>
           <div className="buttons">
             {tryAgain ? (
-              <SideButton label="Shuru se" onTap={startOver}>
+              <SideButton label={words.startAgain} onTap={startOver}>
                 <Again />
               </SideButton>
             ) : phase === "ready" && retry ? (
               <SideButton
-                label="Phir se bhejo"
+                label={words.sendAgain}
                 onTap={() => {
                   unlockSound();
                   retry();
@@ -595,17 +545,8 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
                 <Again />
               </SideButton>
             ) : theirTurn && lastVoice ? (
-              <SideButton label="Phir se suno" onTap={() => sayAgain(lastVoice)}>
-                <svg width="26" height="26" viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M2 7 H6 L11 3 V17 L6 13 H2 Z" fill="currentColor" />
-                  <path
-                    d="M14 7 C15.6 8.6 15.6 11.4 14 13"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
+              <SideButton label={words.hearAgain} onTap={() => sayAgain(lastVoice)}>
+                <Speaker />
               </SideButton>
             ) : (
               <span className="side" />
@@ -620,14 +561,18 @@ export function TalkScreen({ lesson, topic, invite, opening, labels, terms, fres
             />
             {theirTurn ? (
               <SideButton
-                label={help === "explain" ? "Samjha do" : "Pata nahi"}
+                label={help === "explain" ? words.explain : words.dontKnow}
                 onTap={() => {
                   unlockSound();
                   dropRecording();
                   getReply({ dontKnow: true });
                 }}
               >
-                {help === "hint" ? <Bulb /> : <b aria-hidden="true">?</b>}
+                {help === "hint" ? <Bulb label={words.hintComing} /> : <b aria-hidden="true">?</b>}
+              </SideButton>
+            ) : onExit && (phase === "done" || phase === "stopped") ? (
+              <SideButton label={words.otherTopics} onTap={onExit}>
+                <List />
               </SideButton>
             ) : (
               <span className="side" />

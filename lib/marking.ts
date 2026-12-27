@@ -150,7 +150,7 @@ function ownWords(text: string, before: Turn[]): string[] {
   const own = words.filter((_, i) => !recited.has(i));
   return recited.size && own.length < 3 ? [] : own;
 }
-const AGREE = new Set("haan han ha yes ji sahi theek hai bilkul achha".split(" "));
+const AGREE = new Set("haan han ha yes ji sahi theek hai bilkul achha yeah right correct true ok okay exactly".split(" "));
 
 /** Return what is wrong with a quote, or null if the student really said it themselves. */
 export function quoteProblem(quote: string, turns: Turn[]): string | null {

@@ -18,6 +18,16 @@ export type Result =
 
 export type Recording = { stop: () => void; cancel: () => void; level: () => number };
 
+// The browser's name for each mic problem, matched to advice in lib/words.ts that fixes it.
+const MIC_ERRORS: Record<string, string> = {
+  NotAllowedError: "mic_blocked",
+  SecurityError: "mic_blocked",
+  NotFoundError: "mic_missing",
+  OverconstrainedError: "mic_missing",
+  NotSupportedError: "mic_unsupported",
+};
+export const micProblem = (e: unknown) => MIC_ERRORS[(e as Error).name] ?? "mic_busy";
+
 // One audio meter for the whole visit. iPhones only start it inside a tap, and
 // later the mic opens without one, so it is kept and used again.
 let ctx: AudioContext | null = null;

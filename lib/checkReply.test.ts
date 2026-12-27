@@ -14,7 +14,7 @@ test("a good question passes", () => {
 });
 
 test("every prepared question passes the same rules, even if the student has said nothing yet", () => {
-  for (const lesson of Object.values(lessons))
+  for (const lesson of Object.values(lessons).flatMap((all) => Object.values(all)))
     for (const { hint, easy, check: last } of lesson.ideas)
       for (const line of [hint, last, easy])
         assert.equal(

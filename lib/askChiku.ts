@@ -29,7 +29,7 @@ export type ReplyEvent =
 
 export type Spoken = { reply: Reply; line: Sound; terms: Sound[]; steps: Sound[] };
 
-export async function askChiku(lesson: string, body: object, signal: AbortSignal, onUnderstood: (now: Understood) => void): Promise<Spoken> {
+export async function askChiku(about: string, body: object, signal: AbortSignal, onUnderstood: (now: Understood) => void): Promise<Spoken> {
   const line = new Sound();
   const first: Sound[] = [];
   const voiceOf = (which: number | "line") => (which === "line" ? line : (first[which] ??= new Sound()));
@@ -37,7 +37,7 @@ export async function askChiku(lesson: string, body: object, signal: AbortSignal
 
   let res: Response;
   try {
-    res = await fetch(`/api/reply?lesson=${lesson}`, {
+    res = await fetch(`/api/reply?${about}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

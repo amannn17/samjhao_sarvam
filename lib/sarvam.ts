@@ -1,7 +1,8 @@
 // The only file that talks to Sarvam. It runs on the server, so the API key
 // never reaches the browser.
 import WebSocket from "ws";
-import { VOICE } from "./chiku.ts";
+import { VOICES } from "./chiku.ts";
+import type { Language } from "./languages.ts";
 
 const BASE = "https://api.sarvam.ai";
 
@@ -54,7 +55,7 @@ async function request(path: string, body: FormData | object, timeoutMs: number)
 const call = async (path: string, body: FormData | object, timeoutMs: number) => (await request(path, body, timeoutMs)).json();
 
 /** Saaras: speech to text. "translit" writes Hindi in English letters, like the rest of the app. */
-export async function transcribe(audio: Blob, language: string, listenFor: string[]): Promise<string> {
+export async function transcribe(audio: Blob, language: Language, listenFor: string[]): Promise<string> {
   const form = new FormData();
   form.append("file", audio, audio.type.includes("wav") ? "speech.wav" : "speech");
   form.append("model", "saaras:v4");
@@ -70,7 +71,7 @@ export async function transcribe(audio: Blob, language: string, listenFor: strin
  * script. The finished text comes in English letters, like the rest of the app.
  * https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/realtime-streaming
  */
-export function openLiveListening(language: string, listenFor: string[]): WebSocket {
+export function openLiveListening(language: Language, listenFor: string[]): WebSocket {
   const key = process.env.SARVAM_API_KEY?.trim();
   if (!key) throw new SarvamError("no_key", "SARVAM_API_KEY is not set");
   const settings = new URLSearchParams({
@@ -143,7 +144,7 @@ type Answer = { noul?: number; choice?: string; probabilities?: Record<string, n
 export type Decide = (state: object, questions: Record<string, Question>) => Promise<Record<string, Answer>>;
 
 // The languages Prism decides in. In any other, 105B decides alone.
-export const PRISM_LANGUAGES = ["hi-IN"]; // Hindi, English and a mix
+export const PRISM_LANGUAGES: Language[] = ["hi-IN", "en-IN"];
 
 /**
  * Prism: yes or no, with how likely each is. It writes no text. All questions go
@@ -154,7 +155,7 @@ export const decide: Decide = async (state, questions) => {
   return data?.answers ?? {};
 };
 
-const voiceRequest = (text: string, language: string) => ({
+const voiceRequest = (text: string, language: Language) => ({
   text,
   language_code: language,
   model: "bulbul:v4-flash",
@@ -162,11 +163,11 @@ const voiceRequest = (text: string, language: string) => ({
 });
 
 /** Bulbul: text to speech. Returns base64 MP3. */
-export async function speak(text: string, language: string): Promise<string | null> {
+export async function speak(text: string, language: Language): Promise<string | null> {
   const base = voiceRequest(text, language);
   let data;
   try {
-    data = await call("/text-to-speech", { ...base, ...VOICE }, 12_000);
+    data = await call("/text-to-speech", { ...base, ...VOICES[language] }, 12_000);
   } catch (e) {
     // A mistyped or retired voice should not leave Chiku silent.
     if (!(e instanceof SarvamError) || ![400, 422].includes(e.status)) throw e;
@@ -180,8 +181,8 @@ export async function speak(text: string, language: string): Promise<string | nu
  * Bulbul, streamed: the voice arrives in pieces while the rest is still being made.
  * https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/streaming-api/http-stream
  */
-export async function* speakLive(text: string, language: string): AsyncGenerator<Uint8Array> {
-  const res = await request("/text-to-speech/stream", { ...voiceRequest(text, language), ...VOICE }, 15_000);
+export async function* speakLive(text: string, language: Language): AsyncGenerator<Uint8Array> {
+  const res = await request("/text-to-speech/stream", { ...voiceRequest(text, language), ...VOICES[language] }, 15_000);
   if (!res.body) throw new SarvamError("failed", "/text-to-speech/stream: no sound");
   yield* res.body as unknown as AsyncIterable<Uint8Array>;
 }

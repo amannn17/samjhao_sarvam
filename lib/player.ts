@@ -8,7 +8,7 @@ const SILENCE =
 const STEP = 0.09; // seconds between mouth changes
 const LOOP: Mouth[] = ["small", "open", "small", "round", "closed", "open"];
 
-export class Player {
+class Player {
   private audio: HTMLAudioElement | null = null;
   private finish: ((played: boolean) => void) | null = null;
 
@@ -134,3 +134,6 @@ async function mouthShapes(data: ArrayBuffer): Promise<Mouth[]> {
     return i % 3 === 0 ? "round" : "small";
   });
 }
+
+/** One player for the whole visit. Phones let it play later because a tap has unlocked it. */
+export const player = new Player();

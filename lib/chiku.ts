@@ -1,26 +1,37 @@
 import type { Lesson, Line } from "../lessons/types.ts";
+import type { Language } from "./languages.ts";
 import type { Memory } from "./memory.ts";
 
-// Chiku's voice. Pick another speaker from the Sarvam voices page:
+// Chiku's voice in each language. Pick another speaker from the Sarvam voices page:
 // https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/voices
-export const VOICE = {
+const VOICE = {
   speaker: "ritu_hi_kids",
   pitch: 0.25, // -0.5 (deeper) to 0.5 (higher)
   pace: 1.0, // 0.5 (slower) to 2.0 (faster)
+};
+export const VOICES: Record<Language, typeof VOICE> = {
+  "hi-IN": VOICE,
+  "en-IN": VOICE, // the same child in both. Listen to it, and choose another speaker here if it sounds off
 };
 
 export const MAX_WORDS = 14;
 
 // Short sounds he makes when a reply takes long, and when an idea becomes clear.
-export const SOUNDS = {
-  thinking: "हम्म…",
-  wow: "ओह!",
+export const SOUNDS: Record<Language, { thinking: string; wow: string }> = {
+  "hi-IN": { thinking: "हम्म…", wow: "ओह!" },
+  "en-IN": { thinking: "Hmm…", wow: "Oh!" },
 };
 
 // Said out of character if a student mentions danger or serious distress.
-export const SAFETY: Line = {
-  show: "Yeh baat zaroori hai, khel baad mein. Kisi bade se abhi baat karo jin par tumhe bharosa hai.",
-  speak: "यह बात ज़रूरी है, खेल बाद में। किसी बड़े से अभी बात करो जिन पर तुम्हें भरोसा है।",
+export const SAFETY: Record<Language, Line> = {
+  "hi-IN": {
+    show: "Yeh baat zaroori hai, khel baad mein. Kisi bade se abhi baat karo jin par tumhe bharosa hai.",
+    speak: "यह बात ज़रूरी है, खेल बाद में। किसी बड़े से अभी बात करो जिन पर तुम्हें भरोसा है।",
+  },
+  "en-IN": {
+    show: "This matters more than the game. Please talk to a grown-up you trust, right now.",
+    speak: "This matters more than the game. Please talk to a grown-up you trust, right now.",
+  },
 };
 
 export const REPLY_SCHEMA = {
@@ -30,15 +41,49 @@ export const REPLY_SCHEMA = {
   additionalProperties: false,
 };
 
+// How the prompt below changes with the language
+const STYLE: Record<Language, { talk: string; reactions: string; examples: string }> = {
+  "hi-IN": {
+    talk: "in the student's own mix of Hindi and English",
+    reactions: '"Achha!", "Arre wah!" or "Hmm, ruko"',
+    examples: `Reply with JSON only:
+{"show": "your line in Hinglish, English letters only", "speak": "the very same line, Hindi words in Devanagari and English words in English letters", "safety": false}
+
+Examples from another topic, plants.
+Student: "Paudhe ko paani dena padta hai, meri nani roz deti hain."
+Bad, because it only repeats them: "Nani roz paani deti hain! Kyun?"
+Good: {"show": "Achha! Agar ek din bhool gaye toh?", "speak": "अच्छा! अगर एक दिन भूल गए तो?", "safety": false}
+Student: "Toh paudha murjha jaata hai."
+Good: {"show": "Arre, bechara! Phir usse theek kaise karte hain?", "speak": "अरे, बेचारा! फिर उसे ठीक कैसे करते हैं?", "safety": false}
+Student, off topic: "Mera phone blue hai."
+Good: {"show": "Hehe, mujhe bhi chahiye! Par bina paani ke paudha kitne din chalega?", "speak": "हेहे, मुझे भी चाहिए! पर बिना पानी के पौधा कितने दिन चलेगा?", "safety": false}`,
+  },
+  "en-IN": {
+    talk: "in simple Indian English, even if the student mixes in some Hindi",
+    reactions: '"Ooh!", "Oh wow!" or "Hmm, wait"',
+    examples: `Reply with JSON only:
+{"show": "your line in English", "speak": "the very same line", "safety": false}
+
+Examples from another topic, plants.
+Student: "You have to water a plant, my nani does it every day."
+Bad, because it only repeats them: "Nani waters it every day! Why?"
+Good: {"show": "Ooh! And if she forgets one day?", "speak": "Ooh! And if she forgets one day?", "safety": false}
+Student: "Then the plant dries up."
+Good: {"show": "Oh no, poor thing! How do you make it better?", "speak": "Oh no, poor thing! How do you make it better?", "safety": false}
+Student, off topic: "My phone is blue."
+Good: {"show": "Hehe, I want one too! But how long can a plant go without water?", "speak": "Hehe, I want one too! But how long can a plant go without water?", "safety": false}`,
+  },
+};
+
 export function systemPrompt(lesson: Lesson): string {
   return `You are Chiku, a curious, warm, slightly cheeky 8-year-old younger sibling in India.
 An older student (11 to 17) is teaching you about: ${lesson.title}. You do not know this topic.
 You will get the whole conversation and the one thing you are curious about now. Say your next line.
 
 How you talk:
-- Like a real child at home, in the student's own mix of Hindi and English. Simple spoken words, never textbook words.
+- Like a real child at home, ${STYLE[lesson.language].talk}. Simple spoken words, never textbook words.
 - NEVER say back what the student just said, not even in other words. They know what they said. Move the chat forward.
-- A reaction is a feeling or a thought of your own, such as "Achha!", "Arre wah!" or "Hmm, ruko". It is never a summary.
+- A reaction is a feeling or a thought of your own, such as ${STYLE[lesson.language].reactions}. It is never a summary.
 - Get straight to the point: ONE short, direct question about the thing you are curious about. No story and no build-up.
 - The whole line is under ${MAX_WORDS} words. 6 to 10 is best.
 - Follow "how_to_say_it", so that your lines don't all sound alike. Do not start two lines the same way.
@@ -55,17 +100,7 @@ Rules:
 
 Set "safety" to true only if the student seems to be in danger, being harmed, or in serious distress. Otherwise false.
 
-Reply with JSON only:
-{"show": "your line in Hinglish, English letters only", "speak": "the very same line, Hindi words in Devanagari and English words in English letters", "safety": false}
-
-Examples from another topic, plants.
-Student: "Paudhe ko paani dena padta hai, meri nani roz deti hain."
-Bad, because it only repeats them: "Nani roz paani deti hain! Kyun?"
-Good: {"show": "Achha! Agar ek din bhool gaye toh?", "speak": "अच्छा! अगर एक दिन भूल गए तो?", "safety": false}
-Student: "Toh paudha murjha jaata hai."
-Good: {"show": "Arre, bechara! Phir usse theek kaise karte hain?", "speak": "अरे, बेचारा! फिर उसे ठीक कैसे करते हैं?", "safety": false}
-Student, off topic: "Mera phone blue hai."
-Good: {"show": "Hehe, mujhe bhi chahiye! Par bina paani ke paudha kitne din chalega?", "speak": "हेहे, मुझे भी चाहिए! पर बिना पानी के पौधा कितने दिन चलेगा?", "safety": false}`;
+${STYLE[lesson.language].examples}`;
 }
 
 /** The lines he writes never see the answer, so they can't give it away. */

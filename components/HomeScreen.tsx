@@ -1,0 +1,553 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Chiku, type Mouth, type Pose } from "./Chiku";
+import { MicButton } from "./MicButton";
+import { Again, List, SideButton, Speaker } from "./SideButton";
+import { TalkScreen, type TalkProps } from "./TalkScreen";
+import { CLASSES, OPEN_TOPICS, SUBJECTS, topicsFor, type Subject, type Topic } from "@/lessons/syllabus";
+import { SAFETY } from "@/lib/chiku";
+import { hear } from "@/lib/hear";
+import { HOME_LINES, type HomeLine } from "@/lib/homeLines";
+import { DEFAULT_LANGUAGE, htmlLang, LANGUAGES, type Language } from "@/lib/languages";
+import { player } from "@/lib/player";
+import { post } from "@/lib/post";
+import { readProfile, saveProfile, type Profile } from "@/lib/profile";
+import { micProblem, PATIENCE_MS, wakeMeter, type Recording } from "@/lib/recorder";
+import { Sound } from "@/lib/sound";
+import { hearClass, hearLanguage, hearSubject, hearTopic, needsHelp, soundsLow } from "@/lib/understand";
+import { problem, WORDS } from "@/lib/words";
+
+// Chiku asks for these in turn, and writes each answer on the cover of his notebook.
+type Field = "language" | "cls" | "subject";
+type Step = "start" | "hello" | Field | "topic" | "ready" | "stopped";
+type Phase = "idle" | "speaking" | "opening-mic" | "listening" | "thinking";
+
+const EDIT = { language: "editLanguage", cls: "editClass", subject: "editSubject" } as const;
+
+/** The first thing that he doesn't know yet. */
+const nextStep = (p: Profile): Field | "topic" => (!p.language ? "language" : !p.cls ? "cls" : !p.subject ? "subject" : "topic");
+
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+export function HomeScreen({ talks }: { talks: Record<Language, Record<string, TalkProps>> }) {
+  const [profile, setProfile] = useState<Profile>({});
+  const [step, setStep] = useState<Step>("start");
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [bubble, setBubble] = useState("");
+  const [tip, setTip] = useState(""); // a small line above the buttons
+  const [heard, setHeard] = useState(""); // the student's words
+  const [choices, setChoices] = useState(false); // show the answers to tap
+  const [fading, setFading] = useState(false);
+  const [canHear, setCanHear] = useState(false); // his last line has a voice
+  const [topic, setTopic] = useState<Topic | null>(null);
+  const [mouth, setMouth] = useState<Mouth>("closed");
+  const [talking, setTalking] = useState(false); // the lesson is open
+
+  const known = useRef<Profile>({}); // the same as profile, for the steps below
+  const turn = useRef(new AbortController()); // one question and its answer. A tap ends it early
+  const recording = useRef<Recording | null>(null);
+  const bars = useRef<HTMLSpanElement | null>(null);
+  const voices = useRef(new Map<string, Promise<Sound | null>>());
+  const lastVoice = useRef<Sound | null>(null);
+  const handsFree = useRef(true); // the mic opens by itself, unless it had a problem
+
+  const missed = useRef(0); // answers in a row that he couldn't use
+
+  const language = profile.language ?? DEFAULT_LANGUAGE;
+  const words = WORDS[language];
+
+  // The phone's own memory can only be read once the page is open
+  useEffect(() => {
+    known.current = readProfile();
+    setProfile(known.current);
+  }, []);
+
+  // The phone's back button closes the lesson, not the app
+  useEffect(() => {
+    const back = () => {
+      setTalking(false);
+      setTopic(null);
+      setStep("topic");
+      setBubble(HOME_LINES[known.current.language ?? DEFAULT_LANGUAGE].topic.show);
+      setCanHear(false);
+      setTip("");
+    };
+    window.addEventListener("popstate", back);
+    return () => {
+      window.removeEventListener("popstate", back);
+      turn.current.abort();
+      player.stop();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (phase !== "listening" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const meter = setInterval(() => {
+      if (bars.current && recording.current) bars.current.style.transform = `scaleY(${0.35 + 0.65 * recording.current.level()})`;
+    }, 80);
+    return () => clearInterval(meter);
+  }, [phase]);
+
+  /** Call this in every tap: it lets the sound and the mic work later on. */
+  function tapped() {
+    player.unlock();
+    wakeMeter();
+    navigator.vibrate?.(15);
+  }
+
+  function remember(change: Profile) {
+    known.current = { ...known.current, ...change };
+    setProfile(known.current);
+    saveProfile(known.current);
+  }
+
+  // These run while the screen may still show the old language, so they read the newest one
+  const speaks = () => known.current.language ?? DEFAULT_LANGUAGE;
+  const showProblem = (code: string) => setTip(problem(WORDS[speaks()], code));
+
+  /** His voice for a line. Asked for early where possible, so that there is no wait. */
+  function voiceFor(line: HomeLine | "safety", lesson = ""): Promise<Sound | null> {
+    const query = `line=${line}&lang=${speaks()}&lesson=${lesson}`;
+    let voice = voices.current.get(query);
+    if (!voice) {
+      voice = post<{ audio: string | null }>(`/api/home-voice?${query}`, {}, new AbortController().signal).then(
+        ({ audio }) => (audio ? Sound.from(audio) : null),
+      );
+      voices.current.set(query, voice);
+      const forget = () => voices.current.delete(query); // try again next time
+      voice.then((v) => v ?? forget(), forget);
+    }
+    return voice;
+  }
+
+  const prepare = (...lines: HomeLine[]) => lines.forEach((line) => voiceFor(line).catch(() => {}));
+
+  function newTurn(): AbortSignal {
+    turn.current.abort();
+    turn.current = new AbortController();
+    recording.current = null;
+    player.stop();
+    setFading(false);
+    return turn.current.signal;
+  }
+
+  /** Chiku says a line. Resolves with whether it was heard, or null if a tap ended the turn. */
+  async function say(line: HomeLine | "safety", text: string, signal: AbortSignal, lesson = ""): Promise<boolean | null> {
+    setPhase("speaking");
+    setBubble(text);
+    setTip("");
+    lastVoice.current = null;
+    setCanHear(false);
+    let problemName = "no_voice";
+    const voice = await voiceFor(line, lesson).catch((e: Error) => {
+      if (e.message === "no_key" || e.message === "bad_key" || e.message === "offline") problemName = e.message;
+      return null;
+    });
+    if (signal.aborted) return null;
+    lastVoice.current = voice;
+    setCanHear(!!voice);
+    const played = voice ? await player.play(voice, setMouth) : false;
+    if (signal.aborted) return null;
+    if (!played) showProblem(voice ? "sound_blocked" : problemName);
+    return played;
+  }
+
+  /** He asks, then the mic opens by itself. */
+  async function ask(at: Step, line: HomeLine, showChoices = at === "language") {
+    const signal = newTurn();
+    if (line !== "again") missed.current = 0;
+    setStep(at);
+    setHeard("");
+    setChoices(showChoices);
+    if (at === "hello") prepare("language", "comfort");
+    if (at === "language") prepare("cls");
+    if (at === "cls") prepare("subject");
+    if (at === "subject") prepare("topic", "empty");
+    const spoken = await say(line, HOME_LINES[speaks()][line].show, signal);
+    if (spoken === null) return;
+    setPhase("idle");
+    if (spoken && handsFree.current && !document.hidden) await listen(at, signal, PATIENCE_MS);
+    else setChoices(at !== "hello");
+  }
+
+  async function listen(at: Step, signal: AbortSignal, patience?: number) {
+    setPhase("opening-mic");
+    setHeard("");
+    setTip("");
+    if (patience) await wait(250); // let his voice fade out of the room first
+    if (signal.aborted) return;
+    try {
+      const answer = await hear(`lesson=home&lang=${speaks()}`, patience, signal, {
+        open: (rec) => {
+          recording.current = rec;
+          handsFree.current = true;
+          setPhase("listening");
+        },
+        words: (text) => !signal.aborted && setHeard(text),
+        fading: (now) => !signal.aborted && setFading(now),
+        sent: () => !signal.aborted && setPhase("thinking"),
+      });
+      if (signal.aborted) return;
+      setFading(false);
+      if ("text" in answer) {
+        setHeard(answer.text);
+        await wait(350); // a moment to see their finished words
+        if (!signal.aborted) understand(at, answer.text);
+        return;
+      }
+      setPhase("idle");
+      setHeard("");
+      if (at === "hello" && answer.problem === "not_started") return void ask("language", "comfort");
+      showProblem(answer.problem === "failed" ? "not_heard" : answer.problem);
+      setChoices(at !== "hello");
+    } catch (e) {
+      if (signal.aborted) return;
+      console.warn("Mic problem:", (e as Error).name);
+      handsFree.current = false; // wait for a tap next time
+      setPhase("idle");
+      showProblem(micProblem(e));
+      setChoices(at !== "hello");
+    }
+  }
+
+  function understand(at: Step, said: string) {
+    if (needsHelp(said)) return void stopForSafety();
+    if (at === "hello") return void moveOn(soundsLow(said) ? "comfort" : "language");
+    if (at === "language") {
+      const found = hearLanguage(said);
+      if (found) return answer({ language: found });
+    }
+    if (at === "cls") {
+      const found = hearClass(said);
+      if (found) return answer({ cls: found });
+    }
+    if (at === "subject") {
+      const found = hearSubject(said);
+      if (found) return answer({ subject: found });
+    }
+    if (at === "topic") {
+      const found = hearTopic(said, shownTopics(known.current).map((t) => t.topic));
+      if (found) return void choose(found);
+    }
+    if (missed.current++) {
+      // He has already said so once. Now the choices wait for a tap
+      setPhase("idle");
+      setHeard("");
+      setChoices(true);
+      showProblem("not_heard");
+    } else ask(at, "again", true);
+  }
+
+  /** After hello, unless he already knows the language. */
+  function moveOn(line: "language" | "comfort" = "language") {
+    const next = nextStep(known.current);
+    if (next === "language") ask("language", line);
+    else goOn();
+  }
+
+  function answer(change: Profile) {
+    const moved = (change.cls && change.cls !== known.current.cls) || (change.subject && change.subject !== known.current.subject);
+    if (moved) setTopic(null);
+    remember(change);
+    if (topic && !moved) choose(topic);
+    else goOn();
+  }
+
+  /** On to the next thing he doesn't know. */
+  function goOn() {
+    const next = nextStep(known.current);
+    if (next === "topic") ask("topic", topicsFor(known.current.cls, known.current.subject).length ? "topic" : "empty");
+    else ask(next, next);
+  }
+
+  async function choose(chosen: Topic) {
+    const signal = newTurn();
+    const { name } = chosen.lesson!;
+    setTopic(chosen);
+    setStep("ready");
+    setChoices(false);
+    setHeard("");
+    const spoken = await say("yes", `${HOME_LINES[speaks()].yes.show} ${talks[speaks()][name].opening}`, signal, name);
+    if (spoken !== null) setPhase("idle");
+  }
+
+  async function stopForSafety() {
+    const signal = newTurn();
+    setStep("stopped");
+    setChoices(false);
+    setHeard("");
+    await say("safety", SAFETY[speaks()].show, signal);
+    if (!signal.aborted) setPhase("idle");
+  }
+
+  function begin() {
+    tapped();
+    if (nextStep(known.current) === "topic")
+      ask("topic", topicsFor(known.current.cls, known.current.subject).length ? "back" : "empty");
+    else ask("hello", "hello");
+  }
+
+  function edit(field: Field) {
+    tapped();
+    ask(field, EDIT[field], true);
+  }
+
+  function pick(run: () => void) {
+    tapped();
+    run();
+  }
+
+  function tapMic() {
+    tapped();
+    if (phase === "listening") recording.current?.stop();
+    else listen(step, newTurn());
+  }
+
+  async function hearAgain() {
+    const voice = lastVoice.current;
+    if (!voice) return;
+    tapped();
+    const at = step;
+    const signal = newTurn();
+    setPhase("speaking");
+    setTip("");
+    const played = await player.play(voice, setMouth);
+    if (signal.aborted) return;
+    setPhase("idle");
+    if (!played) showProblem("sound_blocked");
+    else if (at !== "ready" && handsFree.current) await listen(at, signal, PATIENCE_MS);
+  }
+
+  function openLesson() {
+    tapped();
+    newTurn();
+    setPhase("idle");
+    history.pushState(null, ""); // so that "back" returns here
+    setTalking(true);
+  }
+
+  if (talking && topic?.lesson)
+    return <TalkScreen {...talks[language][topic.lesson.name]} asked={{ voice: lastVoice.current }} onExit={() => history.back()} />;
+
+  const asking = step === "language" || step === "cls" || step === "subject";
+  const onPage = step === "topic";
+  const waiting = phase === "idle" && step !== "start" && step !== "ready" && step !== "stopped";
+  const yourTurn = waiting || phase === "listening";
+  const note =
+    tip || (step === "start" ? words.volume : !yourTurn || heard ? "" : onPage ? words.sayTopic : asking && choices ? words.sayOrPick : phase === "listening" ? words.justSay : "");
+  const pose: Pose = step === "ready" ? "grin" : phase === "listening" ? "listen" : phase === "thinking" ? "think" : phase === "speaking" ? "speak" : "wait";
+
+  const values: Record<Field, string | undefined> = {
+    language: LANGUAGES.find((l) => l.id === profile.language)?.onCover,
+    cls: profile.cls ? String(profile.cls) : undefined,
+    subject: profile.subject,
+  };
+  const label =
+    step === "start" ? words.start
+    : step === "stopped" ? words.stopped
+    : phase === "speaking" ? words.speaking
+    : step === "ready" ? words.teach
+    : phase === "opening-mic" ? words.openingMic
+    : phase === "listening" ? (fading ? words.sending : words.listening)
+    : phase === "thinking" ? words.thinking
+    : words.sayAnswer;
+  // Once the topic is chosen, there is nothing left to hear, so they can start at once
+  const ready = step === "ready" || waiting;
+
+  return (
+    <main className={`screen home at-${step} ${phase}`} lang={htmlLang(language)}>
+      <header>
+        <h1>Samjhao</h1>
+      </header>
+
+      <div className="stage">
+        <Chiku pose={pose} mouth={mouth} />
+        {bubble && (
+          <p className={`bubble ${bubble.length > 58 ? "long" : ""}`} aria-live="polite">
+            {bubble}
+          </p>
+        )}
+      </div>
+
+      <div className="copy">
+        {onPage ? (
+          <TopicPage profile={profile} language={language} onEdit={edit} onPick={(t) => pick(() => choose(t))} />
+        ) : (
+          <section className="cover" aria-label={words.notebook}>
+            <div className="sticker">
+              <h2>{words.notebook}</h2>
+              <dl>
+                {(["language", "cls", "subject"] as const).map((field) => (
+                  <Row key={field} name={words.fields[field]} value={values[field]} now={step === field} change={words.change(words.fields[field])} onEdit={() => edit(field)} />
+                ))}
+                {topic?.lesson && (
+                  <Row name={words.fields.topic} value={topic.lesson.question[language]} change={words.change(words.fields.topic)} onEdit={() => pick(goOn)} />
+                )}
+              </dl>
+            </div>
+          </section>
+        )}
+
+        <div className="answer">
+          <div className="said">
+            {heard ? (
+              <p className="heard" lang={phase === "listening" ? "hi" : undefined}>{heard}</p>
+            ) : (
+              note && <p role="status">{note}</p>
+            )}
+            {asking && choices && (
+              <div className={`choices ${step}`} role="group" aria-label={words.fields[step]}>
+                {step === "language" &&
+                  LANGUAGES.map((l) => (
+                    <Choice key={l.id} on={l.id === profile.language} onTap={() => pick(() => answer({ language: l.id }))}>
+                      {l.name}
+                    </Choice>
+                  ))}
+                {step === "cls" &&
+                  CLASSES.map((c) => (
+                    <Choice key={c} on={c === profile.cls} onTap={() => pick(() => answer({ cls: c }))}>
+                      {String(c)}
+                    </Choice>
+                  ))}
+                {step === "subject" &&
+                  SUBJECTS.map((s) => (
+                    <Choice key={s} on={s === profile.subject} onTap={() => pick(() => answer({ subject: s }))}>
+                      {s}
+                    </Choice>
+                  ))}
+              </div>
+            )}
+          </div>
+          <div className="buttons">
+            {canHear && (yourTurn || step === "ready") && phase !== "speaking" ? (
+              <SideButton label={words.hearAgain} onTap={hearAgain}>
+                <Speaker />
+              </SideButton>
+            ) : (
+              <span className="side" />
+            )}
+            <MicButton
+              state={step === "start" ? "start" : ready ? "ready" : phase === "listening" ? "listening" : "busy"}
+              invite={step === "start" || (ready && phase === "idle")}
+              fading={fading}
+              label={label}
+              onTap={step === "start" ? begin : step === "ready" ? openLesson : tapMic}
+              barsRef={bars}
+            />
+            {step === "stopped" ? (
+              <SideButton label={words.startAgain} onTap={begin}>
+                <Again />
+              </SideButton>
+            ) : step === "hello" && phase !== "thinking" ? (
+              <SideButton label={words.skip} onTap={() => pick(() => moveOn("comfort"))}>
+                <List />
+              </SideButton>
+            ) : asking && !choices ? (
+              <SideButton
+                label={words.pick}
+                onTap={() => {
+                  tapped();
+                  newTurn();
+                  setPhase("idle");
+                  setHeard("");
+                  setTip("");
+                  setChoices(true);
+                }}
+              >
+                <List />
+              </SideButton>
+            ) : (
+              <span className="side" />
+            )}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** What the notebook shows: the topics of their class, or every open one if there are none yet. */
+const shownTopics = ({ cls, subject }: Profile): { cls?: number; subject?: Subject; topic: Topic }[] => {
+  const own = topicsFor(cls, subject);
+  return own.length ? own.map((topic) => ({ topic })) : OPEN_TOPICS;
+};
+
+function TopicPage({
+  profile,
+  language,
+  onEdit,
+  onPick,
+}: {
+  profile: Profile;
+  language: Language;
+  onEdit: (field: Field) => void;
+  onPick: (topic: Topic) => void;
+}) {
+  const words = WORDS[language];
+  const none = !topicsFor(profile.cls, profile.subject).length;
+  return (
+    <section className="topics" aria-label={words.notebook}>
+      <div className="where">
+        <button type="button" onClick={() => onEdit("cls")} aria-label={`Class ${profile.cls}. ${words.change(words.fields.cls)}`}>
+          Class {profile.cls} <Pencil />
+        </button>
+        <button type="button" onClick={() => onEdit("subject")} aria-label={`${profile.subject}. ${words.change(words.fields.subject)}`}>
+          {profile.subject} <Pencil />
+        </button>
+      </div>
+      {none && <p className="none">{words.noTopics}</p>}
+      <ul>
+        {shownTopics(profile).map(({ topic, cls, subject }) =>
+          topic.lesson ? (
+            <li key={topic.chapter}>
+              <button type="button" onClick={() => onPick(topic)}>
+                <b>{topic.lesson.question[language]}</b>
+                <span>{none ? `Class ${cls}, ${subject}` : topic.chapter}</span>
+              </button>
+            </li>
+          ) : (
+            <li key={topic.chapter} className="soon">
+              <b>{topic.chapter}</b>
+              <span>{words.soon}</span>
+            </li>
+          ),
+        )}
+      </ul>
+    </section>
+  );
+}
+
+function Row({ name, value, now, change, onEdit }: { name: string; value?: string; now?: boolean; change: string; onEdit: () => void }) {
+  return (
+    <div className={now ? "now" : ""}>
+      <dt>{name}</dt>
+      <dd>
+        {value ? (
+          <>
+            <span key={value} className="words">
+              {value}
+            </span>
+            <button type="button" aria-label={change} onClick={onEdit}>
+              <Pencil />
+            </button>
+          </>
+        ) : (
+          <i aria-hidden="true" />
+        )}
+      </dd>
+    </div>
+  );
+}
+
+const Choice = ({ on, onTap, children }: { on: boolean; onTap: () => void; children: string }) => (
+  <button type="button" aria-pressed={on} onClick={onTap}>
+    {children}
+  </button>
+);
+
+const Pencil = () => (
+  <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M3 13 L4 9.5 L11 2.5 L13.5 5 L6.5 12 Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+  </svg>
+);

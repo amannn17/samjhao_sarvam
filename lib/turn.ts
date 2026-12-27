@@ -23,7 +23,7 @@ export type TurnResult = {
 export type Input = { said: string } | { dontKnow: true } | { retry: true };
 
 const DONT_KNOW =
-  /^(mujhe |mujhko |mereko )?(toh )?(bilkul )?(pata|maloom|malum) (hi )?(nahi|nahin|nai|nhi)( hai| pata)?$|^(mujhe )?(nahi|nahin) (pata|maloom|malum)( hai)?$|^(i )?(dont|don t|do not) know$|^no idea$/;
+  /^(mujhe |mujhko |mereko )?(toh )?(bilkul )?(pata|maloom|malum) (hi )?(nahi|nahin|nai|nhi)( hai| pata)?$|^(mujhe )?(nahi|nahin) (pata|maloom|malum)( hai)?$|^(i )?(really )?(dont|don t|do not) know( it| this| that)?$|^(i have )?no idea$/;
 
 /** Only a plain "pata nahi". Anything longer goes to the marking, in case it explains something. */
 export const saysDontKnow = (text: string) =>
@@ -36,17 +36,18 @@ export async function takeTurn(
   ask: Markers & { write: Ask },
   onUnderstood?: (memory: Memory) => void, // a fact has just become clear, before he has his next line
 ): Promise<TurnResult> {
+  const lines = LINES[lesson.language];
   const memory: Memory = structuredClone(before);
   if ("retry" in input) return tryAgain(memory, lesson);
 
-  const said = "said" in input ? input.said : "Pata nahi";
+  const said = "said" in input ? input.said : lesson.language === "en-IN" ? "I don't know" : "Pata nahi";
   memory.turns.push({ who: "student", text: said });
 
   let reply: Reply = "stuck";
   let newlyClear: string[] = [];
   if ("said" in input && !saysDontKnow(said)) {
     const marking = await markChat(memory, lesson, ask);
-    if (marking.safety) return safety(before);
+    if (marking.safety) return safety(before, lesson);
     reply = marking.reply;
     newlyClear = Object.keys(marking.explained);
     for (const id of newlyClear) {
@@ -78,7 +79,7 @@ export async function takeTurn(
         if (++memory.offTopic > MAX_OFF_TOPIC) return finish(memory, lesson, true);
         return steer(memory, lesson, idea, ask.write, before);
       case "hint": {
-        const line = understood ? join(LINES.more, idea.hint) : hintLine(memory, idea, reply === "stuck");
+        const line = understood ? join(lines.more, idea.hint) : hintLine(memory, lesson, idea, reply === "stuck");
         mark.hinted = true;
         return { line, kind: "help", prepared: true, hint: true, memory: say(memory, line) };
       }
@@ -89,13 +90,13 @@ export async function takeTurn(
         return askAbout(memory, idea, mark.again ? idea.easy : idea.check);
       case "again":
         mark.again = true;
-        return explain(memory, { whole: false, steps: [{ line: join(LINES.again, idea.tell), part: id }] }, (m) =>
+        return explain(memory, { whole: false, steps: [{ line: join(lines.again, idea.tell), part: id }] }, (m) =>
           askAbout(m, idea, idea.easy),
         );
       case "leave":
         mark.left = true;
         memory.leftInRow++;
-        return explain(memory, { whole: false, steps: [tellAnswer(idea)] }, (m) => {
+        return explain(memory, { whole: false, steps: [tellAnswer(lesson, idea)] }, (m) => {
           const after = nextFact(m);
           const tired = m.leftInRow >= MAX_LEFT_IN_ROW;
           if (!after || tired) return finish(m, lesson, tired);
@@ -119,12 +120,14 @@ function askAbout(memory: Memory, idea: Idea, line = idea.check): TurnResult {
 }
 
 const wholeTopic = (lesson: Lesson): Step[] => [
-  { line: LINES.explain, part: null },
+  { line: LINES[lesson.language].explain, part: null },
   ...lesson.ideas.map((i) => ({ line: i.tell, part: i.id })),
 ];
-const tellAnswer = (idea: Idea): Step => ({ line: join(LINES.tell, idea.answer), part: idea.id });
-const hintLine = (memory: Memory, idea: Idea, stuck: boolean) =>
-  join(!stuck ? LINES.tried : memory.marks.every((m) => !m.hinted) ? LINES.firstStuck : LINES.stuck, idea.hint);
+const tellAnswer = (lesson: Lesson, idea: Idea): Step => ({ line: join(LINES[lesson.language].tell, idea.answer), part: idea.id });
+function hintLine(memory: Memory, lesson: Lesson, idea: Idea, stuck: boolean): Line {
+  const { tried, firstStuck, stuck: again } = LINES[lesson.language];
+  return join(!stuck ? tried : memory.marks.every((m) => !m.hinted) ? firstStuck : again, idea.hint);
+}
 
 /** How he names the facts that were just explained, leaving out words that have already come up. */
 function newTerms(memory: Memory, lesson: Lesson, ids: string[]): Line[] {
@@ -137,6 +140,7 @@ function newTerms(memory: Memory, lesson: Lesson, ids: string[]): Line[] {
 
 /** What he may need to say next, so that its voice can be ready in time. */
 export function upNext(memory: Memory, lesson: Lesson): Line[] {
+  const lines = LINES[lesson.language];
   const idea = ideaOf(lesson, memory.now);
   const mark = markOf(memory, memory.now);
   const terms = newTerms(memory, lesson, [idea.id]);
@@ -145,14 +149,14 @@ export function upNext(memory: Memory, lesson: Lesson): Line[] {
     return [
       ...(mark.hinted
         ? [...wholeTopic(lesson).map((s) => s.line), idea.check]
-        : [hintLine(memory, idea, true), hintLine(memory, idea, false)]),
+        : [hintLine(memory, lesson, idea, true), hintLine(memory, lesson, idea, false)]),
       ...terms,
-      ...(after ? [join(LINES.more, ideaOf(lesson, after.id).hint)] : []),
+      ...(after ? [join(lines.more, ideaOf(lesson, after.id).hint)] : []),
     ];
   }
   const after = memory.marks.find((m) => m.status !== "clear" && !m.left && m !== mark);
   return [
-    ...(mark.again ? [tellAnswer(idea).line] : [join(LINES.again, idea.tell), idea.easy]),
+    ...(mark.again ? [tellAnswer(lesson, idea).line] : [join(lines.again, idea.tell), idea.easy]),
     ...(after ? [ideaOf(lesson, after.id).check] : []),
   ];
 }
@@ -168,8 +172,8 @@ function open(memory: Memory, id: string) {
   if (!memory.page.includes(id)) memory.page.push(id);
 }
 
-const safety = (memory: Memory): TurnResult => ({
-  line: SAFETY,
+const safety = (memory: Memory, lesson: Lesson): TurnResult => ({
+  line: SAFETY[lesson.language],
   kind: "safety",
   prepared: true,
   memory,
@@ -177,6 +181,7 @@ const safety = (memory: Memory): TurnResult => ({
 
 /** At the end, the student can try an open fact again. It starts fresh. */
 function tryAgain(memory: Memory, lesson: Lesson): TurnResult {
+  const lines = LINES[lesson.language];
   const mark = openFact(memory);
   if (tooLong(memory)) memory.turns = memory.turns.slice(-20);
   if (!mark) return finish(memory, lesson, false);
@@ -185,11 +190,11 @@ function tryAgain(memory: Memory, lesson: Lesson): TurnResult {
   open(memory, mark.id);
   const idea = ideaOf(lesson, mark.id);
   if (!memory.explained) {
-    const line = join(LINES.retry, idea.hint);
+    const line = join(lines.retry, idea.hint);
     return { line, kind: "help", prepared: true, hint: true, memory: say(memory, line) };
   }
   // Everything has been explained, so go back to that part first
-  const steps = [{ line: join(LINES.retry, idea.tell), part: idea.id }];
+  const steps = [{ line: join(lines.retry, idea.tell), part: idea.id }];
   return explain(memory, { whole: false, steps }, (m) => askAbout(m, idea, idea.easy));
 }
 
@@ -208,7 +213,7 @@ async function steer(memory: Memory, lesson: Lesson, idea: Idea, ask: Ask, befor
   for (let attempt = 0; attempt < 2; attempt++) {
     const raw = await ask(messages, { schema: REPLY_SCHEMA, temperature: 0.7 });
     const reply = parseReply(raw);
-    if (reply?.safety) return safety(before);
+    if (reply?.safety) return safety(before, lesson);
     const problem = reply ? check(reply) : "Reply with the JSON only.";
     if (reply && !problem) return done({ show: reply.show, speak: reply.speak }, false);
     // If only his opening repeats the student, the question alone is often fine.
@@ -219,7 +224,8 @@ async function steer(memory: Memory, lesson: Lesson, idea: Idea, ask: Ask, befor
       { role: "user", content: `That line can't be used. ${problem} Try again, JSON only.` },
     );
   }
-  const opener = LINES.steer[(memory.offTopic - 1) % LINES.steer.length];
+  const openers = LINES[lesson.language].steer;
+  const opener = openers[(memory.offTopic - 1) % openers.length];
   const last = start ? lesson.opening : !memory.explained ? idea.hint : mark.again ? idea.easy : idea.check;
   return done(join(opener, last), true);
 }

@@ -8,9 +8,9 @@
 
 https://github.com/user-attachments/assets/f31de380-84f7-47c1-8280-e32be6b54cbd
 
-<img src="docs/talk-screen.png" alt="Chiku draws the whole topic in his notebook while he explains it" width="240">
+<img src="docs/home-screen.png" alt="Chiku asks for the class and subject, and writes the answers on the cover of his notebook" width="240"> <img src="docs/talk-screen.png" alt="Chiku draws the whole topic in his notebook while he explains it" width="240">
 
-*The chat in this picture is an example we wrote.*
+*The chat in these pictures is an example we wrote.*
 
 *Built from scratch for the Sarvam Year-End Hackathon, December 2026. Track: Learn a New Skill.*
 
@@ -26,14 +26,22 @@ Samjhao is for students aged about 11 to 17, learning alone on a shared or low-c
 
 ## What works today
 
-Two lessons, each a full spoken conversation: [fixed deposit](https://samjhao-sarvam.vercel.app) and the [water cycle](https://samjhao-sarvam.vercel.app/water-cycle).
+Two lessons, fixed deposit and the water cycle, each a full spoken conversation in Hinglish or English.
 
-1. Tap "Shuru karo" and Chiku asks his first question aloud.
-2. When he finishes speaking, the mic opens by itself. The first time, your browser asks if it may use it.
-3. Explain in Hindi, English or a mix. Your words appear in pencil in Chiku's notebook while you speak, with Hindi in its own script, and change to English letters when you finish. The mic stops after 2 seconds of silence, or when you tap it.
-4. Each lesson has 3 to 5 key facts. Chiku ticks every fact you explain, in any order, and gives you a hint for one that is missing.
-5. When a fact becomes clear he goes "Ohhh!" and writes it in his notebook, **in your own words**, in blue ink with a tick. If you didn't use the proper term for it, he tells you: "Is extra paise ko interest kehte hain."
-6. When you have explained them all, he has understood, and so have you. The last page shows your words and the terms together. If something is still open, he offers to try it again.
+**First, Chiku gets to know you**
+
+1. Tap "Shuru karo". Chiku says hello, then asks for your language, class and subject, one at a time. When he finishes speaking, the mic opens by itself. The first time, your browser asks if it may use it.
+2. Each answer is written on the cover of his notebook. A pencil beside it lets you change it, and you can always tap an answer instead of saying it.
+3. The notebook opens to the topics for your class and subject. Say one or tap it. Topics without a lesson say "Jaldi aa raha hai".
+4. Next time, he goes straight to the topics. Your language, class and subject are remembered on your phone.
+
+**Then you teach him**
+
+1. Tap "Chiku ko samjhao". The mic opens, because he has already asked his question.
+2. Explain in Hindi, English or a mix. Your words appear in pencil in Chiku's notebook while you speak, with Hindi in its own script, and change to English letters when you finish. The mic stops after 2 seconds of silence, or when you tap it.
+3. Each lesson has 3 to 5 key facts. Chiku ticks every fact you explain, in any order, and gives you a hint for one that is missing.
+4. When a fact becomes clear he goes "Ohhh!" and writes it in his notebook, **in your own words**, in blue ink with a tick. If you didn't use the proper term for it, he tells you: "Is extra paise ko interest kehte hain."
+5. When you have explained them all, he has understood, and so have you. The last page shows your words and the terms together. If something is still open, he offers to try it again.
 
 An example we wrote, to show the idea:
 
@@ -72,12 +80,16 @@ A lesson never places its drawing by hand. It picks a layout and says which icon
 | `steps` | Up to four rows, from top to bottom | Fixed deposit |
 | `cycle` | Three or four steps that go round, back to the first | Water cycle |
 
+### Ready for more languages
+
+Hinglish and English are open. The choice changes what Chiku says, the screen, the listening, his drawing and the checks on his lines. The key facts and what counts for each are shared, so both languages are marked in the same way. [`lib/languages.ts`](lib/languages.ts) lists the languages, and TypeScript then points out most of the text that a new one needs. We only open a language after a fluent speaker has tried a whole chat in it. The fairness test below was done in Hinglish only.
+
 ## Sarvam products
 
 | Product | What it does here | Where |
 |---|---|---|
 | Saaras (`saaras:v4`), live | Shows the student's words while they speak | `openLiveListening` in [`lib/sarvam.ts`](lib/sarvam.ts), passed on by [`lib/relay.ts`](lib/relay.ts) |
-| Saaras (`saaras:v4`), full recording | Gives the finished text that Chiku goes by. It is told which lesson words to expect, but never the answer words | `transcribe` in [`lib/sarvam.ts`](lib/sarvam.ts) |
+| Saaras (`saaras:v4`), full recording | Gives the finished text that Chiku goes by, on the home screen too. It is told which lesson words to expect, but never the answer words | `transcribe` in [`lib/sarvam.ts`](lib/sarvam.ts) |
 | Prism (`sarvam-prism`) | Answers yes or no for each key fact, with how sure it is | `decide` in [`lib/sarvam.ts`](lib/sarvam.ts), questions in [`lib/marking.ts`](lib/marking.ts) |
 | Sarvam-105B (`sarvam-105b`) | Finds the student's own words for the notebook, and decides when Prism is unsure or fails | [`lib/marking.ts`](lib/marking.ts) |
 | Sarvam-105B for conversations (`sarvam-105b-conversations`) | Writes Chiku's line when the student goes off topic. It is the same model, tuned for live talk. If it isn't available, `sarvam-105b` takes over | prompt in [`lib/chiku.ts`](lib/chiku.ts), both called from `chat` in [`lib/sarvam.ts`](lib/sarvam.ts) |
@@ -182,17 +194,18 @@ cp .env.example .env.local   # then add your key to .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. The live words need Vercel's connection: use `npx vercel dev` to see them on your computer. With `npm run dev`, everything else works and your words appear after you finish.
+Open http://localhost:3000. Each lesson also has its own link, such as `/water-cycle`. The live words need Vercel's connection: use `npx vercel dev` to see them on your computer. With `npm run dev`, everything else works and your words appear after you finish.
 
 Checks: `npm test`, `npm run typecheck` and `npm run build`.
 
-To change what Chiku says about the topic, edit its file in [`lessons`](lessons). To add a topic, write a file like those and list it in [`lessons/index.ts`](lessons/index.ts). Its name there becomes its link. What he says in every lesson is in [`lib/lines.ts`](lib/lines.ts). To change his voice, edit `VOICE` in [`lib/chiku.ts`](lib/chiku.ts).
+To change what Chiku says about the topic, edit its file in [`lessons`](lessons). To add a topic, write a file like those, with its English words in [`lessons/english.ts`](lessons/english.ts). Then list it in [`lessons/index.ts`](lessons/index.ts), where its name becomes its link, and in [`lessons/syllabus.ts`](lessons/syllabus.ts), which holds the topics for each class. What he says in every lesson is in [`lib/lines.ts`](lib/lines.ts), and on the home screen in [`lib/homeLines.ts`](lib/homeLines.ts). To change his voice, edit `VOICES` in [`lib/chiku.ts`](lib/chiku.ts).
 
 ## Design decisions
 
 - **Never hold a button.** Holding a button through a long explanation is tiring, and easy to let go of by accident.
 - **The mic invites, and never rushes.** It opens when it is your turn, and waits quietly if you are not ready. Before it stops, it warns you for a second, and speaking again cancels that.
-- **Hands-free, like a real chat.** You tap once to start. After that you and Chiku take turns, and a blue edge shows whenever the mic is on.
+- **A conversation, not a form.** Chiku asks for your class and subject the way a child would, and his notebook fills in. Only the choice you are making is on screen, so more subjects won't crowd it.
+- **Hands-free, like a real chat.** You tap once to start, and once more to teach. After that you and Chiku take turns, and a blue edge shows whenever the mic is on.
 - **One fact, one page.** The notebook starts with only the topic and fills in as you talk, so there is no list of blanks to get through. Small ticks at the top show what he already understands.
 - **Your words appear as you speak.** You can see that you are being heard. The API key stays on the server: the sound passes through it on the way to Sarvam.
 - **Little waiting.** Your recording is already sent while you pause, "Ohhh!" comes before his next line is ready, and the help you may need next is voiced while you talk. Add `?time` to the link to see how long each step took.
@@ -203,10 +216,11 @@ To change what Chiku says about the topic, edit its file in [`lessons`](lessons)
 ## Limits and process
 
 - We have not measured whether this improves learning.
-- This app does not save audio or conversations. The chat stays in the browser until it is closed. Speech and text are sent to Sarvam to be processed.
+- This app does not save audio or conversations. Your language, class and subject are kept on your own phone. The chat stays in the browser until it is closed. Speech and text are sent to Sarvam to be processed.
 - Designed by a product designer and built with Claude during the hackathon.
 
 ## Next
 
 - A bigger fairness test, with more people marking
-- More lessons, and a way to choose one in the app
+- More lessons and more languages
+- Stars for what Chiku has understood, only ever earned
