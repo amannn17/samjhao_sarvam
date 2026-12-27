@@ -1163,27 +1163,39 @@ span.sign {
   font-weight: 500;
 }
 
-/* Teach from your own book: the first line of the list, then the page with the photo */
-.topics .own button {
-  position: relative;
+/* Teach from your own book: an outlined button below the list, then the page with the photo */
+.topics .own {
+  padding: 10px 14px 12px 60px;
 }
 
-.topics .own svg {
-  position: absolute;
-  left: 11px;
-  top: 50%;
-  margin-top: -14px;
-  color: var(--blue);
+.topics .own button {
+  min-height: 48px;
+  padding: 5px 10px 5px 12px;
+  border: 1.5px solid #b9c1de;
+  border-radius: 14px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.topics .own span {
+  font-size: 14px;
+}
+
+.topics .own b {
+  display: block;
+  font-size: 19px;
+  color: inherit;
 }
 
 .topics .own i {
-  margin-left: 4px;
-  padding: 0 8px;
+  flex: none;
+  padding: 1px 8px;
   border-radius: 9px;
   background: #ffe48a;
   font-size: 13px;
   font-style: normal;
-  white-space: nowrap;
 }
 
 .snap {
@@ -1475,6 +1487,24 @@ label:focus-within .disc {
     min-height: 48px;
     padding-top: 2px;
     padding-bottom: 2px;
+  }
+  /* One line, with "Experimental" on its edge */
+  .home .topics .own {
+    padding: 8px 14px 4px 60px;
+  }
+  .home .topics .own button {
+    position: relative;
+    min-height: 43px;
+  }
+  .home .topics .own span {
+    font-size: 0;
+  }
+  .home .topics .own i {
+    position: absolute;
+    top: -7px;
+    right: 12px;
+    padding: 0 8px;
+    font-size: 12px;
   }
   .home .answer {
     padding-top: 6px;

@@ -32,7 +32,7 @@ Three lessons, fixed deposit, the water cycle and fractions, each a full spoken 
 
 1. Tap "Shuru karo". Chiku says hello, then asks for your language, class and subject, one at a time. When he finishes speaking, the mic opens by itself. The first time, your browser asks if it may use it.
 2. Each answer is written on the cover of his notebook. A pencil beside it lets you change it, and you can always tap an answer instead of saying it.
-3. The notebook opens to all the topics, with your subject first. Say one or tap it. There are only three lessons so far, so every class sees all of them.
+3. The notebook opens to all the topics, with your subject first. Say one or tap it. There are only three lessons so far, so every class sees all of them. Below them is a button to [teach from your own book](#teach-from-your-own-book), an experiment.
 4. Next time, he goes straight to the topics. Your language, class and subject are remembered on your phone.
 
 **Then you teach him**
@@ -222,6 +222,20 @@ Checks: `npm test`, `npm run typecheck` and `npm run build`.
 
 To change what Chiku says about the topic, edit its file in [`lessons`](lessons). To add a topic, write a file like those, with its English words in [`lessons/english.ts`](lessons/english.ts), which the other languages are translated from. Then list it in [`lessons/index.ts`](lessons/index.ts), where its name becomes its link, and in [`lessons/syllabus.ts`](lessons/syllabus.ts), which holds the topics on the home screen. What he says in every lesson is in [`lib/lines.ts`](lib/lines.ts), and on the home screen in [`lib/homeLines.ts`](lib/homeLines.ts). To change his voice, edit `VOICES` in [`lib/chiku.ts`](lib/chiku.ts).
 
+## What our first new user taught us
+
+On 27 December, a student who had never seen Samjhao tried one lesson, with no help from us. That is one person, so it shows us what to fix, not that the app works for everyone.
+
+They allowed the mic, taught Chiku and reached the last page alone. The mic never cut them off, and Chiku's voice made them laugh.
+
+| What we saw | What we did |
+|---|---|
+| At one point they weren't sure if the mic was on | A soft "ting" when it opens, a bigger button and rings that flow even in silence. While Chiku talks, the button is small and shows a speaker |
+| The key terms were gone too quickly | A highlighter sweeps over each term with a small sound, and it stays on the page longer |
+| At the end they asked, "Why am I the one teaching?" | Not changed. A line about it in every visit would get repetitive, so we are still looking for a better way |
+
+They never needed "Pata nahi", so that path still has to be tried by a new user. So do the changes above.
+
 ## Design decisions
 
 - **Never hold a button.** Holding a button through a long explanation is tiring, and easy to let go of by accident.
@@ -252,6 +266,8 @@ An experiment, in Hinglish and English. The student photographs one page, and Ch
    - *An idea*: every key fact must point to a sentence on the page. If the page only asks a question, Sarvam-105B takes the core concept behind it, and the second reader has to agree with every fact ([`lib/pageLesson.ts`](lib/pageLesson.ts)).
    - *A problem to solve*: Chiku only guides. He has a hint and two smaller questions for each step, and then says to ask the teacher. He doesn't know the answer: we never ask a model to work it out, and code blocks any number that isn't printed in the problem. He never says if theirs is right ([`lib/pageProblem.ts`](lib/pageProblem.ts), [`lib/guide.test.ts`](lib/guide.test.ts)).
 3. **Gemma 4 from Token Factory**, the second reader, looks for untrue facts and hints that say too much ([`lib/pageChecker.ts`](lib/pageChecker.ts)).
+
+**What the first pages taught us.** Real textbook pages failed at first, for small reasons: a short page had only two ideas when we asked for three, or one badly written line cost the whole lesson. Now two ideas are enough, good lines are kept from every try, and simple lines replace bad ones. We then tried six pages of our own on the live app. Three became lessons, one didn't, and two stopped because we had sent too many requests at once. Several hints didn't fit their idea. So Chiku's lines for a lesson are now written together, in one request. We have not yet tried that version with real pages, which is why this is a quiet button below our own lessons.
 
 The lesson lasts for one chat. The browser keeps it locked, and our server stores nothing ([`lib/pass.ts`](lib/pass.ts)). Sarvam keeps the photo for [45 days by default](https://docs.sarvam.ai/doc-ai/resources/data-retention), so Chiku asks for a photo with no people in it.
 

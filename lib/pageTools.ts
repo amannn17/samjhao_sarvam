@@ -7,6 +7,8 @@ import type { Ask, Message, PageBlock } from "./sarvam.ts";
 
 const LONGEST_PAGE = 7000; // characters
 const TRIES = 3; // for each request
+const LONGEST_WAIT_MS = 35_000;
+const BUSY_WAITS_MS = [1500, 4000];
 
 /** Books write fractions in many ways, and so do machines. Here they are all "1/4". */
 export const tidyMaths = (s: string) =>
@@ -118,7 +120,8 @@ export async function askUntilGood<T extends Checked | { stop: string }>(
     if ("stop" in found) return found; // there is nothing to fix
     const checked = found as Checked;
     if (!best || faults(checked) < faults(best as Checked)) best = found;
-    if (!faults(checked) || !left) return best;
+    // Small things are worth one more try, not two
+    if (!faults(checked) || !left || (!checked.problems.length && left < TRIES - 1)) return best;
     const wrong = [...checked.problems, ...(checked.small ?? [])];
     retried.push(...wrong);
     // An empty form is no use as an example, and copying it is what goes wrong next. So start fresh
@@ -133,8 +136,21 @@ export async function askUntilGood<T extends Checked | { stop: string }>(
 
 /** Sends requests to one model until "until", when the answer is no longer of use. */
 export const sender = (ask: Ask, until: number) => (job: string, schema: object, maxTokens: number) => (messages: Message[]) => {
-  const timeoutMs = Math.min(25_000, until - Date.now());
-  if (timeoutMs < 1000) throw new Error("No time left for the lesson");
-  return ask(messages, { schema, temperature: 0.3, job, maxTokens, timeoutMs });
+  const once = () => {
+    const timeoutMs = Math.min(LONGEST_WAIT_MS, until - Date.now());
+    if (timeoutMs < 1000) throw new Error("No time left for the lesson");
+    return ask(messages, { schema, temperature: 0.3, job, maxTokens, timeoutMs });
+  };
+  // Sarvam allows only so many requests a minute, and that refills all the time
+  return BUSY_WAITS_MS.reduce(
+    (sent, wait) =>
+      sent.catch(async (e) => {
+        const { code, status } = (e ?? {}) as { code?: string; status?: number };
+        if (code !== "busy" || status === 402 || Date.now() + wait > until - 5000) throw e; // 402: no credits left
+        await new Promise((next) => setTimeout(next, wait));
+        return once();
+      }),
+    (async () => once())(),
+  );
 };
 export type Send = ReturnType<typeof sender>;

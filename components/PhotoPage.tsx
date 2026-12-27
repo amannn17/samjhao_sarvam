@@ -19,15 +19,15 @@ const Pictures = () => (
   </svg>
 );
 
-/** The first line of the topics. */
+/** Below the topics: an extra to try, so it is quieter than they are. */
 export const PhotoRow = ({ words, onTap }: { words: Words; onTap: () => void }) => (
   <li className="own">
     <button type="button" onClick={onTap}>
-      <Camera />
-      <b>{words.row}</b>
       <span>
-        {words.rowNote} <i>{words.experiment}</i>
+        <b>{words.row}</b>
+        {words.rowNote}
       </span>
+      <i>{words.experiment}</i>
     </button>
   </li>
 );

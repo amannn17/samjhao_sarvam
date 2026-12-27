@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { arrange, drawingProblem } from "./layouts.ts";
 import { EXAMPLE, flat, lessonFrom, readIdea, type PageLesson } from "./pageLesson.ts";
 import { onPage, pageText } from "./pageTools.ts";
-import type { Ask } from "./sarvam.ts";
+import type { Ask, Message } from "./sarvam.ts";
 
 // Written for this test, not copied from any book
 const PAGE = `How plants make food. Green leaves catch sunlight with a green substance called chlorophyll.
@@ -38,13 +38,19 @@ const lines = {
 };
 const good = { ...lines, hint: { show: "Solar panel chhat par kyun lagate hain?", speak: "Solar panel छत पर क्यों लगाते हैं?" } };
 
+/** The same lines for every fact that was asked for. */
+const parts = (messages: Message[], made: unknown) =>
+  JSON.stringify({ parts: JSON.parse(messages[1].content).write_for.map(({ id }: { id: string }) => ({ ...(made as object), id })) });
+
 /** Answers in order: first the plans, then the lines. */
 function fake(plans: unknown[], written: unknown[]) {
   const asked: string[] = [];
-  const ask: Ask = async (_, { job }) => {
+  const ask: Ask = async (messages, { job }) => {
     asked.push(job!);
-    const from = job!.startsWith("plan") ? plans : written;
-    return JSON.stringify(from.length > 1 ? from.shift() : from[0]);
+    const isPlan = job!.startsWith("plan");
+    const from = isPlan ? plans : written;
+    const next = from.length > 1 ? from.shift() : from[0];
+    return isPlan ? JSON.stringify(next) : parts(messages, next);
   };
   return { ask, asked };
 }
@@ -55,7 +61,7 @@ const soon = () => Date.now() + 60_000;
 test("a page becomes a lesson that the chat can use", async () => {
   const { ask, asked } = fake([plan], [good]);
   const { lesson, quotes, retried } = (await lessonFrom(PAGE, "hi-IN", ask, fine, soon())) as PageLesson;
-  assert.deepEqual(asked, ["plan-page", "lines", "lines", "lines"]);
+  assert.deepEqual(asked, ["plan-page", "parts"]);
   assert.equal(lesson.ideas.length, 3);
   assert.equal(lesson.opening.show, "Plant food! Yeh kya hota hai? Samjhao na!");
   assert.equal(lesson.ideas[0].term?.name, "Chlorophyll");
@@ -130,24 +136,21 @@ test("a blank to fill in is an answer too, even if the page is taught as an idea
 test("a flat answer is read the same way, and an empty form is asked for afresh", async () => {
   const form = Object.fromEntries(Object.keys(flat(good, "hi-IN")).map((k) => [k, k === "sketch" ? [] : "speak"]));
   const lengths: number[] = [];
-  const count = new Map<string, number>();
   const ask: Ask = async (messages, { job }) => {
     if (job!.startsWith("plan")) return JSON.stringify(plan);
     lengths.push(messages.length);
-    const which = messages[1].content;
-    count.set(which, (count.get(which) ?? 0) + 1);
-    return JSON.stringify(count.get(which) === 1 ? form : flat(good, "hi-IN"));
+    return parts(messages, lengths.length === 1 ? form : flat(good, "hi-IN"));
   };
   const result = await lessonFrom(PAGE, "hi-IN", ask, fine, soon());
   assert.ok("lesson" in result && result.letThrough.length === 0);
   assert.equal(result.lesson.ideas[0].hint.speak, good.hint.speak);
-  assert.ok(lengths.every((n) => n === 2));
+  assert.deepEqual(lengths, [2, 2]);
 });
 
 test("if writing it again goes wrong, the first one stays", async () => {
   const two = { ...plan, facts: plan.facts.slice(0, 2) };
   let written = 0;
-  const ask: Ask = async (_, { job }) => (job!.startsWith("plan") ? JSON.stringify(two) : JSON.stringify(++written <= 2 ? good : names));
+  const ask: Ask = async (messages, { job }) => (job!.startsWith("plan") ? JSON.stringify(two) : parts(messages, ++written === 1 ? good : names));
   const result = await lessonFrom(PAGE, "hi-IN", ask, reader([{ id: "f2", line: "hint", why: "It doesn't help." }]), soon());
   assert.ok("lesson" in result && result.lesson.ideas.length === 2 && result.letThrough.some((l) => l.includes("doesn't help")));
 });
@@ -179,14 +182,9 @@ const names = Object.fromEntries(Object.keys(lines).map((k) => [k, k === "sketch
 test("good lines from every try are put together", async () => {
   const two = { ...plan, facts: plan.facts.slice(0, 2) };
   let tries = 0;
-  const seen = new Map<string, number>();
   const ask: Ask = async (messages, { job }) => {
     if (job!.startsWith("plan")) return JSON.stringify(two);
-    const which = messages[1].content;
-    const turn = seen.get(which) ?? 0;
-    seen.set(which, turn + 1);
-    tries = Math.max(tries, turn + 1);
-    return JSON.stringify([english, names, { ...names, hint: good.hint, check: good.check, answer: good.answer }][turn]);
+    return parts(messages, [{ ...english, tell: same("speak") }, names, { ...names, hint: good.hint, tell: good.tell, check: good.check, answer: good.answer }][tries++]);
   };
   const result = await lessonFrom(PAGE, "hi-IN", ask, fine, soon());
   assert.equal(tries, 3);
@@ -209,7 +207,9 @@ test("the examples we give Sarvam pass our own checks", () => {
     const title = { show: "Evaporation", speak: "Evaporation" };
     const one = { ...plan.facts[0], id: "f1", term: "vapour", giveaways: ["vapour", "bhaap", "भाप"] };
     const read = readIdea(JSON.stringify(EXAMPLE[language]), one, { hasProblem: false, title, layout: "steps", facts: [one] }, language);
-    assert.deepEqual([read?.problems, read?.small], [[], []]);
+    // The only thing wrong with it is that it is the example
+    assert.deepEqual([read?.problems.filter((p) => !p.includes("this is the example")), read?.small], [[], []]);
+    assert.equal(read?.problems.length, 7);
   }
 });
 
@@ -244,10 +244,10 @@ test("small slips don't cost the lesson", async () => {
 
 test("the best try is kept if there is no time for another", async () => {
   let asked = 0;
-  const ask: Ask = async (_, { job }) => {
+  const ask: Ask = async (messages, { job }) => {
     if (job!.startsWith("plan")) return JSON.stringify(plan);
-    if (++asked > 3) throw new Error("busy");
-    return JSON.stringify({ ...good, hint: { show: "Kya soil bhi chahiye?", speak: "क्या soil भी चाहिए?" } });
+    if (++asked > 1) throw new Error("busy");
+    return parts(messages, { ...good, hint: { show: "Kya soil bhi chahiye?", speak: "क्या soil भी चाहिए?" } });
   };
   const result = await lessonFrom(PAGE, "hi-IN", ask, fine, soon());
   assert.ok("lesson" in result);
@@ -315,4 +315,40 @@ test("a page that only asks a question is enough for a lesson", async () => {
   const else_ = { ...own, facts: own.facts.map((f) => ({ ...f, quote: "How do rockets fly to the moon?" })) };
   const other = await lessonFrom(QUESTION, "hi-IN", fake([ask, else_], [good]).ask, fine, soon());
   assert.ok("problem" in other && other.problem === "failed_checks");
+});
+
+test("a part that is missing is asked for again, and the others are kept", async () => {
+  let asked = 0;
+  const ask: Ask = async (messages, { job }) => {
+    if (job!.startsWith("plan")) return JSON.stringify(plan);
+    const all = JSON.parse(parts(messages, good)).parts;
+    return JSON.stringify({ parts: ++asked === 1 ? all.slice(0, 2) : all.slice(2) });
+  };
+  const result = await lessonFrom(PAGE, "hi-IN", ask, fine, soon());
+  assert.ok("lesson" in result && result.lesson.ideas.length === 3 && asked === 2);
+  assert.ok(result.retried[0].startsWith("f3 is missing"));
+});
+
+test("if Sarvam is busy, it is asked again after a short wait, but not without credits", async () => {
+  const busy = (status: number) => Object.assign(new Error("busy"), { code: "busy", status });
+  let asked = 0;
+  const { ask } = fake([plan], [good]);
+  const result = await lessonFrom(PAGE, "hi-IN", async (...x) => (++asked === 1 ? Promise.reject(busy(429)) : ask(...x)), fine, soon());
+  assert.ok("lesson" in result && asked === 3);
+  asked = 0;
+  await assert.rejects(lessonFrom(PAGE, "hi-IN", async () => (asked++, Promise.reject(busy(402))), fine, soon()));
+  assert.equal(asked, 1);
+});
+
+test("if an answer is cut off, the finished parts are kept", async () => {
+  let asked = 0;
+  const ask: Ask = async (messages, { job }) => {
+    if (job!.startsWith("plan")) return JSON.stringify(plan);
+    const all = parts(messages, good);
+    return ++asked === 1 ? all.slice(0, -40) : all;
+  };
+  const result = await lessonFrom(PAGE, "hi-IN", ask, fine, soon());
+  assert.ok("lesson" in result && result.lesson.ideas.length === 3 && asked === 2);
+  assert.equal(result.retried.length, 1);
+  assert.ok(result.retried[0].startsWith("f3 is missing"));
 });

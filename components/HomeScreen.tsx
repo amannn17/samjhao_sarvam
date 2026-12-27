@@ -734,7 +734,6 @@ function TopicPage({
         </button>
       </div>
       <ul>
-        {photoRow}
         {topicsFor(profile.subject).map(({ topic, subject: of }) => (
           <li key={topic.chapter} className={learned.includes(topic.lesson.name) ? "learned" : ""}>
             <button type="button" className={picked === topic.chapter ? "picked" : ""} onClick={() => onPick(topic)}>
@@ -744,6 +743,7 @@ function TopicPage({
             {learned.includes(topic.lesson.name) && <Sticker icon={topic.lesson.sticker} label={words.understood} />}
           </li>
         ))}
+        {photoRow}
       </ul>
     </section>
   );

@@ -100,7 +100,7 @@ test("if the sum can't be explained, he takes the concept, and still gives no an
     lessonFrom(
       PAGE,
       "hi-IN",
-      async (_, { job }) => JSON.stringify(job === "plan-page" ? plan : job === "plan-concept" ? concept : job === "problem" ? { found: false } : lines(tell)),
+      async (_, { job }) => JSON.stringify(job === "plan-page" ? plan : job === "plan-concept" ? concept : job === "problem" ? { found: false } : { parts: ["f1", "f2", "f3"].map((id) => ({ id, ...lines(tell) })) }),
       async () => '{"problems": []}',
       Date.now() + 60_000,
     );

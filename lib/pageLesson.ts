@@ -6,7 +6,8 @@
 //    - If the page only asks about a topic, or says too little, it takes the core concept behind the
 //      question. Those facts are its own knowledge, so the second model has to agree with them.
 //    - If the page is a maths problem, lib/pageProblem.ts takes over.
-// 2. It writes Chiku's lines, one request for each fact, all at once, so that the wait stays short.
+// 2. It writes Chiku's lines for all the facts in one request, so that they fit together, and so that
+//    many students can use it at once: Sarvam allows only so many requests a minute.
 // 3. Code checks everything, and anything that breaks a rule is written again, twice at most.
 // 4. A second model reads the whole lesson: see lib/pageChecker.ts. What it finds is written again once.
 // A fact that still has a problem is left out, and with fewer than two facts there is no lesson.
@@ -23,6 +24,7 @@ import { problemFrom, type PageProblem } from "./pageProblem.ts";
 import { askUntilGood, count, DEVANAGARI, HOW_TO_WRITE, HOW_TO_WRITE_FLAT, line, lineProblem, list, object, onPage, readJson, readLine, sender, SPARE_WORDS, string, text, type Send } from "./pageTools.ts";
 import type { Ask, Message } from "./sarvam.ts";
 
+const READING_MS = 10_000; // kept free at the end, so that the second reader can always be asked
 const FEWEST_WORDS = 4; // in a photo. One question can be short
 const MAX_TOLD = 18; // words in an explanation or an answer, as in our own lessons
 const MOST_FACTS = 4; // a drawing has room for four
@@ -58,6 +60,11 @@ const linesSchema = (language: Written) => object({
   ...Object.fromEntries(NAMES.flatMap((n) => (language === "hi-IN" ? [[n, text], [`${n}_voice`, text]] : [[n, text]]))),
   sketch: list(object({ icon: text, words: text, arrow: { type: "boolean" }, red: { type: "boolean" } })),
 });
+// "scene" is only for the model: thinking of one moment first keeps the questions about the fact
+const partsSchema = (language: Written) => {
+  const { properties } = linesSchema(language);
+  return object({ parts: list(object({ id: text, scene: text, ...properties })) });
+};
 
 /** From that flat list to our own lines. */
 const nest = (v: Record<string, unknown>) => ({
@@ -75,7 +82,7 @@ export const flat = (v: Record<string, unknown>, language: Written) =>
 
 const planFields = (from: Source) => `"title": what ${from === "page" ? "the page" : "the concept"} is about, 1 to 4 words, as a student would say it.
 "layout": "cycle" only if the facts are 3 or 4 steps that go round and lead back to the first. Otherwise "steps".
-"facts": the 3 or ${MOST_FACTS} most important ideas (only ${FEWEST_FACTS} if there are no more, and never two that say the same) ${from === "page" ? "on the page" : "in the concept"}, in the order that explains them best. Skip names, dates, numbers and side stories. For each one:
+"facts": the 3 or ${MOST_FACTS} most important ideas (only ${FEWEST_FACTS} if there are no more, and never two that say the same) ${from === "page" ? "on the page" : "in the concept"}, in the order that explains them best. Each one must teach something about the topic itself. Never what the page, the chapter or an exercise does or will do next. Skip names, dates, numbers and side stories. For each one:
 - "quote": ${from === "page" ? "the sentence on the page that says it" : "the question, heading or sentence on the page that it helps with"}. Copy up to 25 words in a row exactly, in the page's own language.
 - "fact": one plain English sentence with one claim.${from === "page" ? " Use only what the page says." : ""}
 - "counts": in English, what is enough to show that they get it, in everyday words.
@@ -120,9 +127,11 @@ Reply with JSON only.`;
 
 const same = (text: string) => ({ show: text, speak: text });
 const DRAWN = [{ icon: "sun", words: "", arrow: false, red: false }, { icon: "", words: "", arrow: true, red: false }, { icon: "drop", words: "Vapour", arrow: false, red: true }];
+const SCENE = "Steam rises from a hot cup of tea. Heat turns that water into vapour too, so it is the same thing.";
 /** Without one of these, Sarvam wrote lines in English, or only the word "speak". */
 export const EXAMPLE: Record<Written, Record<string, unknown>> = {
   "hi-IN": {
+    scene: SCENE,
     label: { show: "geele kapde kaise sookhte hain", speak: "गीले कपड़े कैसे सूखते हैं" },
     hint: { show: "Garam chai se upar kuch uthta hai. Woh kya hai?", speak: "गरम चाय से ऊपर कुछ उठता है। वो क्या है?" },
     tell: { show: "Dhoop se paani garam hokar vapour ban jaata hai.", speak: "धूप से पानी गरम होकर vapour बन जाता है।" },
@@ -133,6 +142,7 @@ export const EXAMPLE: Record<Written, Record<string, unknown>> = {
     sketch: DRAWN,
   },
   "en-IN": {
+    scene: SCENE,
     label: same("how wet clothes get dry"),
     hint: same("Something rises from hot tea. What is it?"),
     tell: same("The sun heats the water, and it turns into vapour."),
@@ -144,14 +154,19 @@ export const EXAMPLE: Record<Written, Record<string, unknown>> = {
   },
 };
 
-const linesPrompt = (language: Written, layout: Layout) => `You write lines for Chiku, a curious, warm, slightly cheeky 8-year-old in India. An older student (11 to 17) teaches him a topic from their school book. You get the topic, all its facts, and the one fact to write for now.
+const COPIED = Object.fromEntries(
+  Object.entries(EXAMPLE).map(([language, lines]) => [language, new Set(Object.values(lines).flatMap((l) => (l && typeof l === "object" && "show" in l ? [plain(string(l.show))] : [])))]),
+) as Record<Written, Set<string>>;
+
+const linesPrompt = (language: Written, layout: Layout) => `You write lines for Chiku, a curious, warm, slightly cheeky 8-year-old in India. An older student (11 to 17) teaches him a topic from their school book. You get the topic, all its facts, and the facts to write for now. Write one part for each of those, with the same "id".
 
 ${HOW_TO_WRITE_FLAT[language]}
 
+- "scene": first think, in English. One moment that a child in India knows from home, school or play, where this very fact can be seen, and how it shows it. If the fact is about how something is done, take a moment where someone does it. A different moment for every part. The next lines build on it.
 - "label": the open question in his notebook, 3 to 6 words, without the answer. ${language === "hi-IN" ? 'Such as "badle mein kya milta hai".' : 'Such as "what you get in return".'}
-- "hint": one direct clue from daily life at home, then one question. At most ${MAX_WORDS} words. It must not give the answer.
+- "hint": one direct clue from the scene, then one question that leads to this fact. Someone who thinks about it must get closer to the fact. If it would fit any other topic just as well, it is a bad hint. At most ${MAX_WORDS} words. It must not give the answer.
 - "tell": now he explains the fact in one or two short sentences, at most ${MAX_TOLD} words, with the term if there is one.
-- "check": then he asks about a new everyday situation, to see if they can use the idea. One question, at most ${MAX_WORDS} words. It must not contain the answer.
+- "check": then he asks about another everyday situation where this same fact decides the answer. One question, at most ${MAX_WORDS} words. It must not contain the answer.
 - "easy": an easier question about this fact's part of his drawing, starting from something he drew. One question, at most ${MAX_WORDS} words, without the answer.
 - "answer": the answer to "check", at most ${MAX_TOLD} words.
 - "term_line": how he says the term once they have explained it. ${language === "hi-IN" ? 'Such as "Is extra paise ko interest kehte hain."' : 'Such as "That extra money is called interest."'} Empty if there is no term.
@@ -167,7 +182,8 @@ Never say that anyone is wrong. No religion, politics, brands or anything fright
 
 An example from another topic, "Evaporation", for the fact "The heat of the sun turns water into vapour", with the term "vapour":
 ${JSON.stringify(flat(EXAMPLE[language], language))}
-Write your own lines for your own fact, in the same form. Reply with JSON only.`;
+That is another topic, so never use its tea, wet clothes, rain or road. Write your own lines for your own facts.
+Reply with JSON only: {"parts": [one like the example for each fact, with its "id"]}`;
 
 type Fact = Pick<Idea, "id" | "fact" | "counts" | "not" | "curious"> & { quote: string; term: string; giveaways: string[] };
 type Plan = { hasProblem: boolean; title: Lesson["opening"]; layout: Layout; facts: Fact[] };
@@ -247,6 +263,7 @@ export function readIdea(raw: string, fact: Fact, plan: Plan, language: Written,
     if (language === "hi-IN" && name !== "label" && !DEVANAGARI.test(l.speak)) small.push(`"${name}": write it in Hinglish, and its "_voice" with the Hindi words in Devanagari. You wrote: ${l.show}`);
     const worked = sumOn !== undefined && (l.show.includes("=") || numbersIn(`${l.show} . ${l.speak}`).some((n) => !numbersIn(sumOn).includes(n)));
     if (worked) say("use no number that isn't on the page, because it could be the answer to the sum");
+    if (COPIED[language].has(plain(l.show))) say("this is the example, and it is about another topic. Write your own");
     if (/\b(galat|wrong|incorrect)\b/i.test(l.show)) say("never say that something is wrong");
     const asks = ["hint", "check", "easy"].includes(name);
     const most = name === "label" ? 8 : asks ? MAX_WORDS : MAX_TOLD;
@@ -297,6 +314,38 @@ export function keepGood<T extends { problems: string[]; small: string[] }>(read
   };
 }
 
+type Parts = { made: Map<string, IdeaRead>; problems: string[]; small: string[] };
+const MISSING = "is missing. Write it too.";
+
+/** If an answer was cut off, the parts that were finished can still be used. */
+function wholeParts(raw: string): unknown {
+  for (let end = raw.lastIndexOf("}"); end > 0; end = raw.lastIndexOf("}", end - 1)) {
+    const parts = readJson(`${raw.slice(0, end + 1)}]}`)?.parts;
+    if (parts) return parts;
+  }
+  return null;
+}
+
+/** Reads all the parts of one answer. Each part keeps its own best lines from every try. */
+export function partsReader(facts: Fact[], read: (raw: string, fact: Fact) => IdeaRead | null) {
+  const made = new Map<string, IdeaRead>();
+  const readers = new Map(facts.map((f) => [f.id, keepGood((raw) => read(raw, f))]));
+  const faults = (r: IdeaRead) => r.problems.length * 100 + r.small.length;
+  return (raw: string): Parts | null => {
+    const parts = readJson(raw)?.parts ?? wholeParts(raw);
+    if (!Array.isArray(parts)) return null;
+    for (const fact of facts) {
+      const part = parts.find((p) => p?.id === fact.id);
+      const now = part && readers.get(fact.id)!(JSON.stringify(part));
+      const before = made.get(fact.id);
+      if (now && (!before || faults(now) <= faults(before))) made.set(fact.id, now);
+    }
+    const all = (of: "problems" | "small") => facts.flatMap((f) => (made.get(f.id)?.[of] ?? []).map((p) => `${f.id} ${p}`));
+    const missing = facts.filter((f) => !made.has(f.id)).map((f) => `${f.id} ${MISSING}`);
+    return { made: new Map(made), problems: [...missing, ...all("problems")], small: all("small") };
+  };
+}
+
 /**
  * After the last try: what he can't do without is the question in his notebook, a hint and an
  * explanation. Anything else that still breaks a rule gets a simple line in its place.
@@ -338,7 +387,7 @@ function sketchProblem(sketch: Piece[], layout: Layout): string | null {
 /** "ask" is Sarvam-105B, and "check" is the second model. "until" is when the answer is no longer of use. */
 export async function lessonFrom(page: string, language: Written, ask: Ask, check: Ask, until: number): Promise<PageLesson | PageProblem | NoLesson> {
   if (count(page) < FEWEST_WORDS) return { problem: "few_words", details: [`${count(page)} words`] };
-  const send = sender(ask, until);
+  const send = sender(ask, until - READING_MS);
   const read = sender(check, until);
 
   const first = await ideaFrom(page, "page", language, send, read);
@@ -382,8 +431,9 @@ async function ideaFrom(page: string, from: Source, language: Written, send: Sen
   if (plan.facts.length < FEWEST_FACTS || leftOut.some((p) => !/^f\d/.test(p))) return giveUp();
   if (plan.facts.length < all.length) plan.layout = "steps"; // a circle with a gap makes no sense
 
-  const write = async (fact: Fact, before?: { idea: Idea; found: Found[] }) => {
-    const mine: string[] = [];
+  const letThrough: Record<string, string[]> = {};
+  /** Writes the lines for these facts in one request, and gives the ideas that can be used. */
+  const write = async (facts: Fact[], before?: { ideas: Idea[]; found: Found[] }): Promise<Idea[]> => {
     const messages: Message[] = [
       { role: "system", content: linesPrompt(language, plan.layout) },
       {
@@ -391,26 +441,39 @@ async function ideaFrom(page: string, from: Source, language: Written, send: Sen
         content: JSON.stringify({
           topic: plan.title.show,
           all_facts: plan.facts.map((f) => f.fact),
-          write_for: { fact: fact.fact, term: fact.term },
+          write_for: facts.map((f) => ({ id: f.id, fact: f.fact, term: f.term })),
           never_say: plan.facts.flatMap((f) => f.giveaways),
-          ...(before && { your_last_try: spoken(before.idea), a_reader_found: before.found.map((f) => `${f.line}: ${f.why}`), now: "Write it all again, without these problems." }),
+          ...(before && {
+            your_last_try: before.ideas.map((i) => ({ id: i.id, ...spoken(i) })),
+            a_reader_found: before.found.map((f) => `${f.id} ${f.line}: ${f.why}`),
+            now: "Write these parts again, without these problems. Start from a better scene.",
+          }),
         }),
       },
     ];
     const secret = sum || plan.hasProblem ? page : undefined;
-    const readWith = keepGood((raw) => readIdea(raw, fact, plan, language, secret));
-    const tried = await askUntilGood(send("lines", linesSchema(language), 1600), messages, readWith, mine);
-    const written = "idea" in tried ? backUp(tried as IdeaRead, fact, plan, language) : null;
-    retried.push(...mine.map((p) => `${fact.id} ${p}`));
-    leftOut.push(...(written ?? tried).problems.map((p) => `${fact.id} ${p}`));
-    return written && !written.problems.length ? written : null;
+    const readParts = partsReader(facts, (raw, fact) => readIdea(raw, fact, plan, language, secret));
+    const mine: string[] = [];
+    const tried = await askUntilGood(send("parts", partsSchema(language), 4096), messages, readParts, mine);
+    retried.push(...mine);
+    if (!("made" in tried)) {
+      leftOut.push(...tried.problems);
+      return [];
+    }
+    return facts.flatMap((fact) => {
+      const read = tried.made.get(fact.id);
+      if (!read) {
+        leftOut.push(`${fact.id} ${MISSING}`);
+        return [];
+      }
+      const { idea, problems, small } = backUp(read, fact, plan, language);
+      leftOut.push(...problems.map((p) => `${fact.id} ${p}`));
+      if (problems.length) return [];
+      letThrough[idea.id] = small.map((p) => `${idea.id} ${p}`);
+      return [idea];
+    });
   };
-  const letThrough: Record<string, string[]> = {};
-  const keep = (w: Awaited<ReturnType<typeof write>>): Idea[] => {
-    if (w) letThrough[w.idea.id] = w.small.map((p) => `${w.idea.id} ${p}`);
-    return w ? [w.idea] : [];
-  };
-  let ideas = (await Promise.all(plan.facts.map((f) => write(f)))).flatMap(keep);
+  let ideas = await write(plan.facts);
   if (ideas.length < FEWEST_FACTS) return giveUp();
 
   // The second reader. What it finds is written again once, and read again.
@@ -427,7 +490,8 @@ async function ideaFrom(page: string, from: Source, language: Written, send: Sen
     const again = ideas.filter((i) => about(first, i.id).length);
     // If the fact itself isn't true, other words won't help
     const fixable = again.filter((i) => !about(first, i.id).some((f) => f.line === "fact"));
-    const fixed = (await Promise.all(fixable.map((i) => write(plan.facts.find((f) => f.id === i.id)!, { idea: i, found: about(first, i.id) })))).flatMap(keep);
+    const before = { ideas: fixable, found: first.filter((f) => fixable.some((i) => i.id === f.id)) };
+    const fixed = fixable.length ? await write(plan.facts.filter((f) => fixable.some((i) => i.id === f.id)), before) : [];
     const still = fixed.length ? await readBy(fixed) : [];
     if (!still) second = null; // and these are left out
     // With too few ideas left, a question that it still doesn't like is no reason to have no lesson. A
