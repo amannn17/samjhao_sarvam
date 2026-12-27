@@ -43,7 +43,7 @@ const PROBLEMS: Record<string, string> = {
 const NO_LESSON: Record<NoLesson["problem"], string> = {
   few_words: "There were too few words on this page.",
   not_a_lesson: "Sarvam says this page has nothing to explain in words.",
-  failed_checks: "Our checks turned this lesson down twice, so Chiku would ask for another page.",
+  failed_checks: "Our checks turned this lesson down three times, so Chiku would ask for another page.",
 };
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
@@ -80,6 +80,18 @@ function Photo({ label, camera, off, onPhoto }: { label: string; camera?: boolea
     </label>
   );
 }
+
+const Notes = ({ title, notes }: { title: string; notes: string[] }) =>
+  notes.length > 0 && (
+    <details>
+      <summary>
+        {title}: {notes.length}
+      </summary>
+      {notes.map((n, i) => (
+        <p key={i}>{n}</p>
+      ))}
+    </details>
+  );
 
 export function PageTest() {
   const [book, setBook] = useState<Written>("en-IN");
@@ -136,9 +148,13 @@ export function PageTest() {
 
   const total = Object.values(times).reduce((a, b) => a + b, 0);
   const lesson = result && "made" in result ? result.made.lesson : null;
-  const copy = () => {
-    const all = { seconds: Object.fromEntries(Object.entries(times).map(([k, ms]) => [k, +(ms / 1000).toFixed(1)])), problem, tags: read?.tags, page: read?.text, result };
-    navigator.clipboard.writeText(JSON.stringify(all, null, 1)).then(() => setCopied(true), () => {});
+  /** On a phone this opens the usual share sheet, so that it can go to a chat or an email. */
+  const share = async () => {
+    // The result comes first, in case an app cuts off a long text
+    const all = { seconds: Object.fromEntries(Object.entries(times).map(([k, ms]) => [k, +(ms / 1000).toFixed(1)])), problem, result, tags: read?.tags, page: read?.text };
+    const text = JSON.stringify(all, null, 1);
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) return navigator.share({ text }).catch(() => {}); // they closed it
+    await navigator.clipboard.writeText(text).then(() => setCopied(true), () => {});
   };
 
   return (
@@ -206,19 +222,16 @@ export function PageTest() {
               </li>
             ))}
           </ol>
-          {result.made.retried.length > 0 && (
-            <details>
-              <summary>Sent back by our checks, then fixed: {result.made.retried.length}</summary>
-              {result.made.retried.map((r, i) => <p key={i}>{r}</p>)}
-            </details>
-          )}
+          <Notes title="Facts left out" notes={result.made.leftOut} />
+          <Notes title="Small things still there" notes={result.made.letThrough} />
+          <Notes title="Sent back by our checks" notes={result.made.retried} />
         </>
       )}
       {!step && total > 0 && (
         <p>
           <b>{seconds(total)} in all.</b>{" "}
-          <button type="button" onClick={copy}>
-            {copied ? "Copied" : "Copy results"}
+          <button type="button" onClick={share}>
+            {copied ? "Copied" : "Send results"}
           </button>
         </p>
       )}

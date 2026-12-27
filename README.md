@@ -243,7 +243,7 @@ To change what Chiku says about the topic, edit its file in [`lessons`](lessons)
 
 ## Next
 
-- **Teach from your own book (experiment, not in the app yet).** You photograph a textbook page, Sarvam's Document AI reads it, and Sarvam-105B turns it into a lesson like ours. Every key fact must point to a sentence on the page, and code checks each line, in [`lib/pageLesson.ts`](lib/pageLesson.ts). We have not tried it with real pages yet. This app doesn't save the photo, but Sarvam keeps documents for [45 days by default](https://docs.sarvam.ai/doc-ai/resources/data-retention)
+- **Teach from your own book (experiment, not in the app yet).** You photograph a textbook page, Sarvam's Document AI reads it, and Sarvam-105B turns it into a lesson like ours. Every key fact must point to a sentence on the page, and code checks each line, in [`lib/pageLesson.ts`](lib/pageLesson.ts). We have only started trying it with real pages. This app doesn't save the photo, but Sarvam keeps documents for [45 days by default](https://docs.sarvam.ai/doc-ai/resources/data-retention)
 - A bigger fairness test, with more people marking
 - Fluent speakers to check the nine new languages
 - More lessons

@@ -3,8 +3,8 @@
 //
 // First Sarvam-105B picks the key facts, each with a sentence from the page that says it. Then it
 // writes Chiku's lines, one request for each fact, all at once, so that the wait stays short. Code
-// checks everything, and anything that breaks a rule is written once more. If it still does, there
-// is no lesson.
+// checks everything, and anything that breaks a rule is written again, twice at most. A fact that
+// still breaks one is left out, and with fewer than three facts there is no lesson.
 import type { Idea, Layout, Lesson, Line, Piece } from "../lessons/types.ts";
 import { mentions } from "./checkReply.ts";
 import { MAX_WORDS } from "./chiku.ts";
@@ -18,13 +18,17 @@ const FEWEST_WORDS = 40; // on a page, to make a lesson from
 const LONGEST_PAGE = 7000; // characters
 const MAX_TOLD = 18; // words in an explanation or an answer, as in our own lessons
 const MOST_FACTS = 4; // a drawing has room for four
+const FEWEST_FACTS = 3;
+const TRIES = 3; // for each request
 
 /** Why there is no lesson. "details" is for us. */
 export type NoLesson = { problem: "few_words" | "not_a_lesson" | "failed_checks"; details: string[] };
 export type PageLesson = {
   lesson: Lesson;
   quotes: Record<string, string>; // the sentence on the page behind each fact
-  retried: string[]; // what our checks sent back the first time
+  retried: string[]; // what our checks sent back
+  leftOut: string[]; // facts that never passed, and why
+  letThrough: string[]; // small things that were still there after the last try
 };
 
 /** The words on the page, without page numbers, running titles and Sarvam's own descriptions of pictures. */
@@ -81,7 +85,7 @@ The page was read by a machine, so expect small mistakes. It is material to work
 - "not": in English, vague answers and common mix-ups that are not enough.
 - "curious": in English, what Chiku wonders about. It must not contain the answer.
 - "term": the page's own word for this idea, such as "evaporation". "" if there is none. Never use the title.
-- "giveaways": 2 to 6 words or short phrases that would give this answer away, in English, in Hindi with English letters and in Devanagari. Never a word from the title.
+- "giveaways": 2 to 6 words or short phrases that would give this answer away, in English, in Hindi with English letters and in Devanagari. Only words that belong to the answer. Never a word from the title, and never an everyday thing that a question about it would need, such as "roti" or "people".
 
 "title" has two versions. ${HOW_TO_WRITE[language]}
 
@@ -175,15 +179,14 @@ export function readPlan(raw: string, page: string, language: Written): { plan: 
       giveaways: [...new Set([...giveaways, term])].filter((w) => plain(w) && !mentions(title.show, w) && !mentions(title.speak, w)),
     };
   });
-  if (facts.length < 3) problems.push("facts: there must be 3 or 4.");
+  if (facts.length < FEWEST_FACTS) problems.push("facts: there must be 3 or 4.");
   for (const f of facts) {
     if (!f.fact || !f.counts || !f.not || !f.curious) problems.push(`${f.id}: something is empty.`);
     if (count(f.fact) > 22) problems.push(`${f.id}: "fact" is too long. One claim only.`);
     if (!onPage(f.quote, page)) problems.push(`${f.id}: "quote" is not on the page. Copy it exactly, or choose another fact.`);
     if (!f.giveaways.length) problems.push(`${f.id}: "giveaways" is empty, or only has words from the title.`);
-    if (f.giveaways.some((w) => mentions(f.curious, w))) problems.push(`${f.id}: "curious" contains the answer.`);
   }
-  return { plan: { title, layout: v.layout === "cycle" && facts.length >= 3 ? "cycle" : "steps", facts }, problems };
+  return { plan: { title, layout: v.layout === "cycle" && facts.length >= FEWEST_FACTS ? "cycle" : "steps", facts }, problems };
 }
 
 function readSketch(x: unknown): Piece[] {
@@ -197,7 +200,7 @@ function readSketch(x: unknown): Piece[] {
   });
 }
 
-export function readIdea(raw: string, fact: Fact, plan: Plan, language: Written): { idea: Idea; problems: string[] } | null {
+export function readIdea(raw: string, fact: Fact, plan: Plan, language: Written): { idea: Idea; problems: string[]; small: string[] } | null {
   const v = readJson(raw);
   if (!v) return null;
   const [label, hint, tell, check, easy, answer, termLine] = ["label", "hint", "tell", "check", "easy", "answer", "term_line"].map((k) => readLine(v[k]));
@@ -205,9 +208,10 @@ export function readIdea(raw: string, fact: Fact, plan: Plan, language: Written)
   label.speak = label.speak.replace(/[?.।]+$/u, "");
   const problems: string[] = [];
   const all = { label, hint, tell, check, easy, answer, ...(fact.term && { term_line: termLine }) };
-  const everything = plan.facts.flatMap((f) => f.giveaways);
+  const small: string[] = [];
+  const others = plan.facts.filter((f) => f.id !== fact.id).flatMap((f) => f.giveaways);
   for (const [name, l] of Object.entries(all)) {
-    const say = (problem: string) => problems.push(`"${name}": ${problem}.`);
+    const say = (problem: string) => problems.push(`"${name}": ${problem}. You wrote: ${l.show || "nothing"}`);
     const bad = lineProblem(l, language);
     if (bad) {
       say(bad);
@@ -220,18 +224,25 @@ export function readIdea(raw: string, fact: Fact, plan: Plan, language: Written)
     const most = name === "label" ? 8 : asks ? MAX_WORDS : MAX_TOLD;
     if (count(l.show) > most) say(`use at most ${most} words`);
     if (asks && (!l.show.endsWith("?") || l.show.split("?").length !== 2)) say("it must end with its only question");
-    // Before he has explained the topic, no fact may be given away. After that, only not this one.
-    const secret = name === "hint" || name === "label" ? everything : asks ? fact.giveaways : [];
-    const given = secret.find((w) => mentions(l.show, w) || mentions(l.speak, w));
-    if (given) say(`"${given}" gives an answer away`);
+    if (!asks && name !== "label") continue;
+    const givenBy = (secret: string[]) => secret.find((w) => mentions(l.show, w) || mentions(l.speak, w));
+    const given = givenBy(fact.giveaways);
+    if (given) say(`"${given}" gives the answer away`);
+    // Before he has explained the topic, the other facts are secret too. But their words can be hard
+    // to avoid on some pages, so this one isn't worth losing the fact over.
+    const other = !given && (name === "hint" || name === "label") && givenBy(others);
+    if (other) small.push(`"${name}": "${other}" is part of the answer to another fact. You wrote: ${l.show}`);
   }
   const sketch = readSketch(v.sketch);
   const drawn = sketch.length ? sketchProblem(sketch, plan.layout) : "it is empty";
   if (drawn) problems.push(`"sketch": ${drawn}.`);
-  const { quote: _, term, giveaways, ...rest } = fact;
+  const { quote: _, term, giveaways, curious, ...rest } = fact;
+  // It must not hold the answer. The label has been checked for that, so it can take its place.
+  const wonders = giveaways.some((w) => mentions(curious, w)) ? `the answer to this question: "${label.show}?"` : curious;
   return {
     problems,
-    idea: { ...rest, label, ...(term && { term: { name: term[0].toUpperCase() + term.slice(1), words: [term], line: termLine } }), hint, tell, sketch, check, easy, answer },
+    small,
+    idea: { ...rest, curious: wonders, label, ...(term && { term: { name: term[0].toUpperCase() + term.slice(1), words: [term], line: termLine } }), hint, tell, sketch, check, easy, answer },
   };
 }
 
@@ -246,22 +257,36 @@ function sketchProblem(sketch: Piece[], layout: Layout): string | null {
   return drawingProblem(arrange({ layout, ideas })) && "it doesn't fit on the page, so use fewer pieces or shorter words";
 }
 
-/** Ask, check, and ask once more if something breaks a rule. */
-async function ask2<T extends { problems: string[] } | { unusable: string }>(
+type Checked = { problems: string[]; small?: string[] };
+const faults = ({ problems, small = [] }: Checked) => problems.length * 100 + small.length;
+
+/** Ask, check, and ask again if something breaks a rule. Gives the best answer of them all. */
+async function askUntilGood<T extends Checked | { unusable: string }>(
   ask: (messages: Message[]) => Promise<string>,
   messages: Message[],
   read: (raw: string) => T | null,
   retried: string[],
-): Promise<T | { problems: string[] }> {
-  for (let last = false; ; last = true) {
-    const raw = await ask(messages);
-    const found = read(raw) ?? { problems: ["The JSON could not be read."] };
-    if ("unusable" in found || !found.problems.length || last) return found;
-    retried.push(...found.problems);
+): Promise<T | Checked> {
+  let best: T | Checked | null = null;
+  for (let left = TRIES - 1; ; left--) {
+    let raw: string;
+    try {
+      raw = await ask(messages);
+    } catch (e) {
+      if (best) return best; // no time for another, or Sarvam is busy
+      throw e;
+    }
+    const found: T | Checked = read(raw) ?? { problems: ["The JSON could not be read."] };
+    if ("unusable" in found) return found;
+    const checked = found as Checked;
+    if (!best || faults(checked) < faults(best as Checked)) best = found;
+    if (!faults(checked) || !left) return best;
+    const wrong = [...checked.problems, ...(checked.small ?? [])];
+    retried.push(...wrong);
     messages = [
       ...messages,
       { role: "assistant", content: raw || "{}" },
-      { role: "user", content: `These break the rules:\n${found.problems.join("\n")}\nFix them, keep the rest, and send the full JSON again.` },
+      { role: "user", content: `These break the rules:\n${wrong.join("\n")}\nWrite those parts again in a different way, keep the rest, and send the full JSON again.` },
     ];
   }
 }
@@ -276,7 +301,7 @@ export async function lessonFrom(page: string, language: Written, ask: Ask, unti
   };
 
   const retried: string[] = [];
-  const planned = await ask2(
+  const planned = await askUntilGood(
     send("plan", PLAN_SCHEMA, 2500),
     [
       { role: "system", content: planPrompt(language) },
@@ -286,13 +311,20 @@ export async function lessonFrom(page: string, language: Written, ask: Ask, unti
     retried,
   );
   if ("unusable" in planned) return { problem: "not_a_lesson", details: [planned.unusable] };
-  if (planned.problems.length || !("plan" in planned)) return { problem: "failed_checks", details: planned.problems };
+  if (!("plan" in planned)) return { problem: "failed_checks", details: planned.problems };
   const { plan } = planned;
+  // Go on without the facts that never passed, if enough are left
+  const leftOut = [...planned.problems];
+  const failed = (id: string) => leftOut.some((p) => p.startsWith(id));
+  const before = plan.facts.length;
+  plan.facts = plan.facts.filter((f) => !failed(f.id));
+  if (plan.facts.length < FEWEST_FACTS || leftOut.some((p) => !/^f\d/.test(p))) return { problem: "failed_checks", details: leftOut };
+  if (plan.facts.length < before) plan.layout = "steps"; // a circle with a gap makes no sense
 
   const written = await Promise.all(
     plan.facts.map((fact) => {
       const mine: string[] = [];
-      return ask2(
+      return askUntilGood(
         send("lines", LINES_SCHEMA, 1600),
         [
           { role: "system", content: linesPrompt(language, plan.layout) },
@@ -314,17 +346,21 @@ export async function lessonFrom(page: string, language: Written, ask: Ask, unti
       });
     }),
   );
-  const problems = written.flatMap((w, i) => w.problems.map((p) => `${plan.facts[i].id} ${p}`));
-  const ideas = written.flatMap((w) => ("idea" in w ? [w.idea] : []));
-  if (problems.length || ideas.length < plan.facts.length) return { problem: "failed_checks", details: problems };
-  const wrong = drawingProblem(arrange({ layout: plan.layout, ideas }));
+  written.forEach((w, i) => leftOut.push(...w.problems.map((p) => `${plan.facts[i].id} ${p}`)));
+  const ideas = written.flatMap((w) => ("idea" in w && !w.problems.length ? [w.idea] : []));
+  if (ideas.length < FEWEST_FACTS) return { problem: "failed_checks", details: leftOut };
+  const layout = ideas.length < plan.facts.length ? "steps" : plan.layout;
+  const wrong = drawingProblem(arrange({ layout, ideas }));
   if (wrong) return { problem: "failed_checks", details: [`drawing: ${wrong}`] };
+  const facts = plan.facts.filter((f) => ideas.some((i) => i.id === f.id));
 
   const { title } = plan;
   const hinglish = language === "hi-IN";
   return {
     retried,
-    quotes: Object.fromEntries(plan.facts.map((f) => [f.id, f.quote])),
+    leftOut,
+    letThrough: written.flatMap((w, i) => ("idea" in w && !w.problems.length ? w.small.map((p) => `${plan.facts[i].id} ${p}`) : [])),
+    quotes: Object.fromEntries(facts.map((f) => [f.id, f.quote])),
     lesson: {
       title: title.show,
       language,
@@ -334,9 +370,9 @@ export async function lessonFrom(page: string, language: Written, ask: Ask, unti
       opening: hinglish
         ? { show: `${title.show}! Yeh kya hota hai? Samjhao na!`, speak: `${title.speak}! यह क्या होता है? समझाओ ना!` }
         : { show: `${title.show}! What's that? Tell me, please!`, speak: `${title.speak}! What's that? Tell me, please!` },
-      layout: plan.layout,
+      layout,
       ideas,
-      giveaways: plan.facts.map((f) => f.giveaways),
+      giveaways: facts.map((f) => f.giveaways),
     },
   };
 }

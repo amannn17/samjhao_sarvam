@@ -71,14 +71,17 @@ test("a fact that isn't on the page is sent back, and then refused", async () =>
   const fixed = fake([made, plan], [good]);
   const result = await lessonFrom(PAGE, "hi-IN", fixed.ask, soon());
   assert.ok("lesson" in result && result.retried[0].includes("not on the page"));
+  // The fourth fact is never right, so the lesson goes on without it
+  const four = { ...plan, facts: [...plan.facts, made.facts[1]] };
+  const three = await lessonFrom(PAGE, "hi-IN", fake([four], [good]).ask, soon());
+  assert.ok("lesson" in three && three.lesson.ideas.length === 3 && three.leftOut[0].startsWith("f4"));
   const never = await lessonFrom(PAGE, "hi-IN", fake([made], [good]).ask, soon());
   assert.ok("problem" in never && never.problem === "failed_checks");
 });
 
 test("lines that break Chiku's rules are refused", async () => {
   const broken: [object, RegExp][] = [
-    [{ hint: { show: "Patte dhoop mein kya karte hain?", speak: "पत्ते धूप में क्या करते हैं?" } }, /"dhoop" gives an answer away/],
-    [{ hint: { show: "Kya paani bhi chahiye?", speak: "क्या पानी भी चाहिए?" } }, /"paani" gives an answer away/], // the answer to another fact
+    [{ hint: { show: "Patte dhoop mein kya karte hain?", speak: "पत्ते धूप में क्या करते हैं?" } }, /"dhoop" gives the answer away/],
     [{ hint: lines.hint }, /only question/],
     [{ check: { show: "Yeh galat hai kya?", speak: "यह गलत है क्या?" } }, /wrong/],
     [{ check: { show: "पौधा कहाँ है?", speak: "पौधा कहाँ है?" } }, /English letters/],
@@ -91,6 +94,36 @@ test("lines that break Chiku's rules are refused", async () => {
     const result = await lessonFrom(PAGE, "hi-IN", fake([plan], [{ ...good, ...change }]).ask, soon());
     assert.ok("problem" in result && result.details.some((d) => why.test(d)), `${why}: ${JSON.stringify(result).slice(0, 300)}`);
   }
+});
+
+test("small slips don't cost the lesson", async () => {
+  // What stopped the first real page: what he wonders about held the answer
+  const curious = structuredClone(plan);
+  curious.facts[1].curious = "where the water comes from";
+  const result = await lessonFrom(PAGE, "hi-IN", fake([curious], [good]).ask, soon());
+  assert.ok("lesson" in result);
+  assert.match(result.lesson.ideas[1].curious, /patte kya karte hain\?/);
+  assert.equal(result.lesson.ideas[0].curious, "how a plant eats");
+
+  // A hint with a word from another fact is sent back, and then let through. Its own fact's word never is.
+  const hint = { show: "Kya paani bhi chahiye?", speak: "क्या पानी भी चाहिए?" };
+  const other = await lessonFrom(PAGE, "hi-IN", fake([{ ...plan, facts: [plan.facts[0], plan.facts[2], plan.facts[1]] }], [{ ...good, hint }]).ask, soon());
+  assert.ok("problem" in other && other.details.every((d) => d.startsWith("f3"))); // only two are left
+  const twoWater = structuredClone(plan);
+  twoWater.facts.push({ ...plan.facts[1], giveaways: ["soil", "mitti"] });
+  const kept = await lessonFrom(PAGE, "hi-IN", fake([twoWater], [{ ...good, hint }]).ask, soon());
+  assert.ok("lesson" in kept && kept.lesson.ideas.length === 3 && kept.letThrough.length === 3 && kept.leftOut.length === 1);
+});
+
+test("the best try is kept if there is no time for another", async () => {
+  let asked = 0;
+  const ask: Ask = async (_, { job }) => {
+    if (job === "plan") return JSON.stringify(plan);
+    if (++asked > 3) throw new Error("busy");
+    return JSON.stringify({ ...good, hint: { show: "Kya soil bhi chahiye?", speak: "क्या soil भी चाहिए?" } });
+  };
+  const result = await lessonFrom(PAGE, "hi-IN", ask, soon());
+  assert.ok("lesson" in result);
 });
 
 test("a page with nothing to explain gets no lesson", async () => {
