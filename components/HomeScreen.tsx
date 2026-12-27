@@ -432,7 +432,10 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
     try {
       const job = await sendPhoto("/api/page", file, known.current.subject === "Hindi" ? "hi-IN" : "en-IN", signal);
       await readPhoto("/api/page", job, signal);
-      const made = await post<PhotoLesson | { none: NoLesson["problem"] }>(`/api/page?step=write&job=${job}&lang=${speaking}`, {}, signal);
+      const write = () => post<PhotoLesson | { none: NoLesson["problem"] }>(`/api/page?step=write&job=${job}&lang=${speaking}`, {}, signal);
+      let made = await write();
+      // The page was fine and only the lesson wasn't, so he tries once more himself, with the same photo
+      if ("none" in made && made.none === "failed_checks") made = await write();
       if (signal.aborted) return;
       if ("none" in made) return void askPhoto(made.none === "few_words" ? "photo-unclear" : made.none === "not_a_lesson" ? "photo-other" : "photo-failed");
       const then = newTurn();

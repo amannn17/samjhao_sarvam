@@ -80,13 +80,14 @@ test("a fact that isn't on the page is sent back, and then refused", async () =>
   const three = await lessonFrom(PAGE, "hi-IN", fake([four], [good]).ask, fine, soon());
   assert.ok("lesson" in three && three.lesson.ideas.length === 3 && three.leftOut[0].startsWith("f4"));
   // With too few such facts, he starts again from the concept instead of asking for another page
-  const concept = await lessonFrom(PAGE, "hi-IN", fake([made], [good]).ask, fine, soon());
+  const most = structuredClone(made);
+  most.facts[2].quote = made.facts[1].quote;
+  const concept = await lessonFrom(PAGE, "hi-IN", fake([most], [good]).ask, fine, soon());
   assert.ok("lesson" in concept && concept.from === "concept" && !concept.quotes.f2 && concept.quotes.f1);
 });
 
 test("lines that break Chiku's rules are refused", async () => {
   const broken: [object, RegExp][] = [
-    [{ hint: { show: "Patte dhoop mein kya karte hain?", speak: "पत्ते धूप में क्या करते हैं?" } }, /"dhoop" gives the answer away/],
     [{ hint: lines.hint }, /only question/],
     [{ check: { show: "Yeh galat hai kya?", speak: "यह गलत है क्या?" } }, /wrong/],
     [{ check: { show: "पौधा कहाँ है?", speak: "पौधा कहाँ है?" } }, /English letters/],
@@ -101,6 +102,25 @@ test("lines that break Chiku's rules are refused", async () => {
   }
 });
 
+test("a fact whose hint gives it away is left out", async () => {
+  const hint = { show: "Patte dhoop mein kya karte hain?", speak: "पत्ते धूप में क्या करते हैं?" };
+  const result = await lessonFrom(PAGE, "hi-IN", fake([plan], [{ ...good, hint }]).ask, fine, soon());
+  assert.ok("lesson" in result && result.leftOut.some((d) => /^f1 .*"dhoop" gives the answer away/.test(d)));
+  assert.deepEqual(result.lesson.ideas.map((i) => i.id), ["f2", "f3"]);
+  // After he has explained it all, the same slip in his question is no reason to lose the fact
+  const check = await lessonFrom(PAGE, "hi-IN", fake([plan], [{ ...good, check: hint }]).ask, fine, soon());
+  assert.ok("lesson" in check && check.lesson.ideas.length === 3 && check.letThrough.length === 1);
+});
+
+test("a short page, such as a definition, is enough with two facts", async () => {
+  const two = { ...plan, facts: plan.facts.slice(0, 2) };
+  const result = await lessonFrom(PAGE, "hi-IN", fake([two], [good]).ask, fine, soon());
+  assert.ok("lesson" in result && result.from === "page" && result.lesson.ideas.length === 2);
+  assert.equal(drawingProblem(arrange(result.lesson)), null);
+  const one = await lessonFrom(PAGE, "hi-IN", fake([{ ...plan, facts: plan.facts.slice(0, 1) }], [good]).ask, fine, soon());
+  assert.ok("problem" in one && one.details.some((d) => d.includes("2 to 4")));
+});
+
 test("small slips don't cost the lesson", async () => {
   // What stopped the first real page: what he wonders about held the answer
   const curious = structuredClone(plan);
@@ -113,7 +133,7 @@ test("small slips don't cost the lesson", async () => {
   // A hint with a word from another fact is sent back, and then let through. Its own fact's word never is.
   const hint = { show: "Kya paani bhi chahiye?", speak: "क्या पानी भी चाहिए?" };
   const other = await lessonFrom(PAGE, "hi-IN", fake([{ ...plan, facts: [plan.facts[0], plan.facts[2], plan.facts[1]] }], [{ ...good, hint }]).ask, fine, soon());
-  assert.ok("problem" in other && other.details.every((d) => d.startsWith("f3"))); // only two are left
+  assert.ok("lesson" in other && other.lesson.ideas.length === 2 && other.leftOut.every((d) => d.startsWith("f3")));
   const twoWater = structuredClone(plan);
   twoWater.facts.push({ ...plan.facts[1], giveaways: ["soil", "mitti"] });
   const kept = await lessonFrom(PAGE, "hi-IN", fake([twoWater], [{ ...good, hint }]).ask, fine, soon());
@@ -164,10 +184,10 @@ test("what the second reader finds is written again, or left out", async () => {
   const leak = { id: "f1", line: "hint", why: "The hint gives it away." };
   const fixed = await lessonFrom(PAGE, "hi-IN", fake([plan], [good]).ask, reader([leak]), soon());
   assert.ok("lesson" in fixed && fixed.lesson.ideas.length === 3 && fixed.second?.length === 1);
-  const never = await lessonFrom(PAGE, "hi-IN", fake([plan], [good]).ask, reader([leak], [leak], [leak], [leak]), soon());
-  assert.ok("problem" in never && never.details.some((d) => d.includes("gives it away")));
+  const never = await lessonFrom(PAGE, "hi-IN", fake([plan], [good]).ask, reader([leak], [leak]), soon());
+  assert.ok("lesson" in never && never.lesson.ideas.length === 2 && never.leftOut.some((d) => d.includes("gives it away")));
   const untrue = await lessonFrom(PAGE, "hi-IN", fake([plan], [good]).ask, reader([{ id: "f2", line: "fact", why: "Not true." }], [{ id: "f2", line: "fact", why: "Not true." }]), soon());
-  assert.ok("problem" in untrue && untrue.details.some((d) => d.startsWith("f2")));
+  assert.ok("lesson" in untrue && !untrue.lesson.ideas.some((i) => i.id === "f2") && untrue.leftOut.some((d) => d.startsWith("f2")));
   // It must point at something real
   const odd = await lessonFrom(PAGE, "hi-IN", fake([plan], [good]).ask, reader([{ id: "f9", line: "hint", why: "?" }]), soon());
   assert.ok("lesson" in odd && odd.second?.length === 0);

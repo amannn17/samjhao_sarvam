@@ -1166,7 +1166,6 @@ span.sign {
 /* Teach from your own book: the first line of the list, then the page with the photo */
 .topics .own button {
   position: relative;
-  background: #fff6cf;
 }
 
 .topics .own svg {
