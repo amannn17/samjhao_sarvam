@@ -190,6 +190,7 @@ These are simple word checks, so they catch the common slips and not every possi
 
 | What happens | What the student gets |
 |---|---|
+| A small phone, or the browser's bars take up space | The home screen shrinks to what can really be seen, so no button is cut off. Only a long list scrolls |
 | Mic is blocked, missing, busy or not supported | A different fix for each, in simple Hinglish |
 | The student is still thinking | The mic waits 7 seconds when it opened by itself, then switches off. Nothing is sent, and there is no error: "Aaram se socho. Ready ho toh tap karo." |
 | Nothing understood | A nudge to move closer and try again |
@@ -242,6 +243,7 @@ To change what Chiku says about the topic, edit its file in [`lessons`](lessons)
 
 ## Next
 
+- **Teach from your own book (experiment, not in the app yet).** You photograph a textbook page, Sarvam's Document AI reads it, and Sarvam-105B turns it into a lesson like ours. Every key fact must point to a sentence on the page, and code checks each line, in [`lib/pageLesson.ts`](lib/pageLesson.ts). We have not tried it with real pages yet. This app doesn't save the photo, but Sarvam keeps documents for [45 days by default](https://docs.sarvam.ai/doc-ai/resources/data-retention)
 - A bigger fairness test, with more people marking
 - Fluent speakers to check the nine new languages
 - More lessons

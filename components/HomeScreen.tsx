@@ -496,6 +496,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   const ready = step === "ready" || waiting;
 
   return (
+    <div className="fit">
     <main className={`screen home at-${step} ${phase}`} lang={htmlLang(language)}>
       <header>
         <h1>Samjhao</h1>
@@ -606,6 +607,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
         </div>
       </div>
     </main>
+    </div>
   );
 }
 

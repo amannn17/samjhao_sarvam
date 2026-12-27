@@ -29,7 +29,7 @@ const COMMON = new Set(
   "kya kyun kyu kaise kab hai hain ho hota hoti hote toh to par aur mein me ka ke ki ko se na bhi hi yeh woh main mujhe what why how when where who is are was the a an of it and but so that this you your my i do does did can if".split(" "),
 );
 /** Whole words only, so "rate" is not found inside "karate". */
-function mentions(text: string, phrase: string): boolean {
+export function mentions(text: string, phrase: string): boolean {
   return ` ${words(text).join(" ")} `.includes(` ${words(phrase).join(" ")} `);
 }
 

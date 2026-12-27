@@ -979,6 +979,11 @@ span.sign {
   }
 }
 
+.fit {
+  height: 100dvh;
+  container: fit / size;
+}
+
 /* The home screen: Chiku asks, and the cover of his notebook fills in */
 .copy {
   flex: 1;
@@ -1259,10 +1264,68 @@ span.sign {
   }
 }
 
-/* Short phones: a smaller Chiku and cover, so that the mic stays on screen */
-@media (max-height: 740px) and (max-width: 899px) {
+/* Phones: the home screen is exactly as tall as what can be seen, and never scrolls. Only a long
+   list inside it does. The name stands beside Chiku's curl, so that it takes no row of its own. */
+@media (max-width: 899px), (max-height: 559px) {
   .home {
-    --stage: clamp(112px, 24dvh, 178px);
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .home header {
+    position: absolute;
+    top: 6px;
+    left: 0;
+    z-index: 1;
+    height: 40px;
+  }
+  .home > * {
+    --stage: clamp(240px, 36dvh, 300px);
+  }
+  .home .stage {
+    flex: none;
+  }
+  .home .bubble {
+    top: 50px;
+  }
+  .home .copy,
+  .home .answer {
+    min-height: 0;
+  }
+  .home .topics {
+    flex: 0 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .home .where {
+    flex: none;
+  }
+  .home .topics ul {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .home.at-topic .answer {
+    flex: 1 0 auto;
+  }
+  .home .said {
+    min-height: 40px;
+  }
+  .home .choices {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .home .buttons {
+    flex: none;
+  }
+}
+
+/* Shorter ones get a smaller Chiku and cover. This asks how tall ".fit" is, not the screen: with its
+   bars showing, Safari on an iPhone still answers a media query with the height it has without them. */
+@container fit (max-height: 740px) and (max-width: 899px) {
+  .home > * {
+    --stage: clamp(150px, 30dvh, 215px);
   }
   .home .cover {
     padding-top: 10px;
@@ -1277,9 +1340,6 @@ span.sign {
   .home .sticker dl > div:first-child {
     border-top: 0;
   }
-  .home .said {
-    min-height: 40px;
-  }
   .home.at-language .cover {
     padding-top: 5px;
     padding-bottom: 5px;
@@ -1289,12 +1349,12 @@ span.sign {
   }
 }
 
-@media (max-height: 600px) and (max-width: 899px) {
-  .home {
-    --stage: 116px;
+@container fit (max-height: 600px) and (max-width: 899px) {
+  .home > * {
+    --stage: 148px;
   }
-  .home.at-language {
-    --stage: 92px;
+  .home.at-language > * {
+    --stage: 124px;
   }
   .home .sticker .words {
     font-size: 18px;
@@ -1303,6 +1363,7 @@ span.sign {
     min-height: 44px;
   }
   .home .bubble {
+    top: 40px;
     font-size: 15px;
     padding: 8px 11px;
   }
@@ -1314,10 +1375,43 @@ span.sign {
     padding-top: 2px;
     padding-bottom: 2px;
   }
+  .home .answer {
+    padding-top: 6px;
+  }
   .home .said {
     gap: 6px;
     padding-bottom: 6px;
     font-size: 15px;
+  }
+}
+
+/* The smallest phones, with the browser's bars showing */
+@container fit (max-height: 520px) and (max-width: 899px) {
+  .home > *,
+  .home.at-language > * {
+    --stage: 108px;
+    --mic: 60px;
+  }
+  .home .cover {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .home .sticker dl > div,
+  .home .sticker dd button {
+    min-height: 38px;
+    height: 38px;
+  }
+  .home .choices button {
+    height: 42px;
+  }
+  .home header {
+    top: 0;
+    height: 34px;
+  }
+  .home .bubble {
+    top: 34px;
+    font-size: 14px;
+    padding: 5px 10px;
   }
 }
 
@@ -1447,4 +1541,87 @@ span.sign {
   gap: 12px;
   padding: 12px 0 max(16px, env(safe-area-inset-bottom));
   background: #fff;
+}
+
+/* The textbook photo experiment at /page-test. For us, not for students. */
+.page-test h2 {
+  margin: 20px 0 4px;
+  font-size: 22px;
+}
+
+.page-test .choice {
+  margin-top: 14px;
+}
+
+.page-test .choice small {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.page-test .drawn {
+  position: relative;
+  max-width: 340px;
+  margin: 12px auto;
+}
+
+.page-test .drawn .sketch {
+  display: block;
+  max-height: none;
+  margin: 0;
+  width: 100%;
+  height: auto;
+}
+
+.page-test dt {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.page-test dd {
+  margin: 0;
+}
+
+.page-test details {
+  margin: 12px 0;
+  font-size: 15px;
+}
+
+.page-test summary {
+  min-height: 44px;
+  padding: 10px 0;
+  font-weight: 700;
+}
+
+.page-test .read {
+  white-space: pre-line;
+}
+
+.page-test .photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 24px;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 700;
+  overflow: hidden;
+}
+
+.page-test .photo.off {
+  background: #5a6288;
+}
+
+.page-test .photo:focus-within {
+  outline: 3px solid var(--navy);
+  outline-offset: 2px;
+}
+
+.page-test .photo input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  font-size: 0;
 }

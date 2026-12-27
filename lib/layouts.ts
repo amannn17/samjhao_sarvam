@@ -225,3 +225,39 @@ function compare(pieces: Piece[]): Part[] {
     ];
   });
 }
+
+type Box = [left: number, top: number, right: number, bottom: number];
+/** The space that an icon or some words take up. */
+function boxOf(part: Part): Box {
+  if ("arrow" in part) {
+    const [a, b, c, d] = part.arrow;
+    return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)];
+  }
+  if ("line" in part) return [part.line[0], part.line[1], part.line[2], part.line[3]];
+  if ("cut" in part || "slices" in part) return [part.x - part.r, part.y - part.r, part.x + part.r, part.y + part.r];
+  if ("text" in part) {
+    const size = part.size ?? 1;
+    const w = part.text.length * 8 * size;
+    const start = part.left ? part.x : part.x - w / 2;
+    return [start, part.y - 13.5 * size, start + w, part.y + 1.5 * size];
+  }
+  const { w, h } = ICONS[part.icon];
+  return [part.x - (w * part.size) / 2, part.y - (h * part.size) / 2, part.x + (w * part.size) / 2, part.y + (h * part.size) / 2];
+}
+
+/** What doesn't fit in a drawing, or null if everything is on the page and nothing overlaps. */
+export function drawingProblem(drawing: Part[][]): string | null {
+  const parts = drawing.flat();
+  for (const part of parts) {
+    const [left, top, right, bottom] = boxOf(part);
+    if (left < 0 || top < 0 || right > PAGE.w || bottom > PAGE.h) return `off the page: ${JSON.stringify(part)}`;
+  }
+  const solid = parts.filter((p) => !("arrow" in p) && !("slices" in p)); // slices belong on top of their circle
+  for (const [i, a] of solid.entries())
+    for (const b of solid.slice(i + 1)) {
+      const [p, q] = [boxOf(a), boxOf(b)];
+      const over = Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 1 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 1;
+      if (over) return `${JSON.stringify(a)} is on top of ${JSON.stringify(b)}`;
+    }
+  return null;
+}

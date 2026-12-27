@@ -2,7 +2,7 @@
 // never reaches the browser.
 import WebSocket from "ws";
 import { VOICES } from "./chiku.ts";
-import { isWritten, type Language } from "./languages.ts";
+import { isWritten, type Language, type Written } from "./languages.ts";
 import type { Translate } from "./translate.ts";
 
 const BASE = "https://api.sarvam.ai";
@@ -19,7 +19,8 @@ export class SarvamError extends Error {
   }
 }
 
-async function request(path: string, body: FormData | object, timeoutMs: number, keep = false): Promise<Response> {
+/** Leave out the body to only ask for something. */
+async function request(path: string, body: FormData | object | null, timeoutMs: number, keep = false): Promise<Response> {
   const key = process.env.SARVAM_API_KEY?.trim();
   if (!key) throw new SarvamError("no_key", "SARVAM_API_KEY is not set");
 
@@ -27,12 +28,12 @@ async function request(path: string, body: FormData | object, timeoutMs: number,
   let res: Response;
   try {
     res = await fetch(BASE + path, {
-      method: "POST",
+      method: body ? "POST" : "GET",
       headers: {
         "api-subscription-key": key,
-        ...(isForm ? {} : { "Content-Type": "application/json" }),
+        ...(body && !isForm ? { "Content-Type": "application/json" } : {}),
       },
-      body: isForm ? body : JSON.stringify(body),
+      body: isForm ? body : body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(timeoutMs),
       cache: keep ? "force-cache" : "no-store", // "keep" saves the answer on Vercel, for every server
     });
@@ -53,7 +54,7 @@ async function request(path: string, body: FormData | object, timeoutMs: number,
   return res;
 }
 
-const call = async (path: string, body: FormData | object, timeoutMs: number) => (await request(path, body, timeoutMs)).json();
+const call = async (path: string, body: FormData | object | null, timeoutMs: number) => (await request(path, body, timeoutMs)).json();
 
 /**
  * How Saaras writes what it hears. "translit" puts Hindi in English letters, like the rest of
@@ -104,14 +105,17 @@ export type Message = { role: "system" | "user" | "assistant"; content: string }
 export const MARKING_MODEL = "sarvam-105b";
 export const CHIKU_MODEL = "sarvam-105b-conversations";
 
-export type AskOptions = { schema: object; temperature: number };
+// "job" is only needed for requests that aren't part of the chat, so that a refused format there
+// doesn't change how the chat asks.
+export type AskOptions = { schema: object; temperature: number; job?: string; maxTokens?: number; timeoutMs?: number };
 export type Ask = (messages: Message[], options: AskOptions) => Promise<string>;
 
 // How far down the list below each model had to go, so a refused way isn't tried again.
 const settled = new Map<string, number>();
 
 /** Reasoning is off so that he answers quickly. */
-export async function chat(model: string, messages: Message[], { schema, temperature }: AskOptions): Promise<string> {
+export async function chat(model: string, messages: Message[], { schema, temperature, job, maxTokens = 1024, timeoutMs = 12_000 }: AskOptions): Promise<string> {
+  const way = job ? `${model} ${job}` : model;
   const send = async (name: string, withSchema: boolean) => {
     const data = await call(
       "/v2/chat/completions",
@@ -120,20 +124,20 @@ export async function chat(model: string, messages: Message[], { schema, tempera
         messages,
         reasoning_effort: null,
         temperature,
-        max_tokens: 1024,
+        max_tokens: maxTokens,
         ...(withSchema && { response_format: { type: "json_schema", json_schema: { name: "reply", schema } } }),
       },
-      12_000,
+      timeoutMs,
     );
     return data?.choices?.[0]?.message?.content ?? "";
   };
   // If this model or format isn't available, try a plainer way. The prompts ask
   // for JSON too, and every answer is checked.
   const ways = [() => send(model, true), () => send(model, false), () => send(MARKING_MODEL, false)];
-  for (let i = settled.get(model) ?? 0; ; i++) {
+  for (let i = settled.get(way) ?? 0; ; i++) {
     try {
       const answer = await ways[i]();
-      settled.set(model, i);
+      settled.set(way, i);
       return answer;
     } catch (e) {
       const refused = e instanceof SarvamError && [400, 404, 422].includes(e.status);
@@ -237,4 +241,36 @@ export async function* speakLive(text: string, language: Language): AsyncGenerat
   const res = await request("/text-to-speech/stream", { ...voiceRequest(text, language), ...voiceOf(language) }, 15_000);
   if (!res.body) throw new SarvamError("failed", "/text-to-speech/stream: no sound");
   yield* res.body as unknown as AsyncIterable<Uint8Array>;
+}
+
+// Document AI reads a photo of a page. It is a job: send the photo, ask until it is done, then get
+// the words. https://docs.sarvam.ai/doc-ai/parse/overview
+const JOBS = "/doc-ai/v1/job";
+
+/** Document AI, step 1: send the photo. "book" is the language it is printed in. Returns the job's id. */
+export async function sendPage(photo: Blob, book: Written): Promise<string> {
+  const form = new FormData();
+  form.append("file", photo, "page.jpg");
+  form.append("language", book);
+  form.append("content_type", "printed");
+  form.append("output_format", "md");
+  const data = await call(`${JOBS}/parse`, form, 30_000);
+  if (typeof data?.job_id !== "string") throw new SarvamError("failed", `${JOBS}/parse: no job`);
+  return data.job_id;
+}
+
+/** Document AI, step 2: is it done? */
+export async function pageStatus(job: string): Promise<"reading" | "done" | "failed"> {
+  const { status } = await call(`${JOBS}/${encodeURIComponent(job)}/status`, null, 10_000);
+  if (status === "completed" || status === "partially_completed") return "done";
+  return status === "failed" || status === "rejected" ? "failed" : "reading";
+}
+
+export type PageBlock = { text?: string; layout_tag?: string; reading_order?: number };
+
+/** Document AI, step 3: the blocks of text on the page. */
+export async function pageBlocks(job: string): Promise<PageBlock[]> {
+  const data = await call(`${JOBS}/${encodeURIComponent(job)}/results`, null, 15_000);
+  const pages: { blocks?: PageBlock[] }[] = (data?.documents ?? []).flatMap((d: { pages?: object[] }) => d.pages ?? []);
+  return pages.flatMap((p) => [...(p.blocks ?? [])].sort((a, b) => (a.reading_order ?? 0) - (b.reading_order ?? 0)));
 }
