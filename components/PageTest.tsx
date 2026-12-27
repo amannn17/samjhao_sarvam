@@ -42,9 +42,9 @@ const PROBLEMS: Record<string, string> = {
   failed: "Something failed at this step. Try once more.",
 };
 const NO_LESSON: Record<NoLesson["problem"], string> = {
-  few_words: "There were too few words on this page.",
-  not_a_lesson: "Sarvam says this page has nothing to explain or solve in words.",
-  failed_checks: "It didn’t pass our checks, so Chiku would ask for another page.",
+  few_words: "There were almost no words in this photo.",
+  not_a_lesson: "This doesn’t look like a page from a school book, or it has no topic.",
+  failed_checks: "It didn’t pass our checks, even after starting again from the core concept. Try the same page once more.",
 };
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
@@ -245,6 +245,11 @@ export function PageTest() {
         <>
           <h2>{lesson.title}</h2>
           <p>Chiku starts: “{lesson.opening.show}”</p>
+          <p className={result.made.from === "page" ? "same" : "differs"}>
+            {result.made.from === "page"
+              ? "The page explains this, so every fact comes from it."
+              : "The page doesn’t explain this, so Sarvam-105B wrote the facts from the core concept. Gemma agreed with them, but no person has checked them."}
+          </p>
           <div className="drawn">
             <Sketch steps={result.drawing} upTo={result.drawing.length - 1} only={null} />
           </div>
@@ -255,7 +260,7 @@ export function PageTest() {
                 <p>{idea.fact}</p>
                 <dl>
                   <dt>From the page</dt>
-                  <dd>“{result.made.quotes[idea.id]}”</dd>
+                  <dd>{result.made.quotes[idea.id] ? `“${result.made.quotes[idea.id]}”` : "Nothing"}</dd>
                   <dt>Key term</dt>
                   <dd>{idea.term ? `${idea.term.name}. “${idea.term.line.show}”` : "None"}</dd>
                   <dt>In his notebook</dt>

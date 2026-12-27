@@ -23,7 +23,7 @@ const step = {
 const made = { found: true, problem: PROBLEM, title: { show: "Bhinn ka sawaal", speak: "भिन्न का सवाल" }, steps: [step, step, step] };
 const plan = { kind: "problem", has_problem: true, why_not: "" };
 const run = (problem: unknown, first: unknown = plan, check: Ask = async () => '{"problems": []}') =>
-  lessonFrom(PAGE.replace("$\\frac{1}{5}$", tidyMaths("$\\frac{1}{5}$")), "hi-IN", async (_, { job }) => JSON.stringify(job === "plan" ? first : problem), check, Date.now() + 60_000);
+  lessonFrom(PAGE.replace("$\\frac{1}{5}$", tidyMaths("$\\frac{1}{5}$")), "hi-IN", async (_, { job }) => JSON.stringify(job!.startsWith("plan") ? first : problem), check, Date.now() + 60_000);
 const change = (one: object) => ({ ...made, steps: [step, { ...step, ...one }, step] });
 
 test("a problem becomes steps to explain, with only questions", async () => {
@@ -50,7 +50,7 @@ test("no line can hold the answer, or any number that isn't in the problem", asy
     assert.ok("problem" in result && result.details.some((d) => why.test(d)), `${why}: ${JSON.stringify(result).slice(0, 400)}`);
   }
   const changed = await run({ ...made, problem: PROBLEM.replace("3 days", "4 days") });
-  assert.ok("problem" in changed && changed.details[0].includes("copy it from the page"));
+  assert.ok("problem" in changed && changed.details.some((d) => d.includes("copy it from the page")));
 });
 
 test("numbers are found however they are written", () => {
@@ -70,10 +70,38 @@ test("the second reader's own words never reach the student's page", async () =>
 test("if a page has no lesson but does have a problem, he takes the problem", async () => {
   const empty = { ...plan, kind: "idea", title: { show: "Fractions", speak: "Fractions" }, layout: "steps", facts: [] };
   assert.ok("steps" in (await run(made, empty)));
-  const none = await run({ found: false });
-  assert.ok("problem" in none && none.problem === "not_a_lesson");
 });
 
 test("what he says in every problem holds no number", () => {
   for (const lines of Object.values(LINES)) for (const { show, speak } of Object.values(lines)) assert.deepEqual([...numbersIn(show), ...numbersIn(speak)], []);
+});
+
+test("if the sum can't be explained, he takes the concept, and still gives no answer", async () => {
+  const say = (show: string, speak: string) => ({ show, speak });
+  const lines = (tell: object) => ({
+    label: say("hissa kya hota hai", "हिस्सा क्या होता है"),
+    hint: say("Roti baantni hai. Kaise baantoge?", "रोटी बाँटनी है। कैसे बाँटोगे?"),
+    tell,
+    check: say("Cake sabko barabar kaise doge?", "Cake सबको बराबर कैसे दोगे?"),
+    easy: say("Drawing mein kya bana hai?", "Drawing में क्या बना है?"),
+    answer: say("Sabko ek jaisa tukda.", "सबको एक जैसा टुकड़ा।"),
+    term_line: say("", ""),
+    sketch: [{ icon: "roti", words: "", arrow: false, red: false }],
+  });
+  const concept = {
+    kind: "question", has_problem: false, why_not: "", title: say("Fractions", "Fractions"), layout: "steps",
+    facts: [1, 2, 3].map(() => ({ quote: "How far does it climb in 3 days", fact: "A fraction is part of a whole.", counts: "Says it.", not: "No.", curious: "what a part is", term: "", giveaways: ["barabar hissa"] })),
+  };
+  const go = (tell: object) =>
+    lessonFrom(
+      PAGE,
+      "hi-IN",
+      async (_, { job }) => JSON.stringify(job === "plan-page" ? plan : job === "plan-concept" ? concept : job === "problem" ? { found: false } : lines(tell)),
+      async () => '{"problems": []}',
+      Date.now() + 60_000,
+    );
+  const fine = await go(say("Poori cheez ka ek tukda.", "पूरी चीज़ का एक टुकड़ा।"));
+  assert.ok("lesson" in fine && fine.from === "concept");
+  const leaks = await go(say("Toh woh 3/5 metre chadhega.", "तो वह 3/5 metre चढ़ेगा।"));
+  assert.ok("problem" in leaks && leaks.details.some((d) => d.includes("answer to the sum")));
 });

@@ -43,7 +43,7 @@ function fake(plans: unknown[], written: unknown[]) {
   const asked: string[] = [];
   const ask: Ask = async (_, { job }) => {
     asked.push(job!);
-    const from = job === "plan" ? plans : written;
+    const from = job!.startsWith("plan") ? plans : written;
     return JSON.stringify(from.length > 1 ? from.shift() : from[0]);
   };
   return { ask, asked };
@@ -55,7 +55,7 @@ const soon = () => Date.now() + 60_000;
 test("a page becomes a lesson that the chat can use", async () => {
   const { ask, asked } = fake([plan], [good]);
   const { lesson, quotes, retried } = (await lessonFrom(PAGE, "hi-IN", ask, fine, soon())) as PageLesson;
-  assert.deepEqual(asked, ["plan", "lines", "lines", "lines"]);
+  assert.deepEqual(asked, ["plan-page", "lines", "lines", "lines"]);
   assert.equal(lesson.ideas.length, 3);
   assert.equal(lesson.opening.show, "Plant food! Yeh kya hota hai? Samjhao na!");
   assert.equal(lesson.ideas[0].term?.name, "Chlorophyll");
@@ -79,8 +79,9 @@ test("a fact that isn't on the page is sent back, and then refused", async () =>
   const four = { ...plan, facts: [...plan.facts, made.facts[1]] };
   const three = await lessonFrom(PAGE, "hi-IN", fake([four], [good]).ask, fine, soon());
   assert.ok("lesson" in three && three.lesson.ideas.length === 3 && three.leftOut[0].startsWith("f4"));
-  const never = await lessonFrom(PAGE, "hi-IN", fake([made], [good]).ask, fine, soon());
-  assert.ok("problem" in never && never.problem === "failed_checks");
+  // With too few such facts, he starts again from the concept instead of asking for another page
+  const concept = await lessonFrom(PAGE, "hi-IN", fake([made], [good]).ask, fine, soon());
+  assert.ok("lesson" in concept && concept.from === "concept" && !concept.quotes.f2 && concept.quotes.f1);
 });
 
 test("lines that break Chiku's rules are refused", async () => {
@@ -122,7 +123,7 @@ test("small slips don't cost the lesson", async () => {
 test("the best try is kept if there is no time for another", async () => {
   let asked = 0;
   const ask: Ask = async (_, { job }) => {
-    if (job === "plan") return JSON.stringify(plan);
+    if (job!.startsWith("plan")) return JSON.stringify(plan);
     if (++asked > 3) throw new Error("busy");
     return JSON.stringify({ ...good, hint: { show: "Kya soil bhi chahiye?", speak: "क्या soil भी चाहिए?" } });
   };
@@ -131,7 +132,7 @@ test("the best try is kept if there is no time for another", async () => {
 });
 
 test("a page with nothing to explain gets no lesson", async () => {
-  const few = await lessonFrom("Chapter 4", "hi-IN", fake([plan], [good]).ask, fine, soon());
+  const few = await lessonFrom("4", "hi-IN", fake([plan], [good]).ask, fine, soon());
   assert.ok("problem" in few && few.problem === "few_words");
   const poem = await lessonFrom(PAGE, "hi-IN", fake([{ kind: "none", why_not: "a poem" }], [good]).ask, fine, soon());
   assert.ok("problem" in poem && poem.problem === "not_a_lesson" && poem.details[0] === "a poem");
@@ -163,9 +164,9 @@ test("what the second reader finds is written again, or left out", async () => {
   const leak = { id: "f1", line: "hint", why: "The hint gives it away." };
   const fixed = await lessonFrom(PAGE, "hi-IN", fake([plan], [good]).ask, reader([leak]), soon());
   assert.ok("lesson" in fixed && fixed.lesson.ideas.length === 3 && fixed.second?.length === 1);
-  const never = await lessonFrom(PAGE, "hi-IN", fake([plan], [good]).ask, reader([leak], [leak]), soon());
+  const never = await lessonFrom(PAGE, "hi-IN", fake([plan], [good]).ask, reader([leak], [leak], [leak], [leak]), soon());
   assert.ok("problem" in never && never.details.some((d) => d.includes("gives it away")));
-  const untrue = await lessonFrom(PAGE, "hi-IN", fake([plan], [good]).ask, reader([{ id: "f2", line: "fact", why: "Not true." }]), soon());
+  const untrue = await lessonFrom(PAGE, "hi-IN", fake([plan], [good]).ask, reader([{ id: "f2", line: "fact", why: "Not true." }], [{ id: "f2", line: "fact", why: "Not true." }]), soon());
   assert.ok("problem" in untrue && untrue.details.some((d) => d.startsWith("f2")));
   // It must point at something real
   const odd = await lessonFrom(PAGE, "hi-IN", fake([plan], [good]).ask, reader([{ id: "f9", line: "hint", why: "?" }]), soon());
@@ -173,4 +174,23 @@ test("what the second reader finds is written again, or left out", async () => {
   // If it can't be asked, that is said
   const away = await lessonFrom(PAGE, "hi-IN", fake([plan], [good]).ask, async () => Promise.reject(new Error("busy")), soon());
   assert.ok("lesson" in away && away.second === null);
+});
+
+test("a page that only asks a question is enough for a lesson", async () => {
+  const QUESTION = "Why do plants need sunlight?";
+  const ask = { ...plan, kind: "question" };
+  const own = { ...ask, facts: plan.facts.map((f) => ({ ...f, quote: "Why do plants need sunlight?" })) };
+  const { ask: send, asked } = fake([ask, own], [good]);
+  const result = await lessonFrom(QUESTION, "hi-IN", send, fine, soon());
+  assert.ok("lesson" in result && result.from === "concept");
+  assert.deepEqual(asked.slice(0, 2), ["plan-page", "plan-concept"]);
+  assert.equal(result.quotes.f1, QUESTION);
+
+  // Nothing on the page backs these facts, so without the second reader there is no lesson
+  const alone = await lessonFrom(QUESTION, "hi-IN", fake([ask, own], [good]).ask, async () => Promise.reject(new Error("busy")), soon());
+  assert.ok("problem" in alone && alone.details.some((d) => d.includes("second reader could not be asked")));
+  // They must start from something on the page
+  const else_ = { ...own, facts: own.facts.map((f) => ({ ...f, quote: "How do rockets fly to the moon?" })) };
+  const other = await lessonFrom(QUESTION, "hi-IN", fake([ask, else_], [good]).ask, fine, soon());
+  assert.ok("problem" in other && other.problem === "failed_checks");
 });

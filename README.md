@@ -245,6 +245,7 @@ To change what Chiku says about the topic, edit its file in [`lessons`](lessons)
 
 - **Teach from your own book (experiment, not in the app yet).** You photograph a textbook page and Sarvam's Document AI reads it.
   - *A page that explains an idea* becomes a lesson like ours, made by Sarvam-105B. Every key fact must point to a sentence on the page ([`lib/pageLesson.ts`](lib/pageLesson.ts)).
+  - *A page that only asks a question* works too, so nobody has to photograph a second page. Sarvam-105B breaks the question down to its core concept. Those facts are its own knowledge, so there is no lesson unless the second reader has checked them.
   - *A maths problem* becomes steps to explain. Chiku only asks smaller and smaller questions. He doesn't know the answer: we never ask a model to work it out, and code blocks any number that isn't printed in the problem ([`lib/pageProblem.ts`](lib/pageProblem.ts)).
   - *A second reader*, Gemma 4 from Sarvam's Token Factory, looks for untrue facts and hints that say too much ([`lib/pageChecker.ts`](lib/pageChecker.ts)).
   - We have only started trying it with real pages. This app doesn't save the photo, but Sarvam keeps documents for [45 days by default](https://docs.sarvam.ai/doc-ai/resources/data-retention)
