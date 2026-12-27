@@ -20,6 +20,6 @@ export async function post<T>(url: string, body: Blob | object, signal: AbortSig
     signal.removeEventListener("abort", cancel);
   }
   const data = await res.json().catch(() => null);
-  if (!res.ok || !data) throw new Error(data?.error ?? "failed");
+  if (!res.ok || !data) throw new Error(data?.error ?? (res.status === 429 ? "limit" : "failed"));
   return data as T;
 }

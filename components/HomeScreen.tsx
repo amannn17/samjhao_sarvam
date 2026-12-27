@@ -6,13 +6,14 @@ import { MicButton } from "./MicButton";
 import { Again, List, SideButton, Speaker } from "./SideButton";
 import { TalkScreen } from "./TalkScreen";
 import { CLASSES, OPEN_TOPICS, SUBJECTS, topicsFor, type Subject, type Topic } from "@/lessons/syllabus";
+import { COVERS } from "@/lib/covers";
 import { hear } from "@/lib/hear";
 import type { HomeLine } from "@/lib/homeLines";
-import { DEFAULT_LANGUAGE, htmlLang, isWritten, LANGUAGES, liveLang, type Language, type Written } from "@/lib/languages";
+import { DEFAULT_LANGUAGE, htmlLang, isWritten, LANGUAGES, liveLang, type Language, type Translated, type Written } from "@/lib/languages";
 import type { Screen } from "@/lib/local";
 import { player } from "@/lib/player";
 import { post } from "@/lib/post";
-import { readProfile, saveProfile, type Profile } from "@/lib/profile";
+import { readProfile, savedScreen, saveProfile, saveScreen, type Profile } from "@/lib/profile";
 import { micProblem, PATIENCE_MS, wakeMeter, type Recording } from "@/lib/recorder";
 import { Sound } from "@/lib/sound";
 import { hearClass, hearLanguage, hearSubject, hearTopic, needsHelp, soundsLow } from "@/lib/understand";
@@ -53,26 +54,23 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   const handsFree = useRef(true); // the mic opens by itself, unless it had a problem
 
   const screens = useRef<Partial<Record<Language, Screen>>>(written);
-  const saved = useRef<Promise<unknown> | null>(null); // their language from last time is still loading
+  const coming = useRef(new Map<Language, Promise<string | null>>()); // screens on their way
 
   const missed = useRef(0); // answers in a row that he couldn't use
 
   const language = profile.language ?? DEFAULT_LANGUAGE;
-  // A language is only chosen once its screen is here
-  const screen = screens.current[language] ?? written["hi-IN"];
+  const screen = screenOf(language);
   const { words } = screen;
 
   // The phone's own memory can only be read once the page is open
   useEffect(() => {
-    const { language: last, ...rest } = readProfile();
-    known.current = !last || screens.current[last] ? { language: last, ...rest } : rest;
+    known.current = readProfile();
+    const { language: last } = known.current;
+    if (last && !isWritten(last)) {
+      screens.current[last] = savedScreen(last);
+      load(last); // the newest, for next time or if none was saved
+    }
     setProfile(known.current);
-    if (last && !known.current.language)
-      saved.current = load(last).then((there) => {
-        if (!there || known.current.language) return; // then he asks again
-        known.current = { ...known.current, language: last };
-        setProfile(known.current);
-      });
   }, []);
 
   // The phone's back button closes the lesson, not the app
@@ -116,21 +114,55 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
 
   // These run while the screen may still show the old language, so they read the newest one
   const speaks = () => known.current.language ?? DEFAULT_LANGUAGE;
-  const now = () => screens.current[speaks()]!;
+  const now = () => screenOf(speaks());
+
+  /** The app in a language. Until it has come, its cover is there, and the rest is in English. */
+  function screenOf(id: Language): Screen {
+    const here = screens.current[id];
+    if (here || isWritten(id)) return here ?? written[id as Written];
+    const english = written["en-IN"];
+    return { ...english, words: { ...english.words, ...COVERS[id].words } };
+  }
   const showProblem = (code: string) => setTip(problem(now().words, code));
 
-  /** Get the app in a language that we don't write ourselves. False if that didn't work. */
-  async function load(id: Language): Promise<boolean> {
-    try {
-      screens.current[id] ??= await post<Screen>(`/api/screen?lang=${id}`, {}, new AbortController().signal);
-      return true;
-    } catch {
-      return false;
+  /** Get the app in a language that we don't write ourselves. Resolves with the problem, if there is one. */
+  function load(id: Language): Promise<string | null> {
+    let loading = coming.current.get(id);
+    if (!loading) {
+      loading = post<Screen>(`/api/screen?lang=${id}`, {}, new AbortController().signal).then(
+        (screen) => {
+          screens.current[id] ??= screen;
+          saveScreen(id, screen);
+          return null;
+        },
+        (e: Error) => {
+          coming.current.delete(id); // try again next time
+          return e.message;
+        },
+      );
+      coming.current.set(id, loading);
     }
+    return loading;
+  }
+
+  /** The cover already shows the new language. If the rest takes a moment, he says so. */
+  async function bring(id: Language, signal: AbortSignal): Promise<string | null> {
+    if (screens.current[id] || isWritten(id)) return null;
+    setPhase("thinking");
+    const loading = load(id);
+    const slow = await Promise.race([loading.then(() => false), wait(500).then(() => true)]);
+    if (slow && !signal.aborted) {
+      await say("wait", COVERS[id].wait, signal);
+      if (signal.aborted) return null;
+      setTip("");
+      setCanHear(false);
+      setPhase("thinking");
+    }
+    return loading;
   }
 
   /** His voice for a line. Asked for early where possible, so that there is no wait. */
-  function voiceFor(line: HomeLine | "safety", lesson = ""): Promise<Sound | null> {
+  function voiceFor(line: HomeLine | "safety" | "wait", lesson = ""): Promise<Sound | null> {
     const query = `line=${line}&lang=${speaks()}&lesson=${lesson}`;
     let voice = voices.current.get(query);
     if (!voice) {
@@ -156,7 +188,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   }
 
   /** Chiku says a line. Resolves with whether it was heard, or null if a tap ended the turn. */
-  async function say(line: HomeLine | "safety", text: string, signal: AbortSignal, lesson = ""): Promise<boolean | null> {
+  async function say(line: HomeLine | "safety" | "wait", text: string, signal: AbortSignal, lesson = ""): Promise<boolean | null> {
     setPhase("speaking");
     setBubble(text);
     setTip("");
@@ -164,7 +196,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
     setCanHear(false);
     let problemName = "no_voice";
     const voice = await voiceFor(line, lesson).catch((e: Error) => {
-      if (e.message === "no_key" || e.message === "bad_key" || e.message === "offline") problemName = e.message;
+      if (e.message === "no_key" || e.message === "bad_key" || e.message === "limit" || e.message === "offline") problemName = e.message;
       return null;
     });
     if (signal.aborted) return null;
@@ -272,15 +304,22 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   async function answer(change: Profile) {
     if (change.language && !screens.current[change.language]) {
       const signal = newTurn();
-      setPhase("thinking");
+      const before = known.current;
       setTip("");
       setHeard("");
-      const there = await load(change.language);
+      setChoices(false);
+      setBubble(COVERS[change.language as Translated]?.wait ?? "");
+      known.current = { ...before, ...change };
+      setProfile(known.current);
+      const trouble = await bring(change.language, signal);
       if (signal.aborted) return;
-      if (!there) {
+      if (trouble) {
+        known.current = before;
+        setProfile(before);
         setPhase("idle");
         setChoices(true);
-        return showProblem(navigator.onLine ? "failed" : "offline");
+        setBubble(now().home.editLanguage);
+        return showProblem(trouble);
       }
     }
     const moved = (change.cls && change.cls !== known.current.cls) || (change.subject && change.subject !== known.current.subject);
@@ -319,12 +358,14 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
 
   async function begin() {
     tapped();
-    if (saved.current) {
+    if (!screens.current[speaks()]) {
       const signal = newTurn();
-      setPhase("thinking");
-      await saved.current;
-      saved.current = null;
+      const trouble = await bring(speaks(), signal);
       if (signal.aborted) return;
+      if (trouble) {
+        known.current = { ...known.current, language: undefined }; // then he asks again
+        setProfile(known.current);
+      }
     }
     if (nextStep(known.current) === "topic")
       ask("topic", topicsFor(known.current.cls, known.current.subject).length ? "back" : "empty");
@@ -384,7 +425,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   const values: Record<Field, string | undefined> = {
     language: LANGUAGES.find((l) => l.id === profile.language)?.onCover,
     cls: profile.cls ? String(profile.cls) : undefined,
-    subject: profile.subject,
+    subject: profile.subject && words.subjects[profile.subject],
   };
   const label =
     step === "start" && phase === "idle" ? words.start
@@ -457,7 +498,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
                 {step === "subject" &&
                   SUBJECTS.map((s) => (
                     <Choice key={s} on={s === profile.subject} onTap={() => pick(() => answer({ subject: s }))}>
-                      {s}
+                      {words.subjects[s]}
                     </Choice>
                   ))}
               </div>
@@ -487,7 +528,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
               <SideButton label={words.skip} onTap={() => pick(() => moveOn("comfort"))}>
                 <List />
               </SideButton>
-            ) : asking && !choices ? (
+            ) : asking && !choices && screens.current[language] ? (
               <SideButton
                 label={words.pick}
                 onTap={() => {
@@ -530,25 +571,26 @@ function TopicPage({
   onEdit: (field: Field) => void;
   onPick: (topic: Topic) => void;
 }) {
+  const subject = profile.subject && words.subjects[profile.subject];
   const none = !topicsFor(profile.cls, profile.subject).length;
   return (
     <section className="topics" aria-label={words.notebook}>
       <div className="where">
-        <button type="button" onClick={() => onEdit("cls")} aria-label={`Class ${profile.cls}. ${words.change}: ${words.fields.cls}`}>
-          Class {profile.cls} <Pencil />
+        <button type="button" onClick={() => onEdit("cls")} aria-label={`${words.fields.cls} ${profile.cls}. ${words.change}: ${words.fields.cls}`}>
+          {words.fields.cls} {profile.cls} <Pencil />
         </button>
-        <button type="button" onClick={() => onEdit("subject")} aria-label={`${profile.subject}. ${words.change}: ${words.fields.subject}`}>
-          {profile.subject} <Pencil />
+        <button type="button" onClick={() => onEdit("subject")} aria-label={`${subject}. ${words.change}: ${words.fields.subject}`}>
+          {subject} <Pencil />
         </button>
       </div>
       {none && <p className="none">{words.noTopics}</p>}
       <ul>
-        {shownTopics(profile).map(({ topic, cls, subject }) =>
+        {shownTopics(profile).map(({ topic, cls, subject: of }) =>
           topic.lesson ? (
             <li key={topic.chapter}>
               <button type="button" onClick={() => onPick(topic)}>
                 <b>{questions[topic.lesson.name]}</b>
-                <span>{none ? `Class ${cls}, ${subject}` : topic.chapter}</span>
+                <span>{none ? `${words.fields.cls} ${cls}, ${words.subjects[of!]}` : topic.chapter}</span>
               </button>
             </li>
           ) : (

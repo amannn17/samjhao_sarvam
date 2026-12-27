@@ -322,7 +322,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
       else if (!line.empty) note = words.problems.sound_blocked;
     } catch (e) {
       const code = (e as Error).message;
-      if (code === "no_key" || code === "bad_key") note = words.problems[code];
+      if (code === "no_key" || code === "bad_key" || code === "limit") note = words.problems[code];
     }
     if (signal.aborted) return;
     // Even without his voice, the question shows and the student can carry on.

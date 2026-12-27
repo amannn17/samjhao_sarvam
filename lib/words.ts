@@ -1,11 +1,15 @@
 // The words on the screen: buttons, tips and problems. What Chiku says aloud is
 // in lib/lines.ts, lib/homeLines.ts and the lessons.
+import type { Subject } from "../lessons/syllabus.ts";
 import type { Written } from "./languages.ts";
+
+const subjects: Record<Subject, string> = { "Social Science": "Social Science", Science: "Science", Maths: "Maths", English: "English", Hindi: "Hindi" };
 
 const hinglish = {
   // The home screen
   volume: "Chiku awaaz se baat karega. Volume badha lo!",
   fields: { language: "Bhasha", cls: "Class", subject: "Subject", topic: "Topic" },
+  subjects,
   change: "Badlo",
   sayOrPick: "Bolo, ya yahan se chuno.",
   sayTopic: "Topic bolo, ya copy mein tap karo.",
@@ -60,6 +64,7 @@ const hinglish = {
     mic_unsupported: "Is browser mein mic nahi chalta. Link ko Chrome ya Safari mein kholo.",
     offline: "Internet chala gaya. Wapas aaye toh phir se bhejo.",
     busy: "Chiku abhi thoda busy hai. Ek minute baad phir se bhejo.",
+    limit: "Chiku abhi thoda busy hai. Kuch minute baad phir se bhejo.",
     no_key: "Setup baaki hai: SARVAM_API_KEY jodo, phir redeploy karo.",
     bad_key: "Sarvam key kaam nahi kar rahi. SARVAM_API_KEY check karo.",
     failed: "Kuch atak gaya. Tumhari baat yaad hai, phir se bhejo.",
@@ -74,6 +79,7 @@ export type Words = typeof hinglish;
 const english: Words = {
   volume: "Chiku talks out loud. Turn up the volume!",
   fields: { language: "Language", cls: "Class", subject: "Subject", topic: "Topic" },
+  subjects,
   change: "Change",
   sayOrPick: "Say it, or pick one here.",
   sayTopic: "Say a topic, or tap one in the notebook.",
@@ -125,6 +131,7 @@ const english: Words = {
     mic_unsupported: "The mic doesn't work in this browser. Open the link in Chrome or Safari.",
     offline: "The internet is gone. When it's back, send again.",
     busy: "Chiku is a bit busy. Send again in a minute.",
+    limit: "Chiku is a bit busy. Send again in a few minutes.",
     no_key: "Setup isn't finished: add SARVAM_API_KEY, then redeploy.",
     bad_key: "The Sarvam key isn't working. Check SARVAM_API_KEY.",
     failed: "Something got stuck. Your answer is safe, so send it again.",

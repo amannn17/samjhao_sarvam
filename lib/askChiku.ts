@@ -46,7 +46,7 @@ export async function askChiku(about: string, body: object, signal: AbortSignal,
   } catch {
     throw new Error(navigator.onLine ? "failed" : "offline");
   }
-  if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.error ?? "failed");
+  if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.error ?? (res.status === 429 ? "limit" : "failed"));
   const reader = res.body.getReader();
 
   // Resolves with his line. The voice keeps arriving in the background.

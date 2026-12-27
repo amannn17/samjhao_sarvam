@@ -5,6 +5,7 @@ import { lessons } from "../lessons/index.ts";
 import { OPEN_TOPICS } from "../lessons/syllabus.ts";
 import type { Lesson, Line } from "../lessons/types.ts";
 import { SAFETY } from "./chiku.ts";
+import { COVERS } from "./covers.ts";
 import { HOME_LINES, type HomeLine } from "./homeLines.ts";
 import { isWritten, type Language, type Translated } from "./languages.ts";
 import { LINES, type Lines } from "./lines.ts";
@@ -127,11 +128,9 @@ export async function lessonIn(language: Language, name: string): Promise<Lesson
 
 /** On its own, a short English word can mean many things. These are easier to translate. */
 const CLEARER = {
-  start: "Let's start",
   close: "Close this",
   skip: "Skip this question",
   understood: "I understood this",
-  change: "Change this",
 };
 
 export async function homeIn(language: Language): Promise<Record<HomeLine, Line>> {
@@ -146,16 +145,17 @@ export async function homeIn(language: Language): Promise<Record<HomeLine, Line>
 async function wordsIn(language: Language): Promise<Words> {
   if (isWritten(language)) return WORDS[language];
   return once(`${language} words`, async () => {
-    const { fields, problems, ...rest } = WORDS["en-IN"];
+    const ours = COVERS[language].words;
+    const { problems, ...all } = WORDS["en-IN"];
+    const rest = Object.fromEntries(Object.entries(all).filter(([k]) => !(k in ours))) as Omit<typeof all, keyof typeof ours>;
     const { no_key, bad_key, ...forStudents } = problems; // the other two are for whoever sets up the app
-    const [r, f, p] = await Promise.all([
+    const [r, p] = await Promise.all([
       translateObject(asSources({ ...rest, ...CLEARER }), language, translate),
-      translateObject(asSources(fields), language, translate),
       translateObject(asSources(forStudents), language, translate),
     ]);
     return {
-      value: { ...r.value, fields: f.value, problems: { ...p.value, no_key, bad_key } },
-      complete: r.complete && f.complete && p.complete,
+      value: { ...r.value, ...ours, problems: { ...p.value, no_key, bad_key } },
+      complete: r.complete && p.complete,
     };
   });
 }

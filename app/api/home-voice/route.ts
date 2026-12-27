@@ -2,6 +2,8 @@ import { after } from "next/server";
 import { languageOf, lessons } from "@/lessons";
 import { errorResponse, fromOurPage } from "@/lib/http";
 import { SAFETY } from "@/lib/chiku";
+import { COVERS } from "@/lib/covers";
+import { isWritten } from "@/lib/languages";
 import { join } from "@/lib/lines";
 import { homeIn, lessonIn } from "@/lib/local";
 import { newMemory } from "@/lib/memory";
@@ -16,11 +18,14 @@ export async function POST(req: Request) {
   const language = languageOf(req);
   const params = new URL(req.url).searchParams;
   const [name, topic] = [params.get("line") ?? "", params.get("lesson") ?? ""];
-  const home = await homeIn(language);
+  // "wait" is for while the rest is being translated, so it can't wait for that itself
+  const waiting = name === "wait" && !isWritten(language) ? COVERS[language].wait : null;
+  const home = waiting ? null : await homeIn(language);
 
   let line;
-  if (name === "safety") line = SAFETY[language];
-  else if (Object.hasOwn(home, name)) line = home[name as keyof typeof home];
+  if (waiting) line = { show: waiting, speak: waiting };
+  else if (name === "safety") line = SAFETY[language];
+  else if (home && Object.hasOwn(home, name)) line = home[name as keyof typeof home];
   else return Response.json({ error: "bad_request" }, { status: 400 });
   if (name === "yes" && Object.hasOwn(lessons["en-IN"], topic)) {
     const lesson = await lessonIn(language, topic);

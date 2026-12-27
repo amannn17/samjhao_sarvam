@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { lessons } from "../lessons/index.ts";
 import { SAFETY, SOUNDS } from "./chiku.ts";
 import { isWritten, LANGUAGES, type Translated } from "./languages.ts";
+import { COVERS } from "./covers.ts";
 import { closing } from "./lines.ts";
 import { translateLesson, translateLines } from "./local.ts";
 import { arrange, PAGE } from "./layouts.ts";
@@ -44,10 +45,10 @@ test("a line that fails gets a second try, then stays in English", async () => {
   const modes: string[] = [];
   const poor: Translate = async (text, _, mode) => {
     modes.push(mode);
-    return text === "Hello there." && mode === "code-mixed" ? "வணக்கம்." : "Sorry";
+    return text === "Hello there." && mode === "modern-colloquial" ? "வணக்கம்." : "Sorry";
   };
   const { lines, complete } = await translateAll([{ text: "Hello there." }], "ta-IN", poor);
-  assert.deepEqual([lines, complete, modes], [["வணக்கம்."], true, ["modern-colloquial", "code-mixed"]]);
+  assert.deepEqual([lines, complete, modes], [["வணக்கம்."], true, ["classic-colloquial", "modern-colloquial"]]);
   assert.deepEqual((await translateAll([{ text: "Bye." }], "ta-IN", poor)).lines, ["Bye."]);
   const down = await translateAll([{ text: "Bye." }], "ta-IN", async () => Promise.reject(new Error("busy")));
   assert.deepEqual(down, { lines: ["Bye."], complete: false }, "so that it is tried again later");
@@ -86,7 +87,10 @@ test("a whole chat in a translated lesson", async () => {
 
 test("what we wrote for every language", () => {
   for (const id of others) {
-    for (const line of [SAFETY[id].show, SOUNDS[id].wow, SOUNDS[id].thinking]) assert.equal(lineProblem(line, { text: line }, id), null, `${id}: ${line}`);
+    const { words, wait } = COVERS[id];
+    const { fields, subjects, ...rest } = words;
+    const cover = [wait, ...Object.values(fields), ...Object.values(subjects), ...Object.values(rest)];
+    for (const line of [SAFETY[id].show, SOUNDS[id].wow, SOUNDS[id].thinking, ...cover]) assert.equal(lineProblem(line, { text: line }, id), null, `${id}: ${line}`);
   }
   for (const said of ["தெரியாது.", "আমি জানি না", "ਪਤਾ ਨਹੀਂ!", "എനിക്കറിയില്ല"]) assert.ok(saysDontKnow(said), said);
   assert.ok(!saysDontKnow("ব্যাংকে টাকা রাখা"));

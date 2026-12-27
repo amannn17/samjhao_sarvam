@@ -4,7 +4,7 @@ import type { Translated } from "./languages.ts";
 
 /** "never": words that would give the answer away. "max": the most letters that fit. */
 export type Source = { text: string; never?: string[]; max?: number };
-export type Mode = "modern-colloquial" | "code-mixed";
+export type Mode = "classic-colloquial" | "modern-colloquial"; // the second mixes in more English
 export type Translate = (text: string, language: Translated, mode: Mode) => Promise<string>;
 
 const MAX_LETTERS = 900; // Mayura takes 1,000 in one request
@@ -71,7 +71,7 @@ export async function translateAll(sources: Source[], language: Translated, tran
   let complete = true;
   // Something like "+" has nothing to translate
   let left = sources.map((_, i) => i).filter((i) => /\p{L}/u.test(sources[i].text));
-  for (const mode of ["modern-colloquial", "code-mixed"] as const) {
+  for (const mode of ["classic-colloquial", "modern-colloquial"] as const) {
     const failed: number[] = [];
     let at = 0;
     const jobs = batches(left.map((i) => sources[i].text)).map((rows) => {
