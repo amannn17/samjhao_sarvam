@@ -43,6 +43,9 @@ test("no line can hold the answer, or any number that isn't in the problem", asy
     [{ counts: "Says 3 x 1/5 = 3 x 1/5." }, /"=" sign/],
     [{ counts: "Says that it is three fifths." }, /3\/5/],
     [{ hint: { show: "Isko guna karein kya?", speak: "इसको गुणा करें क्या?" } }, /gives the step away/],
+    // From the first real page: an order, and the whole problem again
+    [{ smaller: { show: "Pehle 1 din ka pata karo?", speak: "पहले 1 दिन का पता करो?" } }, /an order, not a question/],
+    [{ hint: { show: "1 din mein 1/5 metre, 3 din mein kitna?", speak: "1 दिन में 1/5 metre, 3 दिन में कितना?" } }, /whole problem again/],
     [{ smaller: { show: "Har din dekho.", speak: "हर दिन देखो।" } }, /only question/],
   ];
   for (const [one, why] of bad) {

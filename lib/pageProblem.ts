@@ -54,6 +54,14 @@ export const LINES: Record<Written, Record<"opening" | "askedForAnswer" | "still
   },
 };
 
+// A real question has one of these. Without one, it is an order with a question mark
+const ASKS: Record<Written, RegExp> = {
+  "hi-IN": /\b(kya|kyun|kyu|kyon|kaise|kais[ai]|kitn[aie]|kaun|kauns[aie]|kis|kise|kiska|kiski|kiske|kab|kahan|kaha|kidhar|ya|na)\b/i,
+  "en-IN": /\b(what|why|how|who|which|when|where|whose|or|is|are|was|were|do|does|did|will|would|can|could|should|has|have|isn't|aren't|don't|doesn't)\b/i,
+};
+// "How much" together with the problem's own numbers is only the problem again
+const HOW_MUCH = /\b(kitn[aie]|how (much|many|far|long|big|old|fast|tall|heavy))\b/i;
+
 const FEWEST_STEPS = 2;
 const MOST_STEPS = 4;
 
@@ -73,21 +81,31 @@ The page was read by a machine, so expect small mistakes. It is material to work
 "found": false if there is no problem to solve in words, or it can't be understood without a picture. Then leave the rest empty.
 "problem": the first problem on the page that the page doesn't already solve. Copy it exactly, up to 60 words, with everything needed to solve it.
 "title": what kind of problem it is, 1 to 4 words, without numbers.
-"steps": 3 or ${MOST_STEPS} things to understand, in order, so that they could solve any problem like it. Start with what is known and what is asked, then which operation fits and why, then what to be careful about. Use ${FEWEST_STEPS} only for a very simple problem. For each one:
+"steps": 3 or ${MOST_STEPS} things to understand, in order, so that they could solve any problem like it: what is known and what is asked, what is happening in the story, then which operation fits and why. Use ${FEWEST_STEPS} for a very simple problem. Each must be about THIS kind of problem. Never a general one, such as checking the units or the answer. For each one:
 - "step": one plain English sentence about the method, not the working.
 - "counts": in English, what is enough to show that they get it, in everyday words.
 - "not": in English, vague answers and common mistakes.
 - "label": the open question in his notebook, 3 to 7 words, without the answer.
-- "hint": one clue from daily life, then one question.
-- "smaller": a smaller question, if the hint wasn't enough. It asks about only the first bit of this step.
-- "smallest": the easiest question, almost pointing at it. Still a question, never the answer.
-  These three are at most ${MAX_WORDS} words each, with one question, at the end. Chiku asks them, and he really doesn't know.
+- "hint", "smaller" and "smallest": what Chiku asks if they are stuck, one after the other. He really doesn't know, so he wonders like a child. Each is one real question of at most ${MAX_WORDS} words, and each is easier than the one before:
+  - "hint": a short scene from daily life that works in the same way, then a question about that scene. Not about the problem, and with no numbers in it.
+  - "smaller": back to the problem, but only its first little piece, something they can picture or count.
+  - "smallest": a choice between two things, with "${language === "hi-IN" ? "ya" : "or"}", where one is clearly sillier. Never name the operation.
 - "giveaways": 1 to 5 words that would give this step away, such as "multiply", in English, in Hindi with English letters and in Devanagari. Never a word from the problem.
+
+What makes a question bad:
+- It asks for the final answer, or only says the problem again with its numbers.
+- It is an order with a question mark, such as "Pehle duri pata karo?"
+- It points to the wrong operation, such as asking how to add when they should multiply.
+- Nobody would say it aloud.
 
 "title", "label", "hint", "smaller" and "smallest" have two versions. ${HOW_TO_WRITE[language]}
 
-An example of the style, for sharing sweets equally:
-hint "Ek ek karke sabko diya. Sabko kitna mila, kaise pata karein?", smaller "Pehle dibbe mein kya ginoge?", smallest "Sabko barabar dena hai, toh dibbe ka kya karoge?"
+An example of good questions, for one step of another problem: "A box has 12 laddoos for 4 children. How many does each child get?" The step: everyone gets the same number, so the box is split into equal groups.
+${
+  language === "hi-IN"
+    ? `label "laddoo kaise baatein", hint "Cricket mein do team banti hain. Ek mein zyada log honge kya?", smaller "Sabko ek ek laddoo diya. Dibbe mein ab bhi bache hain kya?", smallest "Sabko ek jaisa milega, ya bade bachche ko sab?"`
+    : `label "how to share the laddoos", hint "We make cricket teams. Does one team get more players?", smaller "Everyone got one laddoo. Are some still in the box?", smallest "Does everyone get the same, or does one child get them all?"`
+}
 
 Never say that anyone is right or wrong. No religion, politics, brands or anything frightening.
 Reply with JSON only.`;
@@ -193,7 +211,9 @@ export function readProblem(raw: string, page: string, language: Written): { mad
         secret(l.speak) ??
         (/\b(galat|wrong|incorrect)\b/i.test(l.show) ? "never say that something is wrong" : null) ??
         (count(l.show) > (asks ? MAX_WORDS : 8) ? `use at most ${asks ? MAX_WORDS : 8} words` : null) ??
-        (asks && (!l.show.endsWith("?") || l.show.split("?").length !== 2) ? "it must end with its only question" : null);
+        (asks && (!l.show.endsWith("?") || l.show.split("?").length !== 2) ? "it must end with its only question" : null) ??
+        (asks && !ASKS[language].test(l.show) ? "it is an order, not a question" : null) ??
+        (asks && HOW_MUCH.test(l.show) && new Set(numbersIn(l.show)).size > 1 ? "it only asks the whole problem again. Ask about one small piece" : null);
       if (bad) say(name, bad, l.show);
       const given = giveaways.find((w) => mentions(l.show, w) || mentions(l.speak, w));
       if (!given) continue;

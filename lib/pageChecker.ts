@@ -18,10 +18,14 @@ const WHAT_TO_FIND = {
   lesson: lesson("it is untrue, or the page doesn't say it."),
   concept: lesson(`it is untrue, people disagree about it, Indian school books don't teach it, or it has nothing to do with what the page asks.
   The page only asks about the topic, so don't expect to find the fact there. You are the only one who checks it, so be strict about this one, and report it even if you are only a little unsure.`),
-  problem: `A student explains to Chiku, an 8-year-old, how to solve this problem. Chiku doesn't know the answer and must never give it, not even a part of it. Each part is one step of the method, with the questions Chiku may ask, from harder to easier.
-Report only these problems:
+  problem: `A student explains to Chiku, an 8-year-old, how to solve this problem. Chiku doesn't know the answer and must never give it, not even a part of it. Each part is one step of the method, with the questions Chiku may ask if they are stuck: "hint", then "smaller", then "smallest", each easier than the one before.
+Read every question as if you were a student who is stuck. Would it help you to find this step yourself? Report these problems:
 - "step": it is a wrong way to solve this problem, or it comes at the wrong place.
-- "label", "hint", "smaller" or "smallest": it says the final answer or the result of any calculation, it would lead the student to a wrong method, or it isn't about the step.
+- "label", "hint", "smaller" or "smallest": it says the final answer or the result of any calculation, or names the operation.
+- It asks for the final answer, or only repeats the problem.
+- It points to a wrong method, such as asking how to add numbers that must be multiplied.
+- It isn't about this step, or it is no easier than the question before it.
+- It is an order and not a question, or no Indian child would say it like that.
 Never write the final answer or any result in "why".`,
 };
 
@@ -30,10 +34,10 @@ const prompt = (what: keyof typeof WHAT_TO_FIND) => `You check teaching material
 ${WHAT_TO_FIND[what]}
 - Any line: it makes no sense as spoken Hindi or English, or it isn't fit for a child.
 
-Clues, easy questions and everyday comparisons are meant to help, so they are fine. Style and small language slips are fine. Unless it says otherwise above, don't report what you are not sure of. Most material has no problems.
+Clues, easy questions and everyday comparisons are meant to help, so they are fine. So are small spelling differences. Check every line of every part before you answer. Report each real problem, and leave the list empty if there is none.
 
 "id": the part. "line": the name of the line, as above. "why": one short English sentence.
-Reply with JSON only: {"problems": []}`;
+Reply with JSON only: {"problems": [{"id": "...", "line": "...", "why": "..."}]}`;
 
 /** What is wrong with it. Null if the second model couldn't be asked, or its answer couldn't be read. */
 export async function review(send: Send, what: { parts: Part[] } & Record<string, unknown>, kind: keyof typeof WHAT_TO_FIND): Promise<Found[] | null> {
