@@ -37,18 +37,26 @@ export const line = object({ show: text, speak: text });
 
 export const HOW_TO_WRITE: Record<Written, string> = {
   "hi-IN": `Every line has two versions of the very same words:
-- "show": simple spoken Hinglish in English letters only.
-- "speak": the same line for the voice. Hindi words in Devanagari, English words in English letters.`,
+- "show": simple spoken Hinglish, the way children talk at home in India. Hindi sentences in English letters only, with English words mixed in. Never a whole sentence in English.
+- "speak": the same line for the voice. Hindi words in Devanagari, English words in English letters.
+Such as {"show": "Paani garam karo, toh kya hota hai?", "speak": "पानी गरम करो, तो क्या होता है?"}. Always write the real line in both. Never just the word "show" or "speak".`,
   "en-IN": `Write simple spoken Indian English. "show" and "speak" are the same line, but "speak" writes numbers and symbols as words.`,
 };
 
 export const DEVANAGARI = /[\u0900-\u097F]/;
 export const count = (s: string) => s.split(/\s+/).filter(Boolean).length;
 export const string = (x: unknown) => (typeof x === "string" ? x.trim() : "");
+/** Models sometimes copy the name of a field, such as "speak", in place of the line. That is no line. Or they put the name before it. */
+const real = (x: unknown) => (/^["'<[(]*(show|speak|text|line|string|\.+|…)["'>\])]*$/i.test(string(x)) ? "" : string(x).replace(/^(hint|label|check|answer|question|हिंट)\s*:\s*/i, ""));
+/** If only the words for the voice are missing, it reads the ones on the screen. */
 export const readLine = (x: unknown): Line => {
   const l = (x ?? {}) as Partial<Line>;
-  return { show: string(l.show), speak: string(l.speak) };
+  const show = real(l.show);
+  return { show, speak: real(l.speak) || show };
 };
+
+/** A line can be a little too long. That is worth another try, but not worth losing the lesson. */
+export const SPARE_WORDS = 5;
 
 export function readJson(raw: string): Record<string, unknown> | null {
   try {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { arrange, drawingProblem } from "./layouts.ts";
-import { lessonFrom, type PageLesson } from "./pageLesson.ts";
+import { EXAMPLE, lessonFrom, readIdea, type PageLesson } from "./pageLesson.ts";
 import { onPage, pageText } from "./pageTools.ts";
 import type { Ask } from "./sarvam.ts";
 
@@ -91,8 +91,8 @@ test("lines that break Chiku's rules are refused", async () => {
     [{ hint: lines.hint }, /only question/],
     [{ check: { show: "Yeh galat hai kya?", speak: "यह गलत है क्या?" } }, /wrong/],
     [{ check: { show: "पौधा कहाँ है?", speak: "पौधा कहाँ है?" } }, /English letters/],
-    [{ tell: same("Leaves catch the sun") }, /Devanagari/],
-    [{ easy: { show: `${"ek ".repeat(15)}kya?`, speak: "एक क्या?" } }, /at most 14 words/],
+    [{ tell: same("speak") }, /"tell": it is empty/],
+    [{ easy: { show: `${"ek ".repeat(20)}kya?`, speak: "एक क्या?" } }, /at most 14 words/],
     [{ sketch: [{ icon: "dragon", words: "", arrow: false, red: false }] }, /"sketch": it is empty/],
     [{ sketch: Array(5).fill(lines.sketch[0]) }, /at most 4 pieces/],
   ];
@@ -119,6 +119,55 @@ test("a short page, such as a definition, is enough with two facts", async () =>
   assert.equal(drawingProblem(arrange(result.lesson)), null);
   const one = await lessonFrom(PAGE, "hi-IN", fake([{ ...plan, facts: plan.facts.slice(0, 1) }], [good]).ask, fine, soon());
   assert.ok("problem" in one && one.details.some((d) => d.includes("2 to 4")));
+});
+
+// What the second real page came back with, in three tries: English lines that are a little too long,
+// then only the word "speak", then lines with other slips
+const english = { ...good, hint: same("Hint: Think of walking around your garden. What do you do to find the length of the whole path?"), check: same("If you have a shape with five straight sides, how would you find its perimeter?") };
+const names = Object.fromEntries(Object.keys(lines).map((k) => [k, k === "sketch" ? [] : same("speak")]));
+
+test("good lines from every try are put together", async () => {
+  const two = { ...plan, facts: plan.facts.slice(0, 2) };
+  let tries = 0;
+  const ask: Ask = async (messages, { job }) => {
+    if (job!.startsWith("plan")) return JSON.stringify(two);
+    const turn = (messages.length - 2) / 2;
+    tries = Math.max(tries, turn + 1);
+    return JSON.stringify([english, names, { ...names, hint: good.hint, check: good.check, answer: good.answer }][turn]);
+  };
+  const result = await lessonFrom(PAGE, "hi-IN", ask, fine, soon());
+  assert.equal(tries, 3);
+  assert.ok("lesson" in result && result.from === "page" && result.lesson.ideas.length === 2, JSON.stringify(result).slice(0, 400));
+  assert.deepEqual(result.letThrough, []);
+  assert.equal(result.lesson.ideas[0].hint.show, good.hint.show);
+  assert.equal(result.lesson.ideas[0].tell.show, lines.tell.show);
+});
+
+test("a line that is only a little too long, or in English, doesn't cost the lesson", async () => {
+  const result = await lessonFrom(PAGE, "hi-IN", fake([{ ...plan, facts: plan.facts.slice(0, 2) }], [english]).ask, fine, soon());
+  assert.ok("lesson" in result && result.letThrough.length > 0 && result.retried.length > 0);
+  assert.ok(result.lesson.ideas[0].hint.show.startsWith("Think of"));
+  const empty = await lessonFrom(PAGE, "hi-IN", fake([plan], [names]).ask, fine, soon());
+  assert.ok("problem" in empty && empty.problem === "failed_checks");
+});
+
+test("the examples we give Sarvam pass our own checks", () => {
+  for (const language of ["hi-IN", "en-IN"] as const) {
+    const title = { show: "Evaporation", speak: "Evaporation" };
+    const one = { ...plan.facts[0], id: "f1", term: "vapour", giveaways: ["vapour", "bhaap", "भाप"] };
+    const read = readIdea(JSON.stringify(EXAMPLE[language]), one, { hasProblem: false, title, layout: "steps", facts: [one] }, language);
+    assert.deepEqual([read?.problems, read?.small], [[], []]);
+  }
+});
+
+test("a short page is not lost over a question that the second reader doesn't like", async () => {
+  const two = { ...plan, facts: plan.facts.slice(0, 2) };
+  const dull = { id: "f1", line: "hint", why: "It is dull." };
+  const kept = await lessonFrom(PAGE, "hi-IN", fake([two], [good]).ask, reader([dull], [dull]), soon());
+  assert.ok("lesson" in kept && kept.lesson.ideas.length === 2 && kept.letThrough.some((l) => l.includes("It is dull")));
+  const untrue = { id: "f1", line: "tell", why: "Not true." };
+  const lost = await lessonFrom(PAGE, "hi-IN", fake([two], [good]).ask, reader([untrue], [untrue], [untrue], [untrue]), soon());
+  assert.ok("problem" in lost);
 });
 
 test("small slips don't cost the lesson", async () => {

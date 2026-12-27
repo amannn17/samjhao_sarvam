@@ -13,7 +13,7 @@ import { numbersIn } from "./numbers.ts";
 import type { NoLesson, Second } from "./pageLesson.ts";
 import { plain } from "./memory.ts";
 import { review } from "./pageChecker.ts";
-import { askUntilGood, count, DEVANAGARI, HOW_TO_WRITE, line, lineProblem, list, object, onPage, readJson, readLine, string, text, tidyMaths, type Send } from "./pageTools.ts";
+import { askUntilGood, count, DEVANAGARI, HOW_TO_WRITE, line, lineProblem, list, object, onPage, readJson, readLine, SPARE_WORDS, string, text, tidyMaths, type Send } from "./pageTools.ts";
 
 export type SolveStep = {
   id: string;
@@ -132,15 +132,16 @@ export function readProblem(raw: string, page: string, language: Written): { mad
       const asks = name !== "label";
       const bad =
         lineProblem(l, language) ??
-        (language === "hi-IN" && asks && !DEVANAGARI.test(l.speak) ? '"speak" must write Hindi words in Devanagari' : null) ??
         secret(l.show) ??
         secret(l.speak) ??
         (/\b(galat|wrong|incorrect)\b/i.test(l.show) ? "never say that something is wrong" : null) ??
-        (count(l.show) > (asks ? MAX_WORDS : 8) ? `use at most ${asks ? MAX_WORDS : 8} words` : null) ??
+        (count(l.show) > (asks ? MAX_WORDS : 8) + SPARE_WORDS ? `use at most ${asks ? MAX_WORDS : 8} words` : null) ??
         (asks && (!l.show.endsWith("?") || l.show.split("?").length !== 2) ? "it must end with its only question" : null) ??
         (asks && !ASKS[language].test(l.show) ? "it is an order, not a question" : null) ??
         (asks && HOW_MUCH.test(l.show) && new Set(numbersIn(l.show)).size > 1 ? "it only asks the whole problem again. Ask about one small piece" : null);
       if (bad) say(name, bad, l.show);
+      else if (count(l.show) > (asks ? MAX_WORDS : 8)) small.push(`${id} "${name}": use at most ${asks ? MAX_WORDS : 8} words. You wrote: ${l.show}`);
+      else if (language === "hi-IN" && asks && !DEVANAGARI.test(l.speak)) small.push(`${id} "${name}": write it in Hinglish, with the Hindi words of "speak" in Devanagari. You wrote: ${l.show}`);
       const given = giveaways.find((w) => mentions(l.show, w) || mentions(l.speak, w));
       if (!given) continue;
       // The last question almost points at the step, so there it is only worth another try
