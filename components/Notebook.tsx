@@ -1,15 +1,17 @@
 // Chiku's notebook. Each idea gets its own page: his question with a "?", the
 // student's words under it in pencil, and blue ink with a tick once it is clear,
-// with the school-book term beside it.
+// with the school-book term beside it. Words that he has just understood turn blue
+// where they stand, before the page moves on.
 // When he explains the topic, he draws it on a page of its own. Then the page flips,
 // so that his question starts on a clean one, and flips back if they need another
 // look. The last page has everything he understood.
 import { useEffect, useRef, useState } from "react";
 import type { Mark, Memory } from "@/lib/memory";
+import { inkIn } from "@/lib/ink";
 import type { Words } from "@/lib/words";
 import { Sketch, type Drawing } from "./Sketch";
 
-export type Pencil = { text: string; live: boolean }; // live: still speaking
+export type Pencil = { text: string; live: boolean; ink?: boolean }; // live: still speaking. ink: he has just understood some of it
 
 const FLIP_MS = 800;
 const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -67,6 +69,12 @@ function Page({ words, liveLang, topic, labels, terms, notes, started, ended, pe
   const [before] = useState(() => new Set(clear.map((m) => m.id)));
   const now = notes.marks.find((m) => m.id === notes.now)!;
 
+  // The facts whose words are in the pencil line. Those words turn blue there
+  const fresh = clear.filter((m) => !before.has(m.id));
+  const { parts, ids } = inkIn(pencil?.ink && !ended ? pencil.text : "", fresh);
+  const [inked, setInked] = useState<string[]>([]); // already seen turning blue
+  if (ids.some((id) => !inked.includes(id))) setInked([...inked, ...ids]);
+
   // Keep the newest words in view
   useEffect(() => {
     if (pencil && list.current) list.current.scrollTop = list.current.scrollHeight;
@@ -76,7 +84,7 @@ function Page({ words, liveLang, topic, labels, terms, notes, started, ended, pe
   const row = (mark: Mark, question: string) =>
     isClear(mark) ? (
       // A new key makes a changed line write itself again
-      <li key={mark.id + mark.quote} className="clear">
+      <li key={mark.id + mark.quote} className={`clear ${inked.includes(mark.id) ? "still" : ""}`}>
         <Tick className="sign" />
         <span className="unseen">{words.understood}:</span>
         <span className="words">{upper(mark.quote)}</span>{" "}
@@ -93,8 +101,12 @@ function Page({ words, liveLang, topic, labels, terms, notes, started, ended, pe
   const rows = ended
     ? notes.page.map((id) => row(notes.marks.find((m) => m.id === id)!, labels[id]))
     : [
-        row(now, notes.question || labels[now.id]),
-        ...clear.filter((m) => m !== now && !before.has(m.id)).map((m) => row(m, "")),
+        ids.includes(now.id) ? (
+          <li key={now.id}>{upper(notes.question || labels[now.id])}</li>
+        ) : (
+          row(now, notes.question || labels[now.id])
+        ),
+        ...fresh.filter((m) => m !== now && !ids.includes(m.id)).map((m) => row(m, "")),
       ];
 
   return (
@@ -115,7 +127,20 @@ function Page({ words, liveLang, topic, labels, terms, notes, started, ended, pe
           {pencil?.text && !ended && (
             // Screen readers wait for the finished text
             <li className="pencil" lang={pencil.live ? liveLang : undefined} aria-hidden={pencil.live}>
-              {pencil.text}
+              {ids.length
+                ? parts.map(({ text, on }, i) =>
+                    on ? (
+                      <span key={i}>
+                        <Tick className="sign" />
+                        <span className="unseen">{words.understood}:</span>
+                        <span className="ink">{text}</span>
+                      </span>
+                    ) : (
+                      text
+                    ),
+                  )
+                : pencil.text}
+              {fresh.filter((m) => ids.includes(m.id)).map((m) => terms[m.id] && <span key={m.id}> {term(m)}</span>)}
             </li>
           )}
         </ul>
@@ -134,6 +159,7 @@ const Tick = ({ className }: { className?: string }) => (
       strokeWidth="4"
       strokeLinecap="round"
       strokeLinejoin="round"
+      pathLength={1}
     />
   </svg>
 );

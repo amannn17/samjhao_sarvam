@@ -1,10 +1,11 @@
 // Chiku, drawn from simple shapes. The curl shows his mood: "?" when he is
 // curious, a tight coil when he thinks, and "!" when he gets it. The red band is
-// the dot in both marks.
+// the dot in both marks. "show" is "speak" with his eyes on the drawing below, and
+// "kind" is for hints: a warm smile, never a laugh.
 import type { ReactNode } from "react";
 
 export type Mouth = "closed" | "small" | "open" | "round";
-export type Pose = "wait" | "listen" | "think" | "speak" | "grin" | "wow" | "write";
+export type Pose = "wait" | "listen" | "think" | "speak" | "show" | "kind" | "grin" | "wow" | "write";
 
 const MOUTHS: Record<Mouth, ReactNode> = {
   closed: (
@@ -203,6 +204,93 @@ const POSES: Record<Pose, (mouth: Mouth) => ReactNode> = {
       <path d="M27 243 L20 224" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M37 243 L38 224" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M46 260 L58 250" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
+  show: (mouth) => (
+    <>
+      <path d="M52 340 C54 292 92 276 128 272 L192 272 C228 276 266 292 268 340 Z" fill="#2450d8" />
+      <path d="M130 240 L190 240 L194 274 C182 292 138 292 126 274 Z" fill="#9a5836" />
+      <path d="M124 275 C138 295 182 295 196 275" fill="none" stroke="#ffffff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <g transform="rotate(-4 160 260)">
+      <path key="speak" className="curl" d="M160 72 C160 54 190 52 190 29 C190 7 162 0 145 10 C136 15 132 23 133 31" fill="none" stroke="#231a33" strokeWidth="17" strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx="60" cy="192" rx="19" ry="23" fill="#b56f45" />
+      <ellipse cx="60" cy="194" rx="9" ry="12" fill="#9a5836" />
+      <ellipse cx="260" cy="192" rx="19" ry="23" fill="#b56f45" />
+      <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
+      <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="#b56f45" />
+      <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
+      <circle cx="160" cy="86" r="12" fill="#d93a20" />
+      <path d="M98 154 C106 145 118 144 128 150" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M192 150 C202 144 214 145 222 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <g className="eye">
+        <ellipse cx="108" cy="195" rx="16" ry="19" fill="#231a33" />
+        <circle cx="103" cy="203" r="6" fill="#ffffff" />
+      </g>
+      <g className="eye">
+        <ellipse cx="198" cy="195" rx="16" ry="19" fill="#231a33" />
+        <circle cx="193" cy="203" r="6" fill="#ffffff" />
+      </g>
+      {MOUTHS[mouth]}
+      <path d="M153 208 C157 213 164 213 167 208" fill="none" stroke="#9a5836" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx="88" cy="218" rx="13" ry="8" fill="#d9764f" />
+      <ellipse cx="232" cy="218" rx="13" ry="8" fill="#d9764f" />
+      <g transform="rotate(-24 262 160)">
+      <path d="M256 122 L268 122 L268 184 L256 184 Z" fill="#d93a20" />
+      <path d="M256 122 L262 106 L268 122 Z" fill="#ffe1b0" />
+      <path d="M260 111 L262 106 L264 111 Z" fill="#231a33" />
+      <path d="M256 178 L268 178 L268 188 L256 188 Z" fill="#ffffff" />
+      </g>
+      </g>
+      <path d="M64 340 L44 298" fill="none" stroke="#2450d8" strokeWidth="40" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M40 292 L34 278" fill="none" stroke="#b56f45" strokeWidth="24" strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx="30" cy="258" rx="21" ry="19" fill="#b56f45" />
+      <path d="M18 250 L4 236" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M27 243 L20 224" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M37 243 L38 224" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M46 260 L58 250" fill="none" stroke="#b56f45" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
+  kind: (mouth) => (
+    <>
+      <path d="M52 340 C54 292 92 276 128 272 L192 272 C228 276 266 292 268 340 Z" fill="#2450d8" />
+      <path d="M130 240 L190 240 L194 274 C182 292 138 292 126 274 Z" fill="#9a5836" />
+      <path d="M124 275 C138 295 182 295 196 275" fill="none" stroke="#ffffff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <g transform="rotate(5 160 260)">
+      <path key="kind" className="curl" d="M160 72 C160 54 190 52 190 29 C190 7 162 0 145 10 C136 15 132 23 133 31" fill="none" stroke="#231a33" strokeWidth="17" strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx="60" cy="192" rx="19" ry="23" fill="#b56f45" />
+      <ellipse cx="60" cy="194" rx="9" ry="12" fill="#9a5836" />
+      <ellipse cx="260" cy="192" rx="19" ry="23" fill="#b56f45" />
+      <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
+      <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="#b56f45" />
+      <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
+      <circle cx="160" cy="86" r="12" fill="#d93a20" />
+      <path d="M97 157 C104 148 117 143 129 143" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M191 143 C203 143 216 148 223 157" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <g className="eye">
+        <ellipse cx="114" cy="188" rx="16" ry="21" fill="#231a33" />
+        <circle cx="119" cy="180" r="6" fill="#ffffff" />
+      </g>
+      <g className="eye">
+        <ellipse cx="206" cy="188" rx="16" ry="21" fill="#231a33" />
+        <circle cx="211" cy="180" r="6" fill="#ffffff" />
+      </g>
+      {mouth === "closed" ? (
+        <path d="M138 225 C150 239 170 239 182 225" fill="none" stroke="#231a33" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      ) : (
+        MOUTHS[mouth]
+      )}
+      <path d="M153 208 C157 213 164 213 167 208" fill="none" stroke="#9a5836" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx="88" cy="218" rx="13" ry="8" fill="#d9764f" />
+      <ellipse cx="232" cy="218" rx="13" ry="8" fill="#d9764f" />
+      <g transform="rotate(-24 262 160)">
+      <path d="M256 122 L268 122 L268 184 L256 184 Z" fill="#d93a20" />
+      <path d="M256 122 L262 106 L268 122 Z" fill="#ffe1b0" />
+      <path d="M260 111 L262 106 L264 111 Z" fill="#231a33" />
+      <path d="M256 178 L268 178 L268 188 L256 188 Z" fill="#ffffff" />
+      </g>
+      </g>
+      <path d="M43 322 L43 312 M58 322 L58 308 M73 322 L73 312" fill="none" stroke="#b56f45" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M247 322 L247 312 M262 322 L262 308 M277 322 L277 312" fill="none" stroke="#b56f45" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" />
     </>
   ),
   grin: () => (

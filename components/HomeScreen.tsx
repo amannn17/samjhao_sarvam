@@ -29,6 +29,8 @@ const EDIT = { language: "editLanguage", cls: "editClass", subject: "editSubject
 /** The first thing that he doesn't know yet. */
 const nextStep = (p: Profile): Field | "topic" => (!p.language ? "language" : !p.cls ? "cls" : !p.subject ? "subject" : "topic");
 
+const PICKED_MS = 240;
+
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
@@ -39,6 +41,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   const [tip, setTip] = useState(""); // a small line above the buttons
   const [heard, setHeard] = useState(""); // the student's words
   const [choices, setChoices] = useState(false); // show the answers to tap
+  const [picked, setPicked] = useState<string | null>(null); // just tapped, and shown in blue for a moment
   const [fading, setFading] = useState(false);
   const [canHear, setCanHear] = useState(false); // his last line has a voice
   const [topic, setTopic] = useState<Topic | null>(null);
@@ -189,6 +192,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
     recording.current = null;
     player.stop();
     setFading(false);
+    setPicked(null);
     return turn.current.signal;
   }
 
@@ -387,6 +391,19 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
     run();
   }
 
+  /** A tapped answer turns blue first, so that they see it was taken. */
+  async function take(answer: string | number, run: () => void) {
+    tapped();
+    const signal = newTurn();
+    setPicked(String(answer));
+    await wait(PICKED_MS);
+    if (signal.aborted) return;
+    setPicked(null);
+    run();
+  }
+
+  const isOn = (option: string | number, saved?: string | number) => (picked ?? String(saved)) === String(option);
+
   function tapMic() {
     tapped();
     if (phase === "listening") recording.current?.stop();
@@ -461,7 +478,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
 
       <div className="copy">
         {onPage ? (
-          <TopicPage profile={profile} words={words} questions={screen.questions} onEdit={edit} onPick={(t) => pick(() => choose(t))} />
+          <TopicPage profile={profile} words={words} questions={screen.questions} picked={picked} onEdit={edit} onPick={(t) => take(t.chapter, () => choose(t))} />
         ) : (
           <section className="cover" aria-label={words.notebook}>
             <div className="sticker">
@@ -479,7 +496,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
         )}
 
         <div className="answer">
-          <div className="said">
+          <div className={`said ${asking && choices ? "picking" : ""}`}>
             {heard ? (
               <p className="heard" lang={phase === "listening" ? liveLang(language) : undefined}>{heard}</p>
             ) : (
@@ -489,20 +506,20 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
               <div className={`choices ${step}`} role="group" aria-label={words.fields[step]}>
                 {step === "language" &&
                   LANGUAGES.map((l) => (
-                    <Choice key={l.id} on={l.id === profile.language} onTap={() => pick(() => answer({ language: l.id }))}>
+                    <Choice key={l.id} on={isOn(l.id, profile.language)} onTap={() => take(l.id, () => answer({ language: l.id }))}>
                       <span lang={l.html}>{l.name}</span>
                       {!isWritten(l.id) && <small>New</small>}
                     </Choice>
                   ))}
                 {step === "cls" &&
                   CLASSES.map((c) => (
-                    <Choice key={c} on={c === profile.cls} onTap={() => pick(() => answer({ cls: c }))}>
+                    <Choice key={c} on={isOn(c, profile.cls)} onTap={() => take(c, () => answer({ cls: c }))}>
                       {String(c)}
                     </Choice>
                   ))}
                 {step === "subject" &&
                   SUBJECTS.map((s) => (
-                    <Choice key={s} on={s === profile.subject} onTap={() => pick(() => answer({ subject: s }))}>
+                    <Choice key={s} on={isOn(s, profile.subject)} onTap={() => take(s, () => answer({ subject: s }))}>
                       {words.subjects[s]}
                     </Choice>
                   ))}
@@ -521,6 +538,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
               state={step === "start" && phase === "idle" ? "start" : ready ? "ready" : phase === "listening" ? "listening" : "busy"}
               invite={(step === "start" && phase === "idle") || (ready && phase === "idle")}
               fading={fading}
+              voice={phase === "speaking" ? mouth : null}
               label={label}
               onTap={step === "start" ? begin : step === "ready" ? openLesson : tapMic}
               barsRef={bars}
@@ -567,12 +585,14 @@ function TopicPage({
   profile,
   words,
   questions,
+  picked,
   onEdit,
   onPick,
 }: {
   profile: Profile;
   words: Words;
   questions: Record<string, string>;
+  picked: string | null;
   onEdit: (field: Field) => void;
   onPick: (topic: Topic) => void;
 }) {
@@ -593,7 +613,7 @@ function TopicPage({
         {shownTopics(profile).map(({ topic, cls, subject: of }) =>
           topic.lesson ? (
             <li key={topic.chapter}>
-              <button type="button" onClick={() => onPick(topic)}>
+              <button type="button" className={picked === topic.chapter ? "picked" : ""} onClick={() => onPick(topic)}>
                 <b>{questions[topic.lesson.name]}</b>
                 <span>{none ? `${words.fields.cls} ${cls}, ${words.subjects[of!]}` : topic.chapter}</span>
               </button>

@@ -22,6 +22,8 @@ type Sounds = { wow: Sound | null; thinking: Sound | null };
 
 // If a reply takes longer than this, he says "Hmm…" once.
 const HUM_AFTER_MS = 1200;
+// Time for the words to turn blue and get their tick, before he goes on.
+const INK_MS = 1100;
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -177,7 +179,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
       memory.current = reply.memory;
       asked.current = reply.text;
 
-      setPencil(null);
+      setPencil((p) => (p?.ink ? p : null)); // the blue words stay until the next answer
       await nameTerms(reply.terms, spoken.terms, signal);
       if (signal.aborted) return;
       if (reply.explain) await explain(reply.explain, spoken.steps, signal);
@@ -197,12 +199,13 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     setIsHint(hint);
     setClosing(kind === "done");
     setBubble(text);
-    setFace((kind === "done" && marks.some((m) => m.status === "clear")) || hint ? "grin" : null);
+    setFace(kind === "done" && marks.some((m) => m.status === "clear") ? "grin" : hint ? "kind" : null);
     setPhase("speaking");
     const heard = await player.play(line, setMouth, showTimes);
     if (signal.aborted) return;
     setFace(null);
     if (kind === "safety") {
+      setPencil(null);
       setPhase("stopped");
       setCaption("");
     } else if (kind === "done") {
@@ -233,10 +236,10 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     const { wow } = sounds.current;
     await Promise.all([wait(600), wow && player.play(wow, setMouth)]);
     if (signal.aborted) return;
-    setPencil(null);
+    setPencil((p) => p && { ...p, ink: true });
     setNotes({ ...memory.current, marks, page }); // his next question comes on the next page
     setFace("write");
-    await wait(700);
+    await wait(INK_MS);
   }
 
   /** The word for what they just explained, while it still stands in his notebook. */
@@ -260,6 +263,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     const last = drawing.length - 1;
     for (const [i, { text, part }] of steps.entries()) {
       setBubble(text);
+      setFace(part === null ? null : "show"); // he looks at what he draws
       setDrawing({ steps: drawing, upTo: whole ? (part ?? -1) : last, only: whole ? null : part });
       const [heard] = await Promise.all([
         player.play(voices[i], setMouth, showTimes),
@@ -545,6 +549,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
               state={phase === "done" ? "start" : phase === "start" || phase === "ready" || phase === "listening" ? phase : "busy"}
               invite={phase === "start" || (phase === "ready" && !retry)}
               fading={fading}
+              voice={phase === "speaking" ? mouth : null}
               label={micLabel[phase]}
               onTap={phase === "start" ? begin : tryAgain ? tryOpenIdea : phase === "done" ? startOver : tapMic}
               barsRef={bars}

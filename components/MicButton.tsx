@@ -1,13 +1,17 @@
 import type { RefObject } from "react";
+import type { Mouth } from "./Chiku";
 
 export type MicState = "start" | "ready" | "listening" | "busy";
 
 const BARS = [0.36, 0.68, 1, 0.6, 0.86, 0.45];
+const VOICE = [0.4, 0.75, 1, 0.65, 0.35];
+const LOUD: Record<Mouth, number> = { closed: 0.3, small: 0.55, round: 0.8, open: 1 };
 
 export function MicButton({
   state,
   invite,
   fading,
+  voice,
   label,
   onTap,
   barsRef,
@@ -15,6 +19,7 @@ export function MicButton({
   state: MicState;
   invite: boolean; // bounce, then send out a soft ring until it is tapped
   fading: boolean; // about to stop by itself
+  voice: Mouth | null; // while Chiku speaks, the wave moves with his mouth
   label: string;
   onTap: () => void;
   barsRef: RefObject<HTMLSpanElement | null>;
@@ -52,7 +57,14 @@ export function MicButton({
           ))}
         </span>
       )}
-      {state === "busy" && (
+      {state === "busy" && voice && (
+        <span className="voice" style={{ transform: `scaleY(${LOUD[voice]})` }} aria-hidden="true">
+          {VOICE.map((h, i) => (
+            <i key={i} style={{ height: `${h * 100}%` }} />
+          ))}
+        </span>
+      )}
+      {state === "busy" && !voice && (
         <span className="wait-dots" aria-hidden="true">
           <i />
           <i />

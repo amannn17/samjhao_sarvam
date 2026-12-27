@@ -40,7 +40,7 @@ Two lessons, fixed deposit and the water cycle, each a full spoken conversation 
 1. Tap "Chiku ko samjhao". The mic opens, because he has already asked his question.
 2. Explain in Hindi, English or a mix. Your words appear in pencil in Chiku's notebook while you speak, with Hindi in its own script, and change to English letters when you finish. The nine other languages keep their own script. The mic stops after 2 seconds of silence, or when you tap it.
 3. Each lesson has 3 to 5 key facts. Chiku ticks every fact you explain, in any order, and gives you a hint for one that is missing.
-4. When a fact becomes clear he goes "Ohhh!" and writes it in his notebook, **in your own words**, in blue ink with a tick. If you didn't use the proper term for it, he tells you: "Is extra paise ko interest kehte hain."
+4. When a fact becomes clear he goes "Ohhh!", and **your own words** turn from pencil to blue ink where they stand, with a tick in the margin. If you didn't use the proper term for it, he tells you: "Is extra paise ko interest kehte hain."
 5. When you have explained them all, he has understood, and so have you. The last page shows your words and the terms together. If something is still open, he offers to try it again.
 
 An example we wrote, to show the idea:
@@ -65,7 +65,7 @@ For each key fact there is only one question: **has the student explained it, ye
 
 **The right idea counts, even without the right word.** "Baad mein thode zyada paise dete hain" is a full tick. Chiku then says the school-book term once, and writes it next to the student's words.
 
-**Stuck?** Tap "Pata nahi", or just say it. A wrong or half-right answer gets the same help, and Chiku never says that it was wrong.
+**Stuck?** Tap "Pata nahi", or just say it. Chiku answers with a kind smile, never a laugh. A wrong or half-right answer gets the same help, and Chiku never says that it was wrong.
 
 **After the drawing**, the page flips, so it is out of sight, and he asks about new situations, to see if you can use the idea and not only repeat it. If that doesn't work, he flips back, shows the part that matters and asks in an easier way. If that doesn't either, he tells you the answer, leaves a "?" and asks about the next missing fact. After two like that in a row, he suggests a break.
 
