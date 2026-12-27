@@ -104,6 +104,9 @@ export type Message = { role: "system" | "user" | "assistant"; content: string }
 // like a textbook. https://docs.sarvam.ai/api/token-factory/models/sarvam-105b
 export const MARKING_MODEL = "sarvam-105b";
 export const CHIKU_MODEL = "sarvam-105b-conversations";
+// An open model from Sarvam's Token Factory. It reads the lessons that 105B makes from a textbook
+// page, because a model rarely sees its own mistakes. https://docs.sarvam.ai/api/token-factory/models/gemma-4-31b
+export const CHECKING_MODEL = "gemma4";
 
 // "job" is only needed for requests that aren't part of the chat, so that a refused format there
 // doesn't change how the chat asks.
@@ -122,7 +125,7 @@ export async function chat(model: string, messages: Message[], { schema, tempera
       {
         model: name,
         messages,
-        reasoning_effort: null,
+        ...(name !== CHECKING_MODEL && { reasoning_effort: null }), // that one doesn't reason unless it is asked to
         temperature,
         max_tokens: maxTokens,
         ...(withSchema && { response_format: { type: "json_schema", json_schema: { name: "reply", schema } } }),
@@ -133,7 +136,8 @@ export async function chat(model: string, messages: Message[], { schema, tempera
   };
   // If this model or format isn't available, try a plainer way. The prompts ask
   // for JSON too, and every answer is checked.
-  const ways = [() => send(model, true), () => send(model, false), () => send(MARKING_MODEL, false)];
+  const ways = [() => send(model, true), () => send(model, false)];
+  if (model !== CHECKING_MODEL) ways.push(() => send(MARKING_MODEL, false)); // 105B can't be its own second reader
   for (let i = settled.get(way) ?? 0; ; i++) {
     try {
       const answer = await ways[i]();

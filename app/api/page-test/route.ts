@@ -3,8 +3,10 @@
 import { errorResponse, fromOurPage } from "@/lib/http";
 import type { Written } from "@/lib/languages";
 import { arrange, type Part } from "@/lib/layouts";
-import { lessonFrom, pageText, type NoLesson, type PageLesson } from "@/lib/pageLesson";
-import { chat, MARKING_MODEL, pageBlocks, pageStatus, sendPage } from "@/lib/sarvam";
+import { lessonFrom, type NoLesson, type PageLesson } from "@/lib/pageLesson";
+import type { PageProblem } from "@/lib/pageProblem";
+import { pageText } from "@/lib/pageTools";
+import { type Ask, chat, CHECKING_MODEL, MARKING_MODEL, pageBlocks, pageStatus, sendPage } from "@/lib/sarvam";
 
 export const maxDuration = 60;
 
@@ -15,7 +17,7 @@ const WRITE_FOR_MS = 54_000;
 
 export type Sent = { job: string };
 export type Read = { state: "reading" | "failed" } | { state: "done"; text: string; tags: string[] };
-export type Written105B = { made: PageLesson; drawing: Part[][] } | { none: NoLesson };
+export type Written105B = { made: PageLesson; drawing: Part[][] } | { solve: PageProblem } | { none: NoLesson };
 
 const written = (x: string | null): Written => (x === "en-IN" ? "en-IN" : "hi-IN");
 
@@ -53,8 +55,10 @@ export async function POST(req: Request) {
     if (step === "write") {
       const until = Date.now() + WRITE_FOR_MS;
       const page = pageText(await pageBlocks(job));
-      const made = await lessonFrom(page, written(params.get("lang")), (messages, options) => chat(MARKING_MODEL, messages, options), until);
-      return Response.json(("problem" in made ? { none: made } : { made, drawing: arrange(made.lesson) }) satisfies Written105B);
+      const by = (model: string): Ask => (messages, options) => chat(model, messages, options);
+      const made = await lessonFrom(page, written(params.get("lang")), by(MARKING_MODEL), by(CHECKING_MODEL), until);
+      const result = "problem" in made ? { none: made } : "steps" in made ? { solve: made } : { made, drawing: arrange(made.lesson) };
+      return Response.json(result satisfies Written105B);
     }
     return bad("bad_request");
   } catch (e) {

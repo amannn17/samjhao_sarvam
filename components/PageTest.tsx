@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Read, Sent, Written105B } from "@/app/api/page-test/route";
 import type { Written } from "@/lib/languages";
-import type { NoLesson } from "@/lib/pageLesson";
+import type { NoLesson, Second } from "@/lib/pageLesson";
+import type { PageProblem } from "@/lib/pageProblem";
 import { post } from "@/lib/post";
 import { Sketch } from "./Sketch";
 
@@ -26,7 +27,7 @@ async function shrink(file: File): Promise<Blob> {
   return blob;
 }
 
-const STEPS = { send: "Sending the photo", read: "Document AI is reading the page", write: "Sarvam-105B is writing the lesson" };
+const STEPS = { send: "Sending the photo", read: "Document AI is reading the page", write: "Sarvam-105B is writing it, and Gemma is checking it" };
 type Step = keyof typeof STEPS;
 
 const PROBLEMS: Record<string, string> = {
@@ -42,8 +43,8 @@ const PROBLEMS: Record<string, string> = {
 };
 const NO_LESSON: Record<NoLesson["problem"], string> = {
   few_words: "There were too few words on this page.",
-  not_a_lesson: "Sarvam says this page has nothing to explain in words.",
-  failed_checks: "Our checks turned this lesson down three times, so Chiku would ask for another page.",
+  not_a_lesson: "Sarvam says this page has nothing to explain or solve in words.",
+  failed_checks: "It didn’t pass our checks, so Chiku would ask for another page.",
 };
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
@@ -92,6 +93,60 @@ const Notes = ({ title, notes }: { title: string; notes: string[] }) =>
       ))}
     </details>
   );
+
+/** What the second model did. */
+const SecondReader = ({ found }: { found: Second }) =>
+  found?.length ? <Notes title="Found by the second reader, then fixed or left out" notes={found} /> : <p>{found ? "The second reader found no problems." : "The second reader couldn’t be asked, so only our own checks have run."}</p>;
+
+/** A problem to solve: only questions, and never an answer. */
+function Solve({ solve }: { solve: PageProblem }) {
+  return (
+    <>
+      <h2>{solve.title}</h2>
+      <p>The problem on the page: “{solve.text}”</p>
+      <p>Chiku starts: “{solve.lines.opening.show}”</p>
+      <ol>
+        {solve.steps.map((s, i) => (
+          <li key={s.id}>
+            <small>Step {i + 1}</small>
+            <p>{s.step}</p>
+            <dl>
+              <dt>In his notebook</dt>
+              <dd>{s.label.show}?</dd>
+              <dt>Hint</dt>
+              <dd>{s.hint.show}</dd>
+              <dt>If that isn’t enough</dt>
+              <dd>{s.smaller.show}</dd>
+              <dt>The easiest question</dt>
+              <dd>{s.smallest.show}</dd>
+              <dt>Counts as explained</dt>
+              <dd>{s.counts}</dd>
+              <dt>Doesn’t count</dt>
+              <dd>{s.not}</dd>
+            </dl>
+          </li>
+        ))}
+        <li>
+          <small>The same in every problem</small>
+          <p>Chiku never knows the answer</p>
+          <dl>
+            <dt>If they ask him for it</dt>
+            <dd>{solve.lines.askedForAnswer.show}</dd>
+            <dt>If they are still stuck</dt>
+            <dd>{solve.lines.stillStuck.show}</dd>
+            <dt>If they tell him their answer</dt>
+            <dd>{solve.lines.finalAnswer.show}</dd>
+            <dt>On the last page</dt>
+            <dd>{solve.lines.lastPage.show}</dd>
+          </dl>
+        </li>
+      </ol>
+      <SecondReader found={solve.second} />
+      <Notes title="Small things still there" notes={solve.letThrough} />
+      <Notes title="Sent back by our checks" notes={solve.retried} />
+    </>
+  );
+}
 
 export function PageTest() {
   const [book, setBook] = useState<Written>("en-IN");
@@ -185,6 +240,7 @@ export function PageTest() {
         )}
       </div>
 
+      {result && "solve" in result && <Solve solve={result.solve} />}
       {result && "made" in result && lesson && (
         <>
           <h2>{lesson.title}</h2>
@@ -222,6 +278,7 @@ export function PageTest() {
               </li>
             ))}
           </ol>
+          <SecondReader found={result.made.second} />
           <Notes title="Facts left out" notes={result.made.leftOut} />
           <Notes title="Small things still there" notes={result.made.letThrough} />
           <Notes title="Sent back by our checks" notes={result.made.retried} />
