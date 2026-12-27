@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { arrange, drawingProblem } from "./layouts.ts";
-import { EXAMPLE, lessonFrom, readIdea, type PageLesson } from "./pageLesson.ts";
+import { EXAMPLE, flat, lessonFrom, readIdea, type PageLesson } from "./pageLesson.ts";
 import { onPage, pageText } from "./pageTools.ts";
 import type { Ask } from "./sarvam.ts";
 
@@ -89,17 +89,67 @@ test("a fact that isn't on the page is sent back, and then refused", async () =>
 test("lines that break Chiku's rules are refused", async () => {
   const broken: [object, RegExp][] = [
     [{ hint: lines.hint }, /only question/],
-    [{ check: { show: "Yeh galat hai kya?", speak: "यह गलत है क्या?" } }, /wrong/],
-    [{ check: { show: "पौधा कहाँ है?", speak: "पौधा कहाँ है?" } }, /English letters/],
     [{ tell: same("speak") }, /"tell": it is empty/],
-    [{ easy: { show: `${"ek ".repeat(20)}kya?`, speak: "एक क्या?" } }, /at most 14 words/],
-    [{ sketch: [{ icon: "dragon", words: "", arrow: false, red: false }] }, /"sketch": it is empty/],
-    [{ sketch: Array(5).fill(lines.sketch[0]) }, /at most 4 pieces/],
   ];
   for (const [change, why] of broken) {
     const result = await lessonFrom(PAGE, "hi-IN", fake([plan], [{ ...good, ...change }]).ask, fine, soon());
     assert.ok("problem" in result && result.details.some((d) => why.test(d)), `${why}: ${JSON.stringify(result).slice(0, 300)}`);
   }
+});
+
+test("anything else that breaks a rule gets a simple line in its place", async () => {
+  const broken: [object, RegExp][] = [
+    [{ check: { show: "Yeh galat hai kya?", speak: "यह गलत है क्या?" } }, /wrong/],
+    [{ check: { show: "पौधा कहाँ है?", speak: "पौधा कहाँ है?" } }, /English letters/],
+    [{ easy: { show: `${"ek ".repeat(20)}kya?`, speak: "एक क्या?" } }, /at most 14 words/],
+    [{ sketch: [{ icon: "dragon", words: "", arrow: false, red: false }] }, /"sketch": it is empty/],
+    [{ sketch: Array(5).fill(lines.sketch[0]) }, /at most 4 pieces/],
+    [{ sketch: [lines.sketch[1]] }, /needs an icon or words/],
+    [{ sketch: [{ icon: "sun", words: "A very long label that never fits", arrow: false, red: true }] }, /too long|doesn't fit/],
+    [{ easy: same("speak"), answer: same(""), term_line: same("speak") }, /"answer": it is empty/],
+  ];
+  for (const [change, why] of broken) {
+    const result = await lessonFrom(PAGE, "hi-IN", fake([plan], [{ ...good, ...change }]).ask, fine, soon());
+    assert.ok("lesson" in result && result.lesson.ideas.length === 3 && result.letThrough.some((d) => why.test(d)), `${why}: ${JSON.stringify(result).slice(0, 300)}`);
+    assert.equal(drawingProblem(arrange(result.lesson)), null);
+    for (const i of result.lesson.ideas) {
+      for (const l of [i.label, i.hint, i.tell, i.check, i.easy, i.answer]) assert.ok(l.show && l.speak && !/galat|speak$/.test(l.show), JSON.stringify(i));
+      assert.notEqual(i.check.show, i.easy.show);
+    }
+  }
+});
+
+test("a blank to fill in is an answer too, even if the page is taught as an idea", async () => {
+  const BLANKS = "Rani draws one small line for every bird she sees. Every group of 5 gets a bar across it. Crows _______ Parrots _______";
+  const own = { ...plan, facts: plan.facts.map((f) => ({ ...f, quote: "Rani draws one small line for every bird she sees" })) };
+  const leak = { ...good, tell: { show: "Rani ne 13 crows dekhe.", speak: "रानी ने तेरह crows देखे।" } };
+  const result = await lessonFrom(BLANKS, "hi-IN", fake([{ kind: "question", has_problem: true }, own], [leak]).ask, fine, soon());
+  assert.ok("problem" in result && result.details.some((d) => d.includes("could be the answer")));
+});
+
+test("a flat answer is read the same way, and an empty form is asked for afresh", async () => {
+  const form = Object.fromEntries(Object.keys(flat(good, "hi-IN")).map((k) => [k, k === "sketch" ? [] : "speak"]));
+  const lengths: number[] = [];
+  const count = new Map<string, number>();
+  const ask: Ask = async (messages, { job }) => {
+    if (job!.startsWith("plan")) return JSON.stringify(plan);
+    lengths.push(messages.length);
+    const which = messages[1].content;
+    count.set(which, (count.get(which) ?? 0) + 1);
+    return JSON.stringify(count.get(which) === 1 ? form : flat(good, "hi-IN"));
+  };
+  const result = await lessonFrom(PAGE, "hi-IN", ask, fine, soon());
+  assert.ok("lesson" in result && result.letThrough.length === 0);
+  assert.equal(result.lesson.ideas[0].hint.speak, good.hint.speak);
+  assert.ok(lengths.every((n) => n === 2));
+});
+
+test("if writing it again goes wrong, the first one stays", async () => {
+  const two = { ...plan, facts: plan.facts.slice(0, 2) };
+  let written = 0;
+  const ask: Ask = async (_, { job }) => (job!.startsWith("plan") ? JSON.stringify(two) : JSON.stringify(++written <= 2 ? good : names));
+  const result = await lessonFrom(PAGE, "hi-IN", ask, reader([{ id: "f2", line: "hint", why: "It doesn't help." }]), soon());
+  assert.ok("lesson" in result && result.lesson.ideas.length === 2 && result.letThrough.some((l) => l.includes("doesn't help")));
 });
 
 test("a fact whose hint gives it away is left out", async () => {
@@ -129,9 +179,12 @@ const names = Object.fromEntries(Object.keys(lines).map((k) => [k, k === "sketch
 test("good lines from every try are put together", async () => {
   const two = { ...plan, facts: plan.facts.slice(0, 2) };
   let tries = 0;
+  const seen = new Map<string, number>();
   const ask: Ask = async (messages, { job }) => {
     if (job!.startsWith("plan")) return JSON.stringify(two);
-    const turn = (messages.length - 2) / 2;
+    const which = messages[1].content;
+    const turn = seen.get(which) ?? 0;
+    seen.set(which, turn + 1);
     tries = Math.max(tries, turn + 1);
     return JSON.stringify([english, names, { ...names, hint: good.hint, check: good.check, answer: good.answer }][turn]);
   };

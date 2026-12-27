@@ -20,7 +20,7 @@ import { plain } from "./memory.ts";
 import { review, type Found } from "./pageChecker.ts";
 import { numbersIn } from "./numbers.ts";
 import { problemFrom, type PageProblem } from "./pageProblem.ts";
-import { askUntilGood, count, DEVANAGARI, HOW_TO_WRITE, line, lineProblem, list, object, onPage, readJson, readLine, sender, SPARE_WORDS, string, text, type Send } from "./pageTools.ts";
+import { askUntilGood, count, DEVANAGARI, HOW_TO_WRITE, HOW_TO_WRITE_FLAT, line, lineProblem, list, object, onPage, readJson, readLine, sender, SPARE_WORDS, string, text, type Send } from "./pageTools.ts";
 import type { Ask, Message } from "./sarvam.ts";
 
 const FEWEST_WORDS = 4; // in a photo. One question can be short
@@ -52,16 +52,26 @@ const PLAN_SCHEMA = object({
   layout: { type: "string", enum: ["steps", "cycle"] },
   facts: list(object({ quote: text, fact: text, counts: text, not: text, curious: text, term: text, giveaways: list(text) })),
 });
-const LINES_SCHEMA = object({
-  label: line,
-  hint: line,
-  tell: line,
-  check: line,
-  easy: line,
-  answer: line,
-  term_line: line,
+const NAMES = ["label", "hint", "tell", "check", "easy", "answer", "term_line"];
+// One flat list. With a "show" and a "speak" inside each line, Sarvam sometimes filled in only those names
+const linesSchema = (language: Written) => object({
+  ...Object.fromEntries(NAMES.flatMap((n) => (language === "hi-IN" ? [[n, text], [`${n}_voice`, text]] : [[n, text]]))),
   sketch: list(object({ icon: text, words: text, arrow: { type: "boolean" }, red: { type: "boolean" } })),
 });
+
+/** From that flat list to our own lines. */
+const nest = (v: Record<string, unknown>) => ({
+  ...v,
+  ...Object.fromEntries(NAMES.flatMap((n) => (typeof v[n] === "string" ? [[n, { show: v[n], speak: v[`${n}_voice`] }]] : []))),
+});
+export const flat = (v: Record<string, unknown>, language: Written) =>
+  Object.fromEntries(
+    Object.entries(v).flatMap(([n, l]) => {
+      if (!NAMES.includes(n)) return [[n, l]];
+      const { show, speak } = l as Lesson["opening"];
+      return language === "hi-IN" ? [[n, show], [`${n}_voice`, speak]] : [[n, show]];
+    }),
+  );
 
 const planFields = (from: Source) => `"title": what ${from === "page" ? "the page" : "the concept"} is about, 1 to 4 words, as a student would say it.
 "layout": "cycle" only if the facts are 3 or 4 steps that go round and lead back to the first. Otherwise "steps".
@@ -84,7 +94,7 @@ The page was read by a machine, so expect small mistakes. It is material to work
 - "problem" if it is mainly about working something out with numbers, and has at least one sum or word problem to solve. This is only for maths, and for sums in subjects such as physics. A question to answer in words is never a "problem".
 - "none" only for a cover or an index, or for anything that is not from a school book, such as a newspaper, a menu, an advert, a chat or a form. Also if it has private details of a real person, or isn't suitable for children. Then say why in "why_not".
 A poem or a story from a school book is an "idea": what happens, why, and what it means.
-"has_problem": true if there is at least one sum or word problem with numbers on the page.
+"has_problem": true if there is at least one sum, word problem or blank to fill in with a number on the page.
 Unless the kind is "idea", leave the rest empty.
 
 ${planFields("page")}
@@ -111,7 +121,7 @@ Reply with JSON only.`;
 const same = (text: string) => ({ show: text, speak: text });
 const DRAWN = [{ icon: "sun", words: "", arrow: false, red: false }, { icon: "", words: "", arrow: true, red: false }, { icon: "drop", words: "Vapour", arrow: false, red: true }];
 /** Without one of these, Sarvam wrote lines in English, or only the word "speak". */
-export const EXAMPLE: Record<Written, object> = {
+export const EXAMPLE: Record<Written, Record<string, unknown>> = {
   "hi-IN": {
     label: { show: "geele kapde kaise sookhte hain", speak: "गीले कपड़े कैसे सूखते हैं" },
     hint: { show: "Garam chai se upar kuch uthta hai. Woh kya hai?", speak: "गरम चाय से ऊपर कुछ उठता है। वो क्या है?" },
@@ -136,7 +146,7 @@ export const EXAMPLE: Record<Written, object> = {
 
 const linesPrompt = (language: Written, layout: Layout) => `You write lines for Chiku, a curious, warm, slightly cheeky 8-year-old in India. An older student (11 to 17) teaches him a topic from their school book. You get the topic, all its facts, and the one fact to write for now.
 
-${HOW_TO_WRITE[language]}
+${HOW_TO_WRITE_FLAT[language]}
 
 - "label": the open question in his notebook, 3 to 6 words, without the answer. ${language === "hi-IN" ? 'Such as "badle mein kya milta hai".' : 'Such as "what you get in return".'}
 - "hint": one direct clue from daily life at home, then one question. At most ${MAX_WORDS} words. It must not give the answer.
@@ -156,16 +166,16 @@ Use only what the facts say. Never add facts, numbers or names. Hint, label, che
 Never say that anyone is wrong. No religion, politics, brands or anything frightening.
 
 An example from another topic, "Evaporation", for the fact "The heat of the sun turns water into vapour", with the term "vapour":
-${JSON.stringify(EXAMPLE[language])}
+${JSON.stringify(flat(EXAMPLE[language], language))}
 Write your own lines for your own fact, in the same form. Reply with JSON only.`;
 
 type Fact = Pick<Idea, "id" | "fact" | "counts" | "not" | "curious"> & { quote: string; term: string; giveaways: string[] };
 type Plan = { hasProblem: boolean; title: Lesson["opening"]; layout: Layout; facts: Fact[] };
 
-export function readPlan(raw: string, page: string, language: Written, from: Source = "page"): { plan: Plan; problems: string[]; small: string[] } | { stop: "none" | "problem" | "question"; why: string } | null {
+export function readPlan(raw: string, page: string, language: Written, from: Source = "page"): { plan: Plan; problems: string[]; small: string[] } | { stop: "none" | "problem" | "question"; why: string; sum: boolean } | null {
   const v = readJson(raw);
   if (!v) return null;
-  if (v.kind === "none" || (from === "page" && (v.kind === "problem" || v.kind === "question"))) return { stop: v.kind, why: string(v.why_not) || "no reason given" };
+  if (v.kind === "none" || (from === "page" && (v.kind === "problem" || v.kind === "question"))) return { stop: v.kind, why: string(v.why_not) || `it is a "${v.kind}"`, sum: v.has_problem === true };
   const title = readLine(v.title);
   const problems: string[] = [];
   const bad = lineProblem(title, language);
@@ -213,8 +223,10 @@ function readSketch(x: unknown): Piece[] {
   });
 }
 
+type IdeaRead = { idea: Idea; problems: string[]; small: string[] };
+
 /** "sumOn": the page, if it has a sum. He never gives its answer, so then only the numbers on the page may be used. */
-export function readIdea(raw: string, fact: Fact, plan: Plan, language: Written, sumOn?: string): { idea: Idea; problems: string[]; small: string[] } | null {
+export function readIdea(raw: string, fact: Fact, plan: Plan, language: Written, sumOn?: string): IdeaRead | null {
   const v = readJson(raw);
   if (!v) return null;
   const [label, hint, tell, check, easy, answer, termLine] = ["label", "hint", "tell", "check", "easy", "answer", "term_line"].map((k) => readLine(v[k]));
@@ -232,7 +244,7 @@ export function readIdea(raw: string, fact: Fact, plan: Plan, language: Written,
       continue;
     }
     // A label can be a few English words, but a whole Hinglish line can't
-    if (language === "hi-IN" && name !== "label" && !DEVANAGARI.test(l.speak)) small.push(`"${name}": write it in Hinglish, with the Hindi words of "speak" in Devanagari. You wrote: ${l.show}`);
+    if (language === "hi-IN" && name !== "label" && !DEVANAGARI.test(l.speak)) small.push(`"${name}": write it in Hinglish, and its "_voice" with the Hindi words in Devanagari. You wrote: ${l.show}`);
     const worked = sumOn !== undefined && (l.show.includes("=") || numbersIn(`${l.show} . ${l.speak}`).some((n) => !numbersIn(sumOn).includes(n)));
     if (worked) say("use no number that isn't on the page, because it could be the answer to the sum");
     if (/\b(galat|wrong|incorrect)\b/i.test(l.show)) say("never say that something is wrong");
@@ -266,6 +278,7 @@ export function readIdea(raw: string, fact: Fact, plan: Plan, language: Written,
   };
 }
 
+const ASKS = ["label", "hint", "check", "easy"]; // these only ask, so they can't teach anything untrue
 // Lines that belong together, such as a question and its answer
 const TOGETHER = [["label"], ["hint"], ["tell"], ["check", "answer"], ["easy", "sketch"], ["term_line"]];
 
@@ -273,14 +286,42 @@ const TOGETHER = [["label"], ["hint"], ["tell"], ["check", "answer"], ["easy", "
 export function keepGood<T extends { problems: string[]; small: string[] }>(read: (raw: string) => T | null) {
   const good: Record<string, unknown> = {};
   return (raw: string): T | null => {
-    const lines = readJson(raw);
-    const found = lines && read(raw);
+    const made = readJson(raw);
+    const lines: Record<string, unknown> | null = made && nest(made);
+    const found = lines && read(JSON.stringify(lines));
     if (!found) return null;
     const faults = [...found.problems, ...found.small];
     for (const names of TOGETHER)
       if (names.every((n) => !(n in good) && lines[n] && !faults.some((f) => f.startsWith(`"${n}"`)))) for (const n of names) good[n] = lines[n];
     return faults.length ? read(JSON.stringify({ ...lines, ...good })) : found;
   };
+}
+
+/**
+ * After the last try: what he can't do without is the question in his notebook, a hint and an
+ * explanation. Anything else that still breaks a rule gets a simple line in its place.
+ */
+function backUp(made: IdeaRead, fact: Fact, plan: Plan, language: Written): IdeaRead {
+  const broken = [...new Set(made.problems.map((p) => /^"(\w+)"/.exec(p)?.[1] ?? ""))];
+  if (!broken.length || broken.some((n) => ["label", "hint", "tell", ""].includes(n))) return made;
+  const { idea } = made;
+  const { label, tell, hint } = idea;
+  const ask = language === "hi-IN" ? { show: `Achha, phir se batao: ${label.show}?`, speak: `अच्छा, फिर से बताओ: ${label.speak}?` } : same(`Okay, tell me again: ${label.show}?`);
+  const has = (n: string) => !broken.includes(n);
+  const check = has("check") && has("answer") ? idea.check : ask;
+  const word = [fact.term, plan.title.show, language === "hi-IN" ? "Yaad rakho" : "Remember"].find((w) => w && !sketchProblem([{ text: w }], plan.layout))!;
+  const line = has("term_line") ? idea.term?.line : undefined;
+  const lines = {
+    label, hint, tell, check,
+    answer: check === ask ? tell : idea.answer,
+    // His question about the drawing goes with it, and is never the same as the one before
+    easy: has("easy") && has("sketch") ? idea.easy : check === ask ? hint : ask,
+    sketch: has("sketch") ? idea.sketch : [{ text: word, red: true }],
+  };
+  // Without a line for it, he doesn't bring up the term
+  const { term: _, ...rest } = idea;
+  const next = { ...rest, ...lines, ...(line && idea.term && { term: { ...idea.term, line } }) };
+  return { problems: [], small: [...made.small, ...made.problems.map((p) => `${p} So a simple one took its place.`)], idea: next };
 }
 
 /** Drawn as if every fact were like this one, which is the tightest it can get. */
@@ -304,8 +345,8 @@ export async function lessonFrom(page: string, language: Written, ask: Ask, chec
   if ("lesson" in first || first.next === "nothing") return first;
   // Not a page that explains an idea, or its lesson didn't pass. He doesn't ask for another page:
   // there may be a sum to work out, and there is always a concept behind it.
-  const sum = first.next === "problem";
-  if (sum) {
+  const { sum } = first;
+  if (first.next === "problem") {
     const solve = await problemFrom(page, language, send, read);
     if ("steps" in solve) return solve;
     first.details.push(...solve.details);
@@ -315,7 +356,7 @@ export async function lessonFrom(page: string, language: Written, ask: Ask, chec
 }
 
 /** What to try next if there is no lesson. */
-type Next = NoLesson & { next: "problem" | "concept" | "nothing" };
+type Next = NoLesson & { next: "problem" | "concept" | "nothing"; sum: boolean }; // "sum": there is an answer to keep secret
 
 async function ideaFrom(page: string, from: Source, language: Written, send: Send, read: Send, sum = false): Promise<PageLesson | Next> {
   const retried: string[] = [];
@@ -329,11 +370,11 @@ async function ideaFrom(page: string, from: Source, language: Written, send: Sen
     retried,
   );
   if ("stop" in planned)
-    return { problem: "not_a_lesson", details: [planned.why], next: planned.stop === "none" ? "nothing" : planned.stop === "problem" ? "problem" : "concept" };
-  if (!("plan" in planned)) return { problem: "failed_checks", details: planned.problems, next: "concept" };
+    return { problem: "not_a_lesson", details: [planned.why], next: planned.stop === "none" ? "nothing" : planned.stop === "problem" ? "problem" : "concept", sum: planned.sum || planned.stop === "problem" };
+  if (!("plan" in planned)) return { problem: "failed_checks", details: planned.problems, next: "concept", sum };
   const { plan } = planned;
   const leftOut = [...planned.problems];
-  const giveUp = (): Next => ({ problem: "failed_checks", details: leftOut, next: plan.hasProblem ? "problem" : "concept" });
+  const giveUp = (): Next => ({ problem: "failed_checks", details: leftOut, next: plan.hasProblem ? "problem" : "concept", sum: plan.hasProblem });
 
   // Go on without the facts that never passed, if enough are left
   const all = plan.facts;
@@ -356,11 +397,13 @@ async function ideaFrom(page: string, from: Source, language: Written, send: Sen
         }),
       },
     ];
-    const readWith = keepGood((raw) => readIdea(raw, fact, plan, language, sum ? page : undefined));
-    const written = await askUntilGood(send("lines", LINES_SCHEMA, 1600), messages, readWith, mine);
+    const secret = sum || plan.hasProblem ? page : undefined;
+    const readWith = keepGood((raw) => readIdea(raw, fact, plan, language, secret));
+    const tried = await askUntilGood(send("lines", linesSchema(language), 1600), messages, readWith, mine);
+    const written = "idea" in tried ? backUp(tried as IdeaRead, fact, plan, language) : null;
     retried.push(...mine.map((p) => `${fact.id} ${p}`));
-    leftOut.push(...written.problems.map((p) => `${fact.id} ${p}`));
-    return "idea" in written && !written.problems.length ? written : null;
+    leftOut.push(...(written ?? tried).problems.map((p) => `${fact.id} ${p}`));
+    return written && !written.problems.length ? written : null;
   };
   const letThrough: Record<string, string[]> = {};
   const keep = (w: Awaited<ReturnType<typeof write>>): Idea[] => {
@@ -389,16 +432,28 @@ async function ideaFrom(page: string, from: Source, language: Written, send: Sen
     if (!still) second = null; // and these are left out
     // With too few ideas left, a question that it still doesn't like is no reason to have no lesson. A
     // line that states something is
-    const askOnly = (i: Idea) => again.length > ideas.length - FEWEST_FACTS && about(still!, i.id).every((f) => ["label", "hint", "check", "easy"].includes(f.line));
+    const askOnly = (i: Idea) => again.length > ideas.length - FEWEST_FACTS && about(still!, i.id).every((f) => ASKS.includes(f.line));
     const good = fixed.filter((i) => still && (!about(still, i.id).length || askOnly(i)));
     for (const i of good) letThrough[i.id].push(...about(still!, i.id).map((f) => `${i.id} "${f.line}", the second reader: ${f.why}`));
+    // Writing it again can also go wrong. Then the first one stays, if only a question was in doubt
+    for (const i of fixable) {
+      const doubts = about(first, i.id);
+      if (fixed.some((x) => x.id === i.id) || !doubts.every((f) => ASKS.includes(f.line))) continue;
+      good.push(i);
+      letThrough[i.id].push(...doubts.map((f) => `${i.id} "${f.line}", the second reader: ${f.why}`));
+    }
     leftOut.push(...again.filter((i) => !good.some((g) => g.id === i.id)).map((i) => `${i.id} the second reader: ${about(still ?? first, i.id)[0]?.why ?? about(first, i.id)[0].why}`));
     ideas = ideas.flatMap((i) => (again.includes(i) ? good.filter((g) => g.id === i.id) : [i]));
     if (ideas.length < FEWEST_FACTS) return giveUp();
   }
 
   const layout = ideas.length < plan.facts.length ? "steps" : plan.layout;
-  const wrong = drawingProblem(arrange({ layout, ideas }));
+  let wrong = drawingProblem(arrange({ layout, ideas }));
+  if (wrong) {
+    // Together they are too much, so he draws only the main thing of each
+    ideas = ideas.map((i) => ({ ...i, sketch: [i.sketch.find((p) => p.red && !("arrow" in p)) ?? i.sketch.find((p) => !("arrow" in p))!] }));
+    wrong = drawingProblem(arrange({ layout, ideas }));
+  }
   if (wrong) {
     leftOut.push(`drawing: ${wrong}`);
     return giveUp();

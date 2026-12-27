@@ -55,6 +55,13 @@ export const readLine = (x: unknown): Line => {
   return { show, speak: real(l.speak) || show };
 };
 
+/** In one flat list, a line has its own name, and the words for the voice are in "<name>_voice". */
+export const HOW_TO_WRITE_FLAT: Record<Written, string> = {
+  "hi-IN": `Write simple spoken Hinglish, the way children talk at home in India: Hindi sentences in English letters, with English words mixed in. Never a whole sentence in English.
+Each line comes twice. The second one, with "_voice" at the end of its name, is the very same line with its Hindi words in Devanagari.`,
+  "en-IN": "Write simple spoken Indian English.",
+};
+
 /** A line can be a little too long. That is worth another try, but not worth losing the lesson. */
 export const SPARE_WORDS = 5;
 
@@ -83,7 +90,7 @@ export function onPage(quote: string, page: string): boolean {
 
 export function lineProblem(l: Line, language: Written): string | null {
   if (!l.show || !l.speak) return "it is empty";
-  if (DEVANAGARI.test(l.show)) return '"show" must use English letters only';
+  if (DEVANAGARI.test(l.show)) return "the words on the screen must use English letters only";
   if (language === "en-IN" && DEVANAGARI.test(l.speak)) return "it must be in English";
   return null;
 }
@@ -114,6 +121,8 @@ export async function askUntilGood<T extends Checked | { stop: string }>(
     if (!faults(checked) || !left) return best;
     const wrong = [...checked.problems, ...(checked.small ?? [])];
     retried.push(...wrong);
+    // An empty form is no use as an example, and copying it is what goes wrong next. So start fresh
+    if (wrong.filter((w) => w.includes("it is empty")).length >= 3) continue;
     messages = [
       ...messages,
       { role: "assistant", content: raw || "{}" },
