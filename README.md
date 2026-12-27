@@ -84,13 +84,13 @@ A lesson never places its drawing by hand. It picks a layout and says which icon
 
 ### Eleven languages, from one lesson file
 
-Hinglish and English are written by us. Marathi, Bengali, Gujarati, Punjabi, Tamil, Telugu, Kannada, Malayalam and Odia are translated live by Sarvam's Mayura, so every lesson opens in all of them without anyone writing it again.
+Hinglish and English are written by us. Marathi, Bengali, Gujarati, Punjabi, Tamil, Telugu, Kannada, Malayalam and Odia are translated by Sarvam's Mayura, so every lesson opens in all of them without anyone writing it again.
 
 <img src="docs/languages.png" alt="Chiku asks which language to talk in. Nine of the eleven choices have a New tag" width="240">
 
 1. **It switches at once.** We wrote the notebook cover, the subjects and the main buttons in every language ([`lib/covers.ts`](lib/covers.ts)). They are there the moment a language is tapped, and Chiku says "one minute" in it while the rest arrives. On the next visit the app opens in that language.
-2. **Translated once, then kept.** The first time someone picks a language, Mayura translates Chiku's English lines and the buttons. Each lesson follows on its own, so a new one never holds up the rest. A slow translation continues in the next request, before Vercel's 60 second limit. The answers are kept, so the next student shouldn't have to wait.
-   Finished lines can also be saved in [`translations`](translations), one file for each language. Saved lines are used first and cost nothing, and a speaker can correct them there. The files are still empty.
+2. **Translated once, then saved.** Mayura translated Chiku's English lines, the buttons and the three lessons, and the result is in [`translations`](translations), one file for each language. So a language opens without waiting, and costs nothing to translate. We corrected some lines there by hand, where the meaning was wrong.
+   A new or changed line isn't in those files yet, so Mayura translates it live and the answer is kept. Each lesson loads on its own, and a slow translation continues in the next request, before Vercel's 60 second limit.
 3. **Checked before anyone sees it.** Code in [`lib/translate.ts`](lib/translate.ts) looks for the wrong script, a line that is too long, or an English answer word in a hint. A line that fails twice stays in English.
 4. **School-book words stay in English**, such as "interest" and "evaporation", as in the notebook.
 5. **The student's answer is never translated.** Saaras writes it in their own script, and Sarvam-105B marks those words against the same key facts.
