@@ -525,7 +525,8 @@ span.sign {
   animation: draw 0.5s ease-out forwards;
 }
 
-.sketch text {
+.sketch text,
+.sketch .fill {
   opacity: 0;
   animation: appear 0.3s ease-out forwards;
 }
@@ -858,6 +859,7 @@ span.sign {
     animation: none;
   }
   .sketch .stroke,
+  .sketch .fill,
   .sketch text {
     animation-duration: 1ms;
   }

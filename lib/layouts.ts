@@ -8,7 +8,10 @@ export const PAGE = { w: 320, h: 268 };
 export type Part = { red?: boolean } & (
   | { icon: Icon; x: number; y: number; size: number }
   | { arrow: [fromX: number, fromY: number, toX: number, toY: number]; bend: number }
-  | { text: string; x: number; y: number; size?: number } // smaller if it wouldn't fit
+  | { text: string; x: number; y: number; size?: number; left?: boolean } // smaller if it wouldn't fit. "left": x is where it starts
+  | { cut: number; x: number; y: number; r: number } // a circle in equal parts
+  | { line: [fromX: number, fromY: number, toX: number, toY: number] }
+  | { slices: number; of: number; x: number; y: number; r: number } // some of its parts, coloured in
 );
 
 const GAP = 12;
@@ -33,6 +36,7 @@ const fitted = (text: string, room: number) => {
 /** The drawing for each idea, in the same order. */
 export function arrange({ layout, ideas }: Pick<Lesson, "layout" | "ideas">): Part[][] {
   const steps = ideas.map((i) => i.sketch);
+  if (layout === "parts") return partsOf(steps);
   return layout === "cycle" ? cycle(steps) : rows(steps);
 }
 
@@ -82,6 +86,7 @@ function row(step: Piece[], middle: number, fit: number): Part[] {
       const icon: Part = { icon: p.icon, x: at, y, size, red };
       return p.label ? [icon, { text: p.label, x: at, y: floor + 15, red, ...small }] : [icon];
     }
+    if (!("arrow" in p)) return []; // the rest is for "parts"
     const down = p.arrow ? y + ((heightOf(p) - UNDER) / 2) * size : y;
     const arrow: Part = { arrow: [at - w / 2, down, at + w / 2, down], bend: 0, red };
     return p.arrow ? [arrow, { icon: p.arrow, x: at, y: y - (UNDER / 2) * size, size, red }] : [arrow];
@@ -158,3 +163,65 @@ function link(step: Piece[], a: [number, number], from: Size, b: [number, number
   return [arrow, { icon: carried, x: middle[0] - uy * away, y: middle[1] + ux * away, size: 1, red: carrier.red }];
 }
 type Size = { w: number; h: number };
+
+// Where things go in "parts"
+const BIG = { x: 74, y: 64, r: 56 };
+const FRACTION = { x: 164, bar: 64, size: 2, top: 51, bottom: 93 };
+const BESIDE = { x: 186, room: PAGE.w - 186 - 4 }; // the words next to the fraction
+const SMALL = { y: 222, r: 34, gap: 14, letters: 1.3 };
+
+/** Words around a point, on two lines if one would make them small. */
+function words(text: string, x: number, y: number, room: number, from: "middle" | "left", red?: boolean): Part[] {
+  const split = text.split(" ");
+  let lines = [text];
+  if (wide(text) > room && split.length > 1) {
+    // The break that makes the longer line as short as it can be
+    const breaks = split.slice(1).map((_, i) => [split.slice(0, i + 1).join(" "), split.slice(i + 1).join(" ")]);
+    const longer = (pair: string[]) => Math.max(...pair.map(wide));
+    lines = breaks.reduce((best, pair) => (longer(pair) < longer(best) ? pair : best));
+  }
+  const size = Math.min(1, room / Math.max(...lines.map(wide)));
+  const small = size < 1 ? { size } : {};
+  return lines.map((line, i) => ({ text: line, x, y: y + i * 18, red, ...small, ...(from === "left" ? { left: true } : {}) }));
+}
+
+/** "parts": the first whole is the big one, and any others are compared under it. */
+function partsOf(steps: Piece[][]): Part[][] {
+  const wholes = steps.flat().filter((p) => "whole" in p);
+  const big = wholes[0];
+  if (!big) throw new Error("A drawing of parts needs a whole.");
+  let bar = false; // the line of the fraction comes with its first number
+  return steps.map((step) => {
+    const under = step.filter((p) => p !== big && ("whole" in p || "text" in p));
+    const above = step.flatMap((p): Part[] => {
+      if (p === big) return [{ cut: big.whole, ...BIG, red: big.red }, ...(big.label ? words(big.label, BIG.x, 140, 2 * (BIG.x - 4), "middle", big.red) : [])];
+      if ("take" in p) return [{ slices: p.take, of: big.whole, ...BIG, red: p.red }];
+      if (!("number" in p)) return [];
+      const line: Part[] = bar ? [] : [{ line: [FRACTION.x - 17, FRACTION.bar, FRACTION.x + 17, FRACTION.bar] }];
+      bar = true;
+      const y = FRACTION[p.at];
+      return [...line, { text: p.number, x: FRACTION.x, y, size: FRACTION.size, red: p.red }, ...(p.label ? words(p.label, BESIDE.x, y - 6, BESIDE.room, "left", p.red) : [])];
+    });
+    return [...above, ...compare(under)];
+  });
+}
+
+/** Small wholes side by side, with a sign such as ">" between them. */
+function compare(pieces: Piece[]): Part[] {
+  const width = (text = "") => wide(text) * SMALL.letters;
+  const widthOf = (p: Piece) => ("whole" in p ? 2 * SMALL.r + (p.label ? 8 + width(p.label) : 0) : "text" in p ? width(p.text) : 0);
+  let x = (PAGE.w - pieces.reduce((sum, p) => sum + widthOf(p), 0) - SMALL.gap * (pieces.length - 1)) / 2;
+  return pieces.flatMap((p): Part[] => {
+    const left = x;
+    x += widthOf(p) + SMALL.gap;
+    const y = SMALL.y + 8; // where the words stand
+    if ("text" in p) return [{ text: p.text, x: left + width(p.text) / 2, y, size: SMALL.letters, red: p.red }];
+    if (!("whole" in p)) return [];
+    const at = { x: left + SMALL.r, y: SMALL.y, r: SMALL.r };
+    return [
+      { cut: p.whole, ...at },
+      ...(p.taken ? [{ slices: p.taken, of: p.whole, ...at, red: p.red }] : []),
+      ...(p.label ? [{ text: p.label, x: left + 2 * SMALL.r + 8 + width(p.label) / 2, y, size: SMALL.letters, red: p.red }] : []),
+    ];
+  });
+}

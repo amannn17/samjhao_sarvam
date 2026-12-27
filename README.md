@@ -26,7 +26,7 @@ Samjhao is for students aged about 11 to 17, learning alone on a shared or low-c
 
 ## What works today
 
-Two lessons, fixed deposit and the water cycle, each a full spoken conversation in Hinglish, English or nine more Indian languages.
+Three lessons, fixed deposit, the water cycle and fractions, each a full spoken conversation in Hinglish, English or nine more Indian languages.
 
 **First, Chiku gets to know you**
 
@@ -74,12 +74,13 @@ Reciting his explanation does not earn a tick, but a short answer that shows the
 
 ### Drawings that arrange themselves
 
-A lesson never places its drawing by hand. It picks a layout and says which icons and words belong to each step, and [`lib/layouts.ts`](lib/layouts.ts) finds a place for everything. All lessons share the 25 icons in [`lib/icons.ts`](lib/icons.ts), so every drawing looks like Chiku's.
+A lesson never places its drawing by hand. It picks a layout and says which icons and words belong to each step, and [`lib/layouts.ts`](lib/layouts.ts) finds a place for everything. All lessons share the 26 icons in [`lib/icons.ts`](lib/icons.ts), so every drawing looks like Chiku's.
 
 | Layout | How it looks | Used by |
 |---|---|---|
 | `steps` | Up to four rows, from top to bottom | Fixed deposit |
 | `cycle` | Three or four steps that go round, back to the first | Water cycle |
+| `parts` | One big thing cut into equal parts, with its fraction beside it and smaller ones to compare | Fractions |
 
 ### Eleven languages, from one lesson file
 
@@ -125,12 +126,12 @@ Sarvam says Prism is [sure of itself less often in Indian languages](https://doc
 
 Code in [`lib/marking.ts`](lib/marking.ts) then has the last word:
 
-- **Repeating Chiku's question, or reciting his explanation, does not count.**
+- **Repeating Chiku's question, or reciting his explanation, does not count.** Picking the right number from his question does: "8 tukde hain, maine 1 khaya. Neeche kya likhun?"
 - **A wrong or half-right answer is a "not yet".** The student gets a hint instead.
 - **If the marking itself fails, no hint is used.** The student can send the same answer again.
 - Language, accent, grammar and missing terms are not part of any mark.
 
-The key facts and what counts for each are in the lesson's file. [`lessons/fixed-deposit.ts`](lessons/fixed-deposit.ts) was checked against [RBI](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12825) and [NCFE](https://ncfe.org.in/faqs/banking/). [`lessons/water-cycle.ts`](lessons/water-cycle.ts) was checked against [NCERT's Class 6 Science book, chapter 8](https://ncert.nic.in/textbook/pdf/fecu108.pdf). The key terms are the ones in NCERT books, except "penalty", which comes from the [Class 7 Financial Education Workbook](https://ncfe.org.in/wp-content/uploads/2023/12/Class_7th.pdf).
+The key facts and what counts for each are in the lesson's file. [`lessons/fixed-deposit.ts`](lessons/fixed-deposit.ts) was checked against [RBI](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12825) and [NCFE](https://ncfe.org.in/faqs/banking/). [`lessons/water-cycle.ts`](lessons/water-cycle.ts) was checked against [NCERT's Class 6 Science book, chapter 8](https://ncert.nic.in/textbook/pdf/fecu108.pdf). [`lessons/fractions.ts`](lessons/fractions.ts) was checked against [NCERT's Class 6 Maths book, chapter 7](https://ncert.nic.in/textbook/pdf/fegp107.pdf). The key terms are the ones in NCERT books, except "penalty", which comes from the [Class 7 Financial Education Workbook](https://ncfe.org.in/wp-content/uploads/2023/12/Class_7th.pdf).
 
 ### Is it fair? We tested it
 
@@ -177,7 +178,7 @@ The one miss in round 2 is in bold below: Prism said a firm no at 28%, though 10
 
 </details>
 
-This is a small test: 16 made-up answers and one person's marks. It says nothing yet about real students or noisy recordings.
+This is a small test: 16 made-up answers and one person's marks. None of them is about fractions, the newest lesson. It says nothing yet about real students or noisy recordings.
 
 ## Chiku's rules are checked, not only requested
 
@@ -212,7 +213,7 @@ cp .env.example .env.local   # then add your key to .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. Each lesson also has its own link, such as `/water-cycle`. The live words need Vercel's connection: use `npx vercel dev` to see them on your computer. With `npm run dev`, everything else works and your words appear after you finish.
+Open http://localhost:3000. Each lesson also has its own link, such as `/water-cycle` or `/fractions`. The live words need Vercel's connection: use `npx vercel dev` to see them on your computer. With `npm run dev`, everything else works and your words appear after you finish.
 
 Checks: `npm test`, `npm run typecheck` and `npm run build`.
 

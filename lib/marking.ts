@@ -140,6 +140,11 @@ function ownWords(text: string, before: Turn[]): string[] {
   const words = plain(text).split(" ").filter(Boolean);
   // Every word was in the line they are replying to, such as "Haan, bank zyada paise deta hai".
   const his = new Set(plain(before.findLast((t) => t.who === "chiku")?.text ?? "").split(" "));
+  // "Is it 8 or 1?" can only be answered with one of his numbers. Picking some of them, but
+  // not all, is their own choice, and the models judge whether it is the right one.
+  const number = (w: string) => /^\p{N}+$/u.test(w);
+  const picked = new Set(words.filter((w) => number(w) && his.has(w))).size;
+  if (picked) for (const w of [...his]) if (number(w) && picked < [...his].filter(number).length) his.delete(w);
   if (words.every((w) => his.has(w) || AGREE.has(w))) return [];
   // Five words in a row from his explanation is reciting. Shorter answers are bound to share its words.
   const RUN = 5;

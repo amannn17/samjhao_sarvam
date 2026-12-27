@@ -5,9 +5,10 @@ import { test } from "node:test";
 import { fixedDeposit as lesson } from "../lessons/fixed-deposit.ts";
 import type { Lesson } from "../lessons/types.ts";
 import { fixedDepositEnglish } from "../lessons/english.ts";
+import { fractions } from "../lessons/fractions.ts";
 import { waterCycle } from "../lessons/water-cycle.ts";
 import { LINES } from "./lines.ts";
-import { askMarker, markingPrompt } from "./marking.ts";
+import { askMarker, markingPrompt, quoteProblem } from "./marking.ts";
 import { helpLeft, newMemory, readMemory, type Memory } from "./memory.ts";
 import { MAX_LEFT_IN_ROW, nextStep, type Reply } from "./rules.ts";
 import type { Ask, Decide } from "./sarvam.ts";
@@ -250,6 +251,15 @@ test("one right word is enough", async () => {
   for (let i = 0; i < 2; i++) ({ memory } = await takeTurn(memory, { dontKnow: true }, waterCycle, { mark: never, write: never }));
   const { memory: after } = await takeTurn(memory, { said: "Bhaap" }, waterCycle, { mark: script(marking({ up: "Bhaap" })).ask, write: never });
   assert.equal(after.marks[0].status, "clear");
+});
+
+test("picking one of the numbers in his question is an answer, saying them all back is not", async () => {
+  const { check } = fractions.ideas[1]; // 8 pieces, 1 eaten
+  const chat = (said: string) => [{ who: "chiku" as const, text: check.show }, { who: "student" as const, text: said }];
+  assert.equal(quoteProblem("8", chat("8")), null);
+  assert.equal(quoteProblem("Neeche 8", chat("Neeche 8")), null);
+  assert.ok(quoteProblem("Chocolate ke 8 tukde, 1 khaya", chat("Chocolate ke 8 tukde, 1 khaya")));
+  assert.ok(quoteProblem("Neeche likhun", chat("Neeche likhun")));
 });
 
 test("the end names what is clear and what is still open", async () => {

@@ -27,6 +27,18 @@ function arrow([x1, y1, x2, y2]: [number, number, number, number], bend: number)
   return `M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2} M${head(0.5)} L${x2} ${y2} L${head(-0.5)}`;
 }
 
+/** A point on a circle, some way round it from the top, clockwise. */
+const round = (x: number, y: number, r: number, turn: number) =>
+  `${(x + r * Math.sin(turn * 2 * Math.PI)).toFixed(1)} ${(y - r * Math.cos(turn * 2 * Math.PI)).toFixed(1)}`;
+
+/** A circle, cut from its centre into equal parts. */
+const circle = (x: number, y: number, r: number, cut: number) =>
+  `M${x} ${y - r} a${r} ${r} 0 1 1 -.1 0 Z${cut > 1 ? Array.from({ length: cut }, (_, i) => ` M${x} ${y} L${round(x, y, r, i / cut)}`).join("") : ""}`;
+
+/** The first few of those parts, clockwise from the top. */
+const slices = (x: number, y: number, r: number, some: number, of: number) =>
+  Array.from({ length: some }, (_, i) => `M${x} ${y} L${round(x, y, r, i / of)} A${r} ${r} 0 0 1 ${round(x, y, r, (i + 1) / of)} Z`).join(" ");
+
 export function Sketch({ steps, upTo, only }: Drawing) {
   return (
     // His words are in the speech bubble, so screen readers can skip the picture
@@ -57,6 +69,9 @@ function Part({ part, delay }: { part: DrawnPart; delay: number }) {
     style,
   } as const;
   if ("arrow" in part) return <path d={arrow(part.arrow, part.bend)} {...line} />;
+  if ("line" in part) return <path d={`M${part.line[0]} ${part.line[1]} L${part.line[2]} ${part.line[3]}`} {...line} />;
+  if ("cut" in part) return <path d={circle(part.x, part.y, part.r, part.cut)} {...line} />;
+  if ("slices" in part) return <path className="fill" d={slices(part.x, part.y, part.r - 3, part.slices, part.of)} fill={colour} fillOpacity={0.28} style={style} />;
   if ("icon" in part)
     return (
       <path
@@ -67,7 +82,7 @@ function Part({ part, delay }: { part: DrawnPart; delay: number }) {
       />
     );
   return (
-    <text x={part.x} y={part.y} fill={colour} fontSize={17 * (part.size ?? 1)} textAnchor="middle" style={style}>
+    <text x={part.x} y={part.y} fill={colour} fontSize={17 * (part.size ?? 1)} textAnchor={part.left ? "start" : "middle"} style={style}>
       {part.text}
     </text>
   );

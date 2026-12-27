@@ -2,6 +2,7 @@
 // 26 December 2026 against NCERT's own PDFs:
 // - Class 7 Social Science, Exploring Society Part 2: https://ncert.nic.in/textbook/pdf/gees2ps.pdf
 // - Class 6 Science, Curiosity: https://ncert.nic.in/textbook/pdf/fecu1ps.pdf
+// - Class 6 Maths, Ganita Prakash: https://ncert.nic.in/textbook/pdf/fegp1ps.pdf (27 December)
 // A topic opens once it has a lesson. The others say that they are coming soon.
 import type { Icon } from "../lib/icons.ts";
 import type { Written } from "../lib/languages.ts";
@@ -53,6 +54,23 @@ export const SYLLABUS: { cls: number; subject: Subject; topics: Topic[] }[] = [
       },
       { chapter: "Exploring Magnets" },
       { chapter: "Temperature and its Measurement" },
+    ],
+  },
+  {
+    cls: 6,
+    subject: "Maths",
+    topics: [
+      {
+        chapter: "Fractions",
+        lesson: {
+          name: "fractions",
+          question: { "hi-IN": "Fraction kya hota hai?", "en-IN": "What's a fraction?" },
+          sticker: "roti",
+          heard: /\b(fra(c|k)(tion|shan)s?|bhinn?|roti|pizza|half|a+dh[aei])\b|फ्र[ैेॅ]क्शन|भिन्न|अपूर्णांक|रोटी|ভগ্নাংশ|ফ্র্যাকশন|અપૂર્ણાંક|ફ્રેક્શન|ਭਿੰਨ|ਫਰੈਕਸ਼ਨ|பின்ன|భిన్న|ಭಿನ್ನ|ഭിന്ന|ଭଗ୍ନାଂଶ/,
+        },
+      },
+      { chapter: "Lines and Angles" },
+      { chapter: "Symmetry" },
     ],
   },
 ];

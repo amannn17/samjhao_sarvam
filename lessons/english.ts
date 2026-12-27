@@ -1,11 +1,15 @@
 // The lessons in English. The key facts, what counts for each, and the icons come from the
 // Hinglish lesson, so that both languages are marked in the same way. Only the words are new.
 import { fixedDeposit } from "./fixed-deposit.ts";
+import { fractions } from "./fractions.ts";
 import type { Idea, Lesson, Line } from "./types.ts";
 import { waterCycle } from "./water-cycle.ts";
 
-/** In English, he says exactly what is on screen. */
-const say = (text: string): Line => ({ show: text, speak: text });
+// How he reads a fraction aloud
+const ALOUD: Record<string, string> = { "1/2": "one half", "1/4": "one fourth", "3/4": "three fourths", "5/6": "five sixths", "1/8": "one eighth" };
+
+/** In English, he says exactly what is on screen. Only fractions are written out for the voice. */
+const say = (text: string): Line => ({ show: text, speak: text.replace(/\d\/\d/g, (f) => ALOUD[f] ?? f) });
 
 type Words = {
   label: string;
@@ -32,7 +36,7 @@ function translate(lesson: Lesson, words: Record<string, Words>): Idea[] {
       easy: say(w.easy),
       answer: say(w.answer),
       sketch: idea.sketch.map((piece) =>
-        "text" in piece ? { ...piece, text: drawing.shift()! } : "icon" in piece && piece.label ? { ...piece, label: drawing.shift()! } : piece,
+        "text" in piece ? { ...piece, text: drawing.shift()! } : "label" in piece && piece.label ? { ...piece, label: drawing.shift()! } : piece,
       ),
     };
   });
@@ -136,5 +140,61 @@ export const waterCycleEnglish: Lesson = {
     ["drop", "drops", "droplets"],
     ["heavy"],
     ["river", "rivers", "sea", "ocean", "lake"],
+  ],
+};
+
+export const fractionsEnglish: Lesson = {
+  ...fractions,
+  language: "en-IN",
+  invite: "I want to understand fractions. Will you teach me?",
+  listenFor: ["fraction", "fractions", "roti", "pizza", "half", "Chiku"],
+  opening: say("What's a fraction? Tell me, please!"),
+  ideas: translate(fractions, {
+    equal: {
+      label: "what the pieces must be like",
+      term: "Each equal part like this is called a fractional unit.",
+      hint: "One roti for us two. You took the big piece. What will I say?",
+      tell: "Cut a roti into 4 equal parts. Each part is a fractional unit.",
+      check: "A pizza has one big piece, one small. Why isn't the small one half?",
+      easy: "In my drawing, what's the same about the four pieces?",
+      answer: "It's only half when both pieces are equal.",
+      drawing: ["4 equal parts"],
+    },
+    bottom: {
+      label: "what the bottom number tells you",
+      term: "The bottom number is called the denominator.",
+      hint: "In 3/4, there's a 4 below. When we cut the roti, why 4?",
+      tell: "The 4 below means the whole roti has 4 equal parts. That's the denominator.",
+      check: "A chocolate has 8 pieces. I ate 1. What goes below, and why?",
+      easy: "In my drawing, why did I write 4 at the bottom?",
+      answer: "8 goes at the bottom, because the whole chocolate has 8 equal pieces.",
+      drawing: ["parts in all"],
+    },
+    top: {
+      label: "what the top number tells you",
+      term: "The top number is called the numerator.",
+      hint: "You ate 3/4 roti, and left me one piece. Why 3 on top?",
+      tell: "The 3 on top means we took 3 parts. That's the numerator.",
+      check: "A pizza has 6 pieces. I ate 5. What goes on top, and why?",
+      easy: "How many red pieces are in my drawing, and where is that number written?",
+      answer: "5 goes on top, because I ate 5 pieces. So that's 5/6.",
+      drawing: ["taken"],
+    },
+    smaller: {
+      label: "what happens if you cut more pieces",
+      hint: "Share one roti between 2 people, then between 4. What happens to each share?",
+      tell: "More parts means each part is smaller. So 1/4 is smaller than 1/2.",
+      check: "My friend says 1/8 pizza is bigger than 1/4. What do you say?",
+      easy: "Which of the two small rotis has the bigger red piece, and why?",
+      answer: "1/8 is smaller. When you cut more pieces, each piece gets smaller.",
+      drawing: ["1/2", ">", "1/4"],
+    },
+  }),
+  giveaways: [
+    ["equal", "equally", "same size"],
+    ["denominator", "total", "in all"],
+    ["numerator"],
+    ["smaller", "less"],
+    ["fractional unit"],
   ],
 };

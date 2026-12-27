@@ -11,12 +11,18 @@ export type Piece = { red?: boolean } & (
   | { icon: Icon; label?: string }
   | { text: string }
   | { arrow: Icon | null } // and what travels along it, if anything
+  // Only in the "parts" layout:
+  | { whole: number; taken?: number; label?: string } // something round, such as a roti, cut into this many equal parts
+  | { take: number } // colours in this many parts of the big one
+  | { number: string; at: "top" | "bottom"; label?: string } // half of the fraction beside it
 );
 
 // How the drawing is arranged:
 // - "steps": up to four rows, from top to bottom.
 // - "cycle": three or four steps that go round. Each one gets an arrow to the next.
-export type Layout = "steps" | "cycle";
+// - "parts": one big thing cut into equal parts, with its fraction beside it. Smaller
+//   ones stand side by side under it, to compare.
+export type Layout = "steps" | "cycle" | "parts";
 
 /** The word for a fact in school books. The student doesn't need it to be right. */
 export type Term = {
