@@ -19,6 +19,7 @@ const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 type Made<T> = { value: T; complete: boolean };
 const kept = new Map<string, Promise<Made<unknown>>>();
+const partial = new Set<string>(); // what still has some English in it, because Sarvam couldn't be reached
 
 /** Make something once per server. If part of it failed, make it again next time. */
 async function once<T>(name: string, make: () => Promise<Made<T>>): Promise<T> {
@@ -27,7 +28,11 @@ async function once<T>(name: string, make: () => Promise<Made<T>>): Promise<T> {
     made = make();
     kept.set(name, made);
     const forget = () => kept.delete(name);
-    made.then(({ complete }) => complete || forget(), forget);
+    made.then(({ complete }) => {
+      if (complete) return void partial.delete(name);
+      partial.add(name);
+      forget();
+    }, forget);
   }
   return (await made).value;
 }
@@ -201,6 +206,7 @@ export type Screen = {
   home: Record<HomeLine | "safety", string>;
   questions: Record<string, string>; // the topics, by the name of their lesson
   talks: Record<string, Talk>;
+  complete: boolean; // false if some lines are still in English and are worth asking for again
 };
 
 export async function screenIn(language: Language): Promise<Screen> {
@@ -216,5 +222,6 @@ export async function screenIn(language: Language): Promise<Screen> {
     home: { ...(Object.fromEntries(Object.entries(home).map(([k, l]) => [k, l.show])) as Record<HomeLine, string>), safety: SAFETY[language].show },
     questions,
     talks: Object.fromEntries(names.map((name, i) => [name, talks[i]])),
+    complete: ![...partial].some((name) => name.startsWith(language)),
   };
 }

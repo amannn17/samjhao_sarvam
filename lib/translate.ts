@@ -86,7 +86,9 @@ export async function translateAll(sources: Source[], language: Translated, tran
             console.warn(`${language}, ${mode}: "${sources[i].text}" is ${problem}.`);
           }),
         (e) => {
-          complete = false;
+          // If Sarvam won't take these lines in this style, the other one may work
+          if ([400, 422].includes(e?.status) && mode === "classic-colloquial") failed.push(...which);
+          else complete = false;
           console.error("Translation failed:", e instanceof Error ? e.message : "");
         },
       );

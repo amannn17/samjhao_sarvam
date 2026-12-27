@@ -7,7 +7,7 @@ import type { Screen } from "./local.ts";
 export type Profile = { language?: Language; cls?: number; subject?: Subject };
 
 const KEY = "samjhao";
-const SCREEN = "samjhao-screen-1"; // raise the number when Screen changes
+const SCREEN = "samjhao-screen-2"; // raise the number when Screen changes
 
 export function readProfile(): Profile {
   try {

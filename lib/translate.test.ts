@@ -52,6 +52,8 @@ test("a line that fails gets a second try, then stays in English", async () => {
   assert.deepEqual((await translateAll([{ text: "Bye." }], "ta-IN", poor)).lines, ["Bye."]);
   const down = await translateAll([{ text: "Bye." }], "ta-IN", async () => Promise.reject(new Error("busy")));
   assert.deepEqual(down, { lines: ["Bye."], complete: false }, "so that it is tried again later");
+  const picky: Translate = async (_, __, mode) => (mode === "modern-colloquial" ? "வணக்கம்." : Promise.reject(Object.assign(new Error("no"), { status: 400 })));
+  assert.deepEqual(await translateAll([{ text: "Bye." }], "ta-IN", picky), { lines: ["வணக்கம்."], complete: true }, "a style that is refused");
 });
 
 test("a whole chat in a translated lesson", async () => {

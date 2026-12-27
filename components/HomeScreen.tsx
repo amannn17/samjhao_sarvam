@@ -126,13 +126,18 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   const showProblem = (code: string) => setTip(problem(now().words, code));
 
   /** Get the app in a language that we don't write ourselves. Resolves with the problem, if there is one. */
-  function load(id: Language): Promise<string | null> {
+  function load(id: Language, more = 3): Promise<string | null> {
     let loading = coming.current.get(id);
     if (!loading) {
       loading = post<Screen>(`/api/screen?lang=${id}`, {}, new AbortController().signal).then(
         (screen) => {
-          screens.current[id] ??= screen;
-          saveScreen(id, screen);
+          screens.current[id] = screen;
+          if (screen.complete) saveScreen(id, screen);
+          else {
+            // Some lines are still in English. Ask again soon, a few times
+            coming.current.delete(id);
+            if (more > 0) setTimeout(() => load(id, more - 1), 6000);
+          }
           return null;
         },
         (e: Error) => {

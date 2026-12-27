@@ -168,10 +168,37 @@ export const decide: Decide = async (state, questions) => {
  */
 export const translate: Translate = async (input, language, mode) => {
   const body = { input, source_language_code: "en-IN", target_language_code: language, model: "mayura:v1", mode, speaker_gender: "Male" };
-  const data = await (await request("/translate", body, 15_000, true)).json();
+  const data = await inTurn(async () => (await request("/translate", body, 15_000, true)).json());
   if (typeof data?.translated_text !== "string") throw new SarvamError("failed", "/translate: no text");
   return data.translated_text;
 };
+
+// A new language needs about ten translations, and Sarvam turns some away if they all come at
+// once. So only two go at a time, and one that is turned away waits a little and tries again.
+const AT_ONCE = 2;
+const WAITS_MS = [1000, 2000, 3000, 5000];
+let going = 0;
+const queue: (() => void)[] = [];
+
+async function inTurn<T>(send: () => Promise<T>): Promise<T> {
+  if (going >= AT_ONCE) await new Promise<void>((next) => queue.push(next));
+  else going++;
+  try {
+    for (let i = 0; ; i++) {
+      try {
+        return await send();
+      } catch (e) {
+        const passing = e instanceof SarvamError && (e.status === 429 || e.status >= 500);
+        if (!passing || i === WAITS_MS.length) throw e;
+        await new Promise((done) => setTimeout(done, WAITS_MS[i]));
+      }
+    }
+  } finally {
+    const next = queue.shift();
+    if (next) next(); // it takes this place
+    else going--;
+  }
+}
 
 // Languages that don't take the chosen voice, so that it isn't tried again for every line.
 const usualVoice = new Set<Language>();
