@@ -1,12 +1,8 @@
 import { HomeScreen } from "@/components/HomeScreen";
-import { forTalk } from "@/components/LessonPage";
-import type { TalkProps } from "@/components/TalkScreen";
-import { lessons } from "@/lessons";
-import { LANGUAGES, type Language } from "@/lib/languages";
+import { screenIn } from "@/lib/local";
 
-export default function Page() {
-  const talks = Object.fromEntries(
-    LANGUAGES.map(({ id }) => [id, Object.fromEntries(Object.keys(lessons[id]).map((name) => [name, forTalk(name, id)]))]),
-  ) as Record<Language, Record<string, TalkProps>>;
-  return <HomeScreen talks={talks} />;
+/** Hinglish and English come with the page. The browser asks for any other language when it is chosen. */
+export default async function Page() {
+  const [hinglish, english] = await Promise.all([screenIn("hi-IN"), screenIn("en-IN")]);
+  return <HomeScreen written={{ "hi-IN": hinglish, "en-IN": english }} />;
 }

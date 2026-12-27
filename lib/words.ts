@@ -1,12 +1,12 @@
 // The words on the screen: buttons, tips and problems. What Chiku says aloud is
 // in lib/lines.ts, lib/homeLines.ts and the lessons.
-import type { Language } from "./languages.ts";
+import type { Written } from "./languages.ts";
 
 const hinglish = {
   // The home screen
   volume: "Chiku awaaz se baat karega. Volume badha lo!",
   fields: { language: "Bhasha", cls: "Class", subject: "Subject", topic: "Topic" },
-  change: (field: string) => `${field} badlo`,
+  change: "Badlo",
   sayOrPick: "Bolo, ya yahan se chuno.",
   sayTopic: "Topic bolo, ya copy mein tap karo.",
   justSay: "Bolo, main sun raha hoon.",
@@ -74,7 +74,7 @@ export type Words = typeof hinglish;
 const english: Words = {
   volume: "Chiku talks out loud. Turn up the volume!",
   fields: { language: "Language", cls: "Class", subject: "Subject", topic: "Topic" },
-  change: (field) => `Change ${field.toLowerCase()}`,
+  change: "Change",
   sayOrPick: "Say it, or pick one here.",
   sayTopic: "Say a topic, or tap one in the notebook.",
   justSay: "Go on, I'm listening.",
@@ -134,7 +134,7 @@ const english: Words = {
   },
 };
 
-export const WORDS: Record<Language, Words> = { "hi-IN": hinglish, "en-IN": english };
+export const WORDS: Record<Written, Words> = { "hi-IN": hinglish, "en-IN": english };
 
 /** Advice for a problem, whatever its name. */
 export const problem = (words: Words, code: string) =>

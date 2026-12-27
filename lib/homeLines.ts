@@ -1,6 +1,6 @@
 // What Chiku says on the home screen. "show" is on screen, "speak" is read aloud.
 import type { Line } from "../lessons/types.ts";
-import type { Language } from "./languages.ts";
+import type { Written } from "./languages.ts";
 
 export type HomeLine =
   | "hello"
@@ -19,7 +19,7 @@ export type HomeLine =
 
 const say = (text: string): Line => ({ show: text, speak: text });
 
-export const HOME_LINES: Record<Language, Record<HomeLine, Line>> = {
+export const HOME_LINES: Record<Written, Record<HomeLine, Line>> = {
   "hi-IN": {
     hello: { show: "Hello! Kaise ho?", speak: "Hello! कैसे हो?" },
     back: { show: "Arre, phir aa gaye! Aaj kya samjhaoge?", speak: "अरे, फिर आ गए! आज क्या समझाओगे?" },

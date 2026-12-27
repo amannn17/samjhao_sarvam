@@ -16,6 +16,7 @@ const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 type Props = {
   words: Words;
+  liveLang: string; // of the words that appear while they speak
   topic: string;
   labels: Record<string, string>; // the open question for each fact
   terms: Record<string, string | undefined>; // the word for it in school books
@@ -59,7 +60,7 @@ export function Notebook(props: Props) {
 
 const isClear = (m: Mark) => m.status === "clear";
 
-function Page({ words, topic, labels, terms, notes, started, ended, pencil, drawing, flipping, back }: Props & { flipping?: boolean; back?: boolean }) {
+function Page({ words, liveLang, topic, labels, terms, notes, started, ended, pencil, drawing, flipping, back }: Props & { flipping?: boolean; back?: boolean }) {
   const list = useRef<HTMLUListElement | null>(null);
   const clear = notes.marks.filter(isClear);
   // What was already clear is on an earlier page
@@ -113,7 +114,7 @@ function Page({ words, topic, labels, terms, notes, started, ended, pencil, draw
           {rows}
           {pencil?.text && !ended && (
             // Screen readers wait for the finished text
-            <li className="pencil" lang={pencil.live ? "hi" : undefined} aria-hidden={pencil.live}>
+            <li className="pencil" lang={pencil.live ? liveLang : undefined} aria-hidden={pencil.live}>
               {pencil.text}
             </li>
           )}

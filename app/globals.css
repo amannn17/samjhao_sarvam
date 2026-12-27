@@ -26,10 +26,13 @@
 }
 
 body {
+  --scripts:
+    var(--font-bengali), var(--font-gujarati), var(--font-gurmukhi), var(--font-tamil), var(--font-telugu), var(--font-kannada),
+    var(--font-malayalam), var(--font-odia);
   margin: 0;
   background: var(--yellow);
   color: var(--navy);
-  font-family: var(--font-ui), system-ui, sans-serif;
+  font-family: var(--font-ui), var(--scripts), system-ui, sans-serif;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -172,6 +175,13 @@ h1 {
   font-size: 15px;
 }
 
+.bubble.longer {
+  z-index: 1;
+  width: calc(100% - var(--stage) * 0.95 + 30px);
+  max-width: 215px;
+  font-size: 13.5px;
+}
+
 /* The notebook reaches the bottom of the screen. The mic sits on the page. */
 .book {
   position: relative;
@@ -195,7 +205,7 @@ h1 {
   flex-direction: column;
   background: repeating-linear-gradient(var(--rule) 0 1px, transparent 1px var(--row)) 0 var(--top) no-repeat #fff;
   color: #1b2350;
-  font-family: var(--font-hand), cursive;
+  font-family: var(--font-hand), var(--scripts), cursive;
 }
 
 .page::before {
@@ -334,7 +344,7 @@ span.sign {
   min-height: 0;
   max-height: 320px;
   margin: 4px 4px 0 52px;
-  font-family: var(--font-hand), cursive;
+  font-family: var(--font-hand), var(--scripts), cursive;
 }
 
 .sketch .stroke {
@@ -455,6 +465,7 @@ span.sign {
   gap: 4px;
   line-height: 1.25;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .side {
@@ -689,7 +700,9 @@ span.sign {
 
 .sticker dt {
   flex: none;
-  width: 80px;
+  min-width: 80px;
+  max-width: 112px;
+  overflow-wrap: anywhere;
   font-size: 16px;
   font-weight: 600;
 }
@@ -705,8 +718,10 @@ span.sign {
 
 .sticker .words {
   padding: 4px 0;
-  font: 700 21px/1.15 var(--font-hand), cursive;
+  font: 700 21px/1.15 var(--font-hand), var(--scripts), cursive;
   color: #1c3fb0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .sticker dd button {
@@ -801,7 +816,7 @@ span.sign {
 }
 
 .topics b {
-  font: 700 18px/1.25 var(--font-hand), cursive;
+  font: 700 18px/1.25 var(--font-hand), var(--scripts), cursive;
 }
 
 .topics span {
@@ -877,9 +892,46 @@ span.sign {
   padding: 0;
 }
 
+/* Hinglish takes two places, so the rows come out even */
+.choices.language {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 6px;
+}
+
+.choices.language button {
+  position: relative;
+  height: 44px;
+  padding: 0 4px;
+}
+
+.choices.language button:first-child {
+  grid-column: span 2;
+}
+
+/* On languages that Sarvam translates, and that no speaker has checked yet */
+.choices small {
+  position: absolute;
+  top: -10px;
+  right: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--yellow);
+  color: var(--navy);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 .choices button[aria-pressed="true"] {
   background: var(--blue);
   color: #fff;
+}
+
+/* There are many languages, so the rows he hasn't come to yet wait until one is chosen */
+@media (max-width: 899px) {
+  .at-language .sticker dl > div:not(:first-child) {
+    display: none;
+  }
 }
 
 /* Short phones: a smaller Chiku and cover, so that the mic stays on screen */

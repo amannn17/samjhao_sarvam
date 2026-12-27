@@ -1,9 +1,9 @@
 import { after } from "next/server";
 import { languageOf, lessons } from "@/lessons";
-import { HOME_LINES, type HomeLine } from "@/lib/homeLines";
 import { errorResponse, fromOurPage } from "@/lib/http";
 import { SAFETY } from "@/lib/chiku";
 import { join } from "@/lib/lines";
+import { homeIn, lessonIn } from "@/lib/local";
 import { newMemory } from "@/lib/memory";
 import { upNext } from "@/lib/turn";
 import { keepVoice } from "@/lib/voice";
@@ -16,13 +16,14 @@ export async function POST(req: Request) {
   const language = languageOf(req);
   const params = new URL(req.url).searchParams;
   const [name, topic] = [params.get("line") ?? "", params.get("lesson") ?? ""];
-  const lesson = Object.hasOwn(lessons[language], topic) ? lessons[language][topic] : null;
+  const home = await homeIn(language);
 
   let line;
   if (name === "safety") line = SAFETY[language];
-  else if (Object.hasOwn(HOME_LINES[language], name)) line = HOME_LINES[language][name as HomeLine];
+  else if (Object.hasOwn(home, name)) line = home[name as keyof typeof home];
   else return Response.json({ error: "bad_request" }, { status: 400 });
-  if (name === "yes" && lesson) {
+  if (name === "yes" && Object.hasOwn(lessons["en-IN"], topic)) {
+    const lesson = await lessonIn(language, topic);
     line = join(line, lesson.opening);
     // While they answer, get the voice ready for the first hint
     after(() => Promise.allSettled(upNext(newMemory(lesson), lesson).map((l) => keepVoice(l.speak, language))));

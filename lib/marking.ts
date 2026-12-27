@@ -5,6 +5,7 @@
 // same moment. It finds the student's own words for the notebook, and decides
 // whenever Prism is unsure, fails or isn't used for the language.
 import type { Lesson } from "../lessons/types.ts";
+import { IN_ENGLISH, isWritten } from "./languages.ts";
 import { plain, type Memory, type Turn } from "./memory.ts";
 import type { Reply } from "./rules.ts";
 import type { Ask, Decide, Message, Question } from "./sarvam.ts";
@@ -113,7 +114,7 @@ export function markingSchema(facts: Fact[]) {
 
 export function markingPrompt(lesson: Lesson, facts: Fact[]): string {
   return `You check what a student (11 to 17, in India) has explained about: ${lesson.title}.
-They are teaching a child called Chiku, aloud, in Hindi, English or a mix.
+They are teaching a child called Chiku, aloud, in ${isWritten(lesson.language) ? "Hindi, English or a mix" : `${IN_ENGLISH[lesson.language]}, often mixed with English`}.
 
 For each fact, first find the student's words that come closest to it. Then decide: have they got this idea across, anywhere in the conversation?
 ${facts.map((f) => `- "${f.id}": ${f.fact}\n  yes: ${f.counts}\n  no: ${f.not}`).join("\n")}
@@ -150,7 +151,12 @@ function ownWords(text: string, before: Turn[]): string[] {
   const own = words.filter((_, i) => !recited.has(i));
   return recited.size && own.length < 3 ? [] : own;
 }
-const AGREE = new Set("haan han ha yes ji sahi theek hai bilkul achha yeah right correct true ok okay exactly".split(" "));
+const AGREE = new Set(
+  plain(
+    `haan han ha yes ji sahi theek hai bilkul achha yeah right correct true ok okay exactly
+हो होय बरोबर হ্যাঁ ঠিক હા બરાબર ਹਾਂ ਠੀਕ ਜੀ ஆமா ஆமாம் சரி అవును సరే ಹೌದು ಸರಿ അതെ ശരി ହଁ ଠିକ୍`,
+  ).split(" "),
+);
 
 /** Return what is wrong with a quote, or null if the student really said it themselves. */
 export function quoteProblem(quote: string, turns: Turn[]): string | null {

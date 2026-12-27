@@ -2,7 +2,8 @@
 // never reaches the browser.
 import WebSocket from "ws";
 import { VOICES } from "./chiku.ts";
-import type { Language } from "./languages.ts";
+import { isWritten, type Language } from "./languages.ts";
+import type { Translate } from "./translate.ts";
 
 const BASE = "https://api.sarvam.ai";
 
@@ -18,7 +19,7 @@ export class SarvamError extends Error {
   }
 }
 
-async function request(path: string, body: FormData | object, timeoutMs: number): Promise<Response> {
+async function request(path: string, body: FormData | object, timeoutMs: number, keep = false): Promise<Response> {
   const key = process.env.SARVAM_API_KEY?.trim();
   if (!key) throw new SarvamError("no_key", "SARVAM_API_KEY is not set");
 
@@ -33,7 +34,7 @@ async function request(path: string, body: FormData | object, timeoutMs: number)
       },
       body: isForm ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
-      cache: "no-store",
+      cache: keep ? "force-cache" : "no-store", // "keep" saves the answer on Vercel, for every server
     });
   } catch (e) {
     throw new SarvamError("failed", `${path}: ${e instanceof Error ? e.message : "network error"}`);
@@ -54,12 +55,18 @@ async function request(path: string, body: FormData | object, timeoutMs: number)
 
 const call = async (path: string, body: FormData | object, timeoutMs: number) => (await request(path, body, timeoutMs)).json();
 
-/** Saaras: speech to text. "translit" writes Hindi in English letters, like the rest of the app. */
+/**
+ * How Saaras writes what it hears. "translit" puts Hindi in English letters, like the rest of
+ * the app. Other languages keep their own script, with English words in English letters.
+ */
+const writing = (language: Language) => (isWritten(language) ? "translit" : "codemix");
+
+/** Saaras: speech to text. */
 export async function transcribe(audio: Blob, language: Language, listenFor: string[]): Promise<string> {
   const form = new FormData();
   form.append("file", audio, audio.type.includes("wav") ? "speech.wav" : "speech");
   form.append("model", "saaras:v4");
-  form.append("mode", "translit");
+  form.append("mode", writing(language));
   form.append("language_code", language);
   form.append("keyterms", JSON.stringify(listenFor));
   const data = await call("/speech-to-text", form, 20_000);
@@ -77,7 +84,7 @@ export function openLiveListening(language: Language, listenFor: string[]): WebS
   const settings = new URLSearchParams({
     model: "saaras:v4",
     language_code: language,
-    mode: "translit",
+    mode: writing(language),
     stream_type: "balanced", // "fast" is quicker but gets more words wrong
     keyterms: JSON.stringify(listenFor),
     endpointing: "manual",
@@ -155,6 +162,21 @@ export const decide: Decide = async (state, questions) => {
   return data?.answers ?? {};
 };
 
+/**
+ * Mayura: translates Chiku's English lines. The same request is only paid for once, because
+ * Vercel keeps the answer. https://docs.sarvam.ai/api-reference/text/translate-text
+ */
+export const translate: Translate = async (input, language, mode) => {
+  const body = { input, source_language_code: "en-IN", target_language_code: language, model: "mayura:v1", mode, speaker_gender: "Male" };
+  const data = await (await request("/translate", body, 15_000, true)).json();
+  if (typeof data?.translated_text !== "string") throw new SarvamError("failed", "/translate: no text");
+  return data.translated_text;
+};
+
+// Languages that don't take the chosen voice, so that it isn't tried again for every line.
+const usualVoice = new Set<Language>();
+const voiceOf = (language: Language) => (usualVoice.has(language) ? {} : VOICES[language]);
+
 const voiceRequest = (text: string, language: Language) => ({
   text,
   language_code: language,
@@ -167,12 +189,13 @@ export async function speak(text: string, language: Language): Promise<string | 
   const base = voiceRequest(text, language);
   let data;
   try {
-    data = await call("/text-to-speech", { ...base, ...VOICES[language] }, 12_000);
+    data = await call("/text-to-speech", { ...base, ...voiceOf(language) }, 12_000);
   } catch (e) {
     // A mistyped or retired voice should not leave Chiku silent.
     if (!(e instanceof SarvamError) || ![400, 422].includes(e.status)) throw e;
     console.error("Chosen voice was refused, using Sarvam's default voice.", e.message);
     data = await call("/text-to-speech", base, 12_000);
+    usualVoice.add(language);
   }
   return typeof data?.audios?.[0] === "string" ? data.audios[0] : null;
 }
@@ -182,7 +205,7 @@ export async function speak(text: string, language: Language): Promise<string | 
  * https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/streaming-api/http-stream
  */
 export async function* speakLive(text: string, language: Language): AsyncGenerator<Uint8Array> {
-  const res = await request("/text-to-speech/stream", { ...voiceRequest(text, language), ...VOICES[language] }, 15_000);
+  const res = await request("/text-to-speech/stream", { ...voiceRequest(text, language), ...voiceOf(language) }, 15_000);
   if (!res.body) throw new SarvamError("failed", "/text-to-speech/stream: no sound");
   yield* res.body as unknown as AsyncIterable<Uint8Array>;
 }

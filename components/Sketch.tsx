@@ -67,7 +67,7 @@ function Part({ part, delay }: { part: DrawnPart; delay: number }) {
       />
     );
   return (
-    <text x={part.x} y={part.y} fill={colour} fontSize="17" textAnchor="middle" style={style}>
+    <text x={part.x} y={part.y} fill={colour} fontSize={17 * (part.size ?? 1)} textAnchor="middle" style={style}>
       {part.text}
     </text>
   );

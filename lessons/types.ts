@@ -1,5 +1,6 @@
 import type { Icon } from "../lib/icons.ts";
 import type { Language } from "../lib/languages.ts";
+import type { Lines } from "../lib/lines.ts";
 
 // "show" is what appears on screen. "speak" is what the voice reads.
 export type Line = { show: string; speak: string };
@@ -51,6 +52,7 @@ export type Idea = {
 export type Lesson = {
   title: string;
   language: Language;
+  lines?: Lines; // what he says in every lesson, if this one is translated
   invite: string;
   avoid: string;
   listenFor: string[]; // helps Saaras hear the lesson's special words

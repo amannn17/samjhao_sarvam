@@ -1,11 +1,16 @@
 // What Chiku says in every lesson. Anything about the topic itself is in the
 // lesson file.
 import type { Lesson, Line } from "../lessons/types.ts";
-import type { Language } from "./languages.ts";
+import type { Written } from "./languages.ts";
 import type { Memory } from "./memory.ts";
 import { openFact } from "./rules.ts";
 
-type Lines = Record<"firstStuck" | "stuck" | "tried" | "more" | "explain" | "again" | "tell" | "retry", Line> & { steer: Line[] };
+export type Lines = Record<"firstStuck" | "stuck" | "tried" | "more" | "explain" | "again" | "tell" | "retry", Line> & {
+  steer: Line[];
+  // Only in translated languages: whole sentences for the ending, and what he says before a school-book word
+  close?: Record<"all" | "none" | "some" | "once" | "later", string>;
+  term?: string;
+};
 
 const hinglish: Lines = {
   // Before the hint
@@ -46,7 +51,10 @@ const english: Lines = {
   retry: say("Okay, let's look again!"),
 };
 
-export const LINES: Record<Language, Lines> = { "hi-IN": hinglish, "en-IN": english };
+export const LINES: Record<Written, Lines> = { "hi-IN": hinglish, "en-IN": english };
+
+/** A translated lesson brings its own lines. */
+export const linesOf = (lesson: Lesson): Lines => lesson.lines ?? LINES[lesson.language as Written];
 
 export const join = (...parts: Line[]): Line => ({
   show: parts.map((p) => p.show).join(" "),
@@ -66,6 +74,13 @@ const COUNT = [
 export function closing(memory: Memory, lesson: Lesson, tired: boolean): Line {
   if (lesson.language === "en-IN") return say(closingEnglish(memory, lesson, tired));
   const open = openFact(memory);
+  const { close } = linesOf(lesson);
+  if (close) {
+    if (!open) return say(close.all);
+    const left = `${upper(lesson.ideas.find((i) => i.id === open.id)!.label.show.replace(/[?.।]+$/u, ""))}?`;
+    if (memory.marks.every((m) => m.status !== "clear")) return say(`${close.none} ${left}`);
+    return say(`${close.some} ${left} ${tired ? close.later : close.once}`);
+  }
   if (!open)
     return {
       show: "Ab mujhe sab samajh aa gaya! Kitna achha samjhaya tumne. Main sabko bataunga!",

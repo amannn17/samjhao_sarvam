@@ -8,16 +8,27 @@ export const PAGE = { w: 320, h: 268 };
 export type Part = { red?: boolean } & (
   | { icon: Icon; x: number; y: number; size: number }
   | { arrow: [fromX: number, fromY: number, toX: number, toY: number]; bend: number }
-  | { text: string; x: number; y: number }
+  | { text: string; x: number; y: number; size?: number } // smaller if it wouldn't fit
 );
 
 const GAP = 12;
 const LETTER = 8.4; // about how wide a letter is in his handwriting
+const WIDE_LETTER = 11.5;
+const WIDEST_LETTER = 16.5; // in the southern scripts
 const LINE = 20; // the height of a line of words
 const ARROW = 58;
 const UNDER = 14; // room for an arrow under the thing it carries
 
-const wide = (text: string) => text.length * LETTER;
+const SOUTHERN = /[\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}]/u;
+// Letters in other scripts are wider. Signs above or below a letter take no room.
+const wide = (text: string) =>
+  [...text].reduce((sum, c) => sum + (/\p{Mn}/u.test(c) ? 0 : /[\p{L}\p{Mc}]/u.test(c) && !/\p{Script=Latin}/u.test(c) ? (SOUTHERN.test(c) ? WIDEST_LETTER : WIDE_LETTER) : LETTER), 0);
+const SMALLEST = 0.6;
+/** How much smaller some words must be to fit. */
+const fitted = (text: string, room: number) => {
+  const size = Math.max(SMALLEST, Math.min(1, room / wide(text)));
+  return size < 1 ? { size } : {};
+};
 
 /** The drawing for each idea, in the same order. */
 export function arrange({ layout, ideas }: Pick<Lesson, "layout" | "ideas">): Part[][] {
@@ -47,12 +58,15 @@ const iconHeight = (step: Piece[]) => Math.max(...step.map(heightOf));
 const rowHeight = (step: Piece[]) => iconHeight(step) + (labelled(step) ? LINE : 0);
 
 function row(step: Piece[], middle: number, fit: number): Part[] {
+  let letters = 1; // long words get smaller too, once the icons can't
   const widthOf = (p: Piece, size: number) =>
-    "icon" in p ? Math.max(ICONS[p.icon].w * size, wide(p.label ?? "")) : "text" in p ? wide(p.text) : ARROW * size;
+    "icon" in p ? Math.max(ICONS[p.icon].w * size, wide(p.label ?? "") * letters) : "text" in p ? wide(p.text) * letters : ARROW * size;
   const total = (size: number) => step.reduce((sum, p) => sum + widthOf(p, size), 0);
   const space = PAGE.w - 8 - GAP * (step.length - 1);
   let size = fit;
   while (total(size) > space && size > 0.5) size -= 0.05;
+  while (total(size) > space && letters > SMALLEST) letters -= 0.05;
+  const small = letters < 1 ? { size: letters } : {};
 
   // Icons stand on one line, with their labels under it
   const y = middle - (labelled(step) ? LINE / 2 : 0);
@@ -63,10 +77,10 @@ function row(step: Piece[], middle: number, fit: number): Part[] {
     const at = x + w / 2;
     x += w + GAP;
     const { red } = p;
-    if ("text" in p) return [{ text: p.text, x: at, y: y + 6, red }];
+    if ("text" in p) return [{ text: p.text, x: at, y: y + 6, red, ...small }];
     if ("icon" in p) {
       const icon: Part = { icon: p.icon, x: at, y, size, red };
-      return p.label ? [icon, { text: p.label, x: at, y: floor + 15, red }] : [icon];
+      return p.label ? [icon, { text: p.label, x: at, y: floor + 15, red, ...small }] : [icon];
     }
     const down = p.arrow ? y + ((heightOf(p) - UNDER) / 2) * size : y;
     const arrow: Part = { arrow: [at - w / 2, down, at + w / 2, down], bend: 0, red };
@@ -107,7 +121,7 @@ function boxSize(step: Piece[]) {
     size,
     across: natural * size + gaps,
     tall: tall * size,
-    w: Math.max(natural * size + gaps, ...words.map((p) => wide(p.text))),
+    w: Math.max(natural * size + gaps, ...words.map((p) => Math.min(BOX.w, wide(p.text)))),
     h: tall * size + LINE * words.length,
   };
 }
@@ -122,7 +136,7 @@ function station(step: Piece[], [cx, cy]: [number, number]): Part[] {
     x += w + 6;
     return { icon: p.icon, x: x - 6 - w / 2, y: top + box.tall / 2, size: box.size, red: p.red };
   });
-  const words = wordsOf(step).map((p, i): Part => ({ text: p.text, x: cx, y: top + box.tall + 16 + i * LINE, red: p.red }));
+  const words = wordsOf(step).map((p, i): Part => ({ text: p.text, x: cx, y: top + box.tall + 16 + i * LINE, red: p.red, ...fitted(p.text, BOX.w) }));
   return [...icons, ...words];
 }
 

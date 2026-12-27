@@ -1,11 +1,11 @@
-// Every lesson in each language, by the name in its link: /water-cycle opens the water cycle.
-import { DEFAULT_LANGUAGE, isLanguage, type Language } from "../lib/languages.ts";
+// Every lesson that we wrote, by the name in its link: /water-cycle opens the water cycle.
+import { DEFAULT_LANGUAGE, IN_ENGLISH, isLanguage, isWritten, type Language, type Written } from "../lib/languages.ts";
 import { fixedDepositEnglish, waterCycleEnglish } from "./english.ts";
 import { fixedDeposit } from "./fixed-deposit.ts";
 import type { Lesson } from "./types.ts";
 import { waterCycle } from "./water-cycle.ts";
 
-export const lessons: Record<Language, Record<string, Lesson>> = {
+export const lessons: Record<Written, Record<string, Lesson>> = {
   "hi-IN": { "fixed-deposit": fixedDeposit, "water-cycle": waterCycle },
   "en-IN": { "fixed-deposit": fixedDepositEnglish, "water-cycle": waterCycleEnglish },
 };
@@ -18,18 +18,19 @@ export function languageOf(req: Request): Language {
   return isLanguage(language) ? language : DEFAULT_LANGUAGE;
 }
 
-/** The lesson that a request is about. */
-export function lessonOf(req: Request): Lesson {
-  const all = lessons[languageOf(req)];
+/** The name of the lesson that a request is about. */
+export function lessonName(req: Request): string {
   const name = params(req).get("lesson") ?? FIRST;
-  return Object.hasOwn(all, name) ? all[name] : all[FIRST];
+  return Object.hasOwn(lessons["en-IN"], name) ? name : FIRST;
 }
 
+const LANGUAGE_NAMES = ["English", ...Object.values(IN_ENGLISH)];
 // Words to expect on the home screen, before there is a lesson
-const HOME_WORDS = ["Hinglish", "Hindi", "English", "class", "Social Science", "Science", "Maths", "FD", "water cycle", "Chiku"];
+const HOME_WORDS = ["Hinglish", "Hindi", ...LANGUAGE_NAMES, "class", "Social Science", "Science", "Maths", "FD", "water cycle", "Chiku"];
 
 /** What Saaras should expect to hear. */
 export function listeningFor(req: Request): Pick<Lesson, "language" | "listenFor"> {
-  if (params(req).get("lesson") === "home") return { language: languageOf(req), listenFor: HOME_WORDS };
-  return lessonOf(req);
+  const language = languageOf(req);
+  if (params(req).get("lesson") === "home") return { language, listenFor: HOME_WORDS };
+  return { language, listenFor: lessons[isWritten(language) ? language : "en-IN"][lessonName(req)].listenFor };
 }

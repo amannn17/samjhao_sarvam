@@ -2,10 +2,11 @@
 import type { Idea, Lesson, Line } from "../lessons/types.ts";
 import { brokenRule, ECHO, onlyQuestion, parseReply } from "./checkReply.ts";
 import { REPLY_SCHEMA, SAFETY, steerPrompt, systemPrompt } from "./chiku.ts";
-import { closing, join, LINES } from "./lines.ts";
+import { closing, join, linesOf } from "./lines.ts";
 import { markChat, type Markers } from "./marking.ts";
 import { plain, tooLong, type Memory } from "./memory.ts";
 import { MAX_LEFT_IN_ROW, MAX_OFF_TOPIC, nextFact, nextStep, openFact, type Reply } from "./rules.ts";
+import { isWritten } from "./languages.ts";
 import type { Ask, Message } from "./sarvam.ts";
 
 export type Kind = "question" | "opening" | "help" | "done" | "safety";
@@ -25,9 +26,24 @@ export type Input = { said: string } | { dontKnow: true } | { retry: true };
 const DONT_KNOW =
   /^(mujhe |mujhko |mereko )?(toh )?(bilkul )?(pata|maloom|malum) (hi )?(nahi|nahin|nai|nhi)( hai| pata)?$|^(mujhe )?(nahi|nahin) (pata|maloom|malum)( hai)?$|^(i )?(really )?(dont|don t|do not) know( it| this| that)?$|^(i have )?no idea$/;
 
+// The same in our other languages, in the order of LANGUAGES
+const DONT_KNOW_LOCAL = new Set(
+  `माहीत नाही, मला माहीत नाही, माहिती नाही, मला माहिती नाही
+জানি না, আমি জানি না
+ખબર નથી, મને ખબર નથી
+ਪਤਾ ਨਹੀਂ, ਮੈਨੂੰ ਪਤਾ ਨਹੀਂ, ਮੈਨੂੰ ਨਹੀਂ ਪਤਾ
+தெரியாது, எனக்கு தெரியாது, எனக்குத் தெரியாது, தெரியல, எனக்கு தெரியல
+తెలియదు, నాకు తెలియదు, తెలీదు, నాకు తెలీదు
+ಗೊತ್ತಿಲ್ಲ, ನನಗೆ ಗೊತ್ತಿಲ್ಲ
+അറിയില്ല, എനിക്ക് അറിയില്ല, എനിക്കറിയില്ല
+ଜାଣିନି, ମୁଁ ଜାଣିନି, ଜାଣେ ନାହିଁ, ମୁଁ ଜାଣେ ନାହିଁ`
+    .split(/[,\n]/)
+    .map(plain),
+);
+
 /** Only a plain "pata nahi". Anything longer goes to the marking, in case it explains something. */
 export const saysDontKnow = (text: string) =>
-  DONT_KNOW.test(text.toLowerCase().replace(/[^a-z]+/g, " ").trim());
+  DONT_KNOW.test(text.toLowerCase().replace(/[^a-z]+/g, " ").trim()) || DONT_KNOW_LOCAL.has(plain(text));
 
 export async function takeTurn(
   before: Memory,
@@ -36,11 +52,11 @@ export async function takeTurn(
   ask: Markers & { write: Ask },
   onUnderstood?: (memory: Memory) => void, // a fact has just become clear, before he has his next line
 ): Promise<TurnResult> {
-  const lines = LINES[lesson.language];
+  const lines = linesOf(lesson);
   const memory: Memory = structuredClone(before);
   if ("retry" in input) return tryAgain(memory, lesson);
 
-  const said = "said" in input ? input.said : lesson.language === "en-IN" ? "I don't know" : "Pata nahi";
+  const said = "said" in input ? input.said : lesson.language === "hi-IN" ? "Pata nahi" : "I don't know";
   memory.turns.push({ who: "student", text: said });
 
   let reply: Reply = "stuck";
@@ -120,12 +136,12 @@ function askAbout(memory: Memory, idea: Idea, line = idea.check): TurnResult {
 }
 
 const wholeTopic = (lesson: Lesson): Step[] => [
-  { line: LINES[lesson.language].explain, part: null },
+  { line: linesOf(lesson).explain, part: null },
   ...lesson.ideas.map((i) => ({ line: i.tell, part: i.id })),
 ];
-const tellAnswer = (lesson: Lesson, idea: Idea): Step => ({ line: join(LINES[lesson.language].tell, idea.answer), part: idea.id });
+const tellAnswer = (lesson: Lesson, idea: Idea): Step => ({ line: join(linesOf(lesson).tell, idea.answer), part: idea.id });
 function hintLine(memory: Memory, lesson: Lesson, idea: Idea, stuck: boolean): Line {
-  const { tried, firstStuck, stuck: again } = LINES[lesson.language];
+  const { tried, firstStuck, stuck: again } = linesOf(lesson);
   return join(!stuck ? tried : memory.marks.every((m) => !m.hinted) ? firstStuck : again, idea.hint);
 }
 
@@ -140,7 +156,7 @@ function newTerms(memory: Memory, lesson: Lesson, ids: string[]): Line[] {
 
 /** What he may need to say next, so that its voice can be ready in time. */
 export function upNext(memory: Memory, lesson: Lesson): Line[] {
-  const lines = LINES[lesson.language];
+  const lines = linesOf(lesson);
   const idea = ideaOf(lesson, memory.now);
   const mark = markOf(memory, memory.now);
   const terms = newTerms(memory, lesson, [idea.id]);
@@ -181,7 +197,7 @@ const safety = (memory: Memory, lesson: Lesson): TurnResult => ({
 
 /** At the end, the student can try an open fact again. It starts fresh. */
 function tryAgain(memory: Memory, lesson: Lesson): TurnResult {
-  const lines = LINES[lesson.language];
+  const lines = linesOf(lesson);
   const mark = openFact(memory);
   if (tooLong(memory)) memory.turns = memory.turns.slice(-20);
   if (!mark) return finish(memory, lesson, false);
@@ -203,6 +219,14 @@ async function steer(memory: Memory, lesson: Lesson, idea: Idea, ask: Ask, befor
   const mark = markOf(memory, idea.id);
   const start = !memory.explained && !mark.hinted;
   const done = (line: Line, prepared: boolean): TurnResult => ({ line, kind: "question", prepared, memory: say(memory, line) });
+  const ready = () => {
+    const openers = linesOf(lesson).steer;
+    const opener = openers[(memory.offTopic - 1) % openers.length];
+    const last = start ? lesson.opening : !memory.explained ? idea.hint : mark.again ? idea.easy : idea.check;
+    return done(join(opener, last), true);
+  };
+  // Our checks on a new line only know Hinglish and English, so elsewhere he keeps to his own lines
+  if (!isWritten(lesson.language)) return ready();
 
   const curious = start ? `what "${lesson.title}" even is, because they have not told you yet` : idea.curious;
   const messages: Message[] = [
@@ -224,10 +248,7 @@ async function steer(memory: Memory, lesson: Lesson, idea: Idea, ask: Ask, befor
       { role: "user", content: `That line can't be used. ${problem} Try again, JSON only.` },
     );
   }
-  const openers = LINES[lesson.language].steer;
-  const opener = openers[(memory.offTopic - 1) % openers.length];
-  const last = start ? lesson.opening : !memory.explained ? idea.hint : mark.again ? idea.easy : idea.check;
-  return done(join(opener, last), true);
+  return ready();
 }
 
 function finish(memory: Memory, lesson: Lesson, tired: boolean): TurnResult {

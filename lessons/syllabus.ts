@@ -3,7 +3,7 @@
 // - Class 7 Social Science, Exploring Society Part 2: https://ncert.nic.in/textbook/pdf/gees2ps.pdf
 // - Class 6 Science, Curiosity: https://ncert.nic.in/textbook/pdf/fecu1ps.pdf
 // A topic opens once it has a lesson. The others say that they are coming soon.
-import type { Language } from "../lib/languages.ts";
+import type { Written } from "../lib/languages.ts";
 
 export const CLASSES = [6, 7, 8, 9, 10, 11, 12];
 export const SUBJECTS = ["Social Science", "Science", "Maths", "English", "Hindi"] as const;
@@ -13,7 +13,7 @@ export type Topic = {
   chapter: string;
   lesson?: {
     name: string; // as in lessons/index.ts
-    question: Record<Language, string>;
+    question: Record<Written, string>;
     heard: RegExp; // what a student may say to choose it, in lower case without punctuation
   };
 };
@@ -28,7 +28,7 @@ export const SYLLABUS: { cls: number; subject: Subject; topics: Topic[] }[] = [
         lesson: {
           name: "fixed-deposit",
           question: { "hi-IN": "FD kya hota hai?", "en-IN": "What's an FD?" },
-          heard: /\b(f ?d|ef ?di|fix(ed)?|deposit|banks?|finance|pais[ae]|money)\b|एफ ?डी|बैंक|पैस/,
+          heard: /\b(f ?d|ef ?di|fix(ed)?|deposit|banks?|finance|pais[ae]|money)\b|एफ ?डी|बैंक|बँक|पैस|ব্যাংক|ব্যাঙ্ক|টাকা|બેંક|પૈસ|ਬੈਂਕ|ਪੈਸ|வங்கி|பேங்க்|பணம்|బ్యాంక|డబ్బు|ಬ್ಯಾಂಕ|ಹಣ|ബാങ്ക|പണം|ବ୍ୟାଙ୍କ|ଟଙ୍କା/,
         },
       },
       { chapter: "India, a Home to Many" },
@@ -44,7 +44,7 @@ export const SYLLABUS: { cls: number; subject: Subject; topics: Topic[] }[] = [
         lesson: {
           name: "water-cycle",
           question: { "hi-IN": "Water cycle kya hota hai?", "en-IN": "What's the water cycle?" },
-          heard: /\b(water|cycle|pa+ni|ba+rish|rain|ba+dal|clouds?)\b|पानी|बारिश|वाटर|वॉटर/,
+          heard: /\b(water|cycle|pa+ni|ba+rish|rain|ba+dal|clouds?)\b|पानी|पाणी|बारिश|पाऊस|वाटर|वॉटर|জল|পানি|বৃষ্টি|પાણી|વરસાદ|ਪਾਣੀ|ਮੀਂਹ|தண்ணீர்|நீர்|மழை|నీ(రు|ళ్|టి)|వర్షం|ನೀರ|ಮಳೆ|വെള്ള|മഴ|ପାଣି|ବର୍ଷା/,
         },
       },
       { chapter: "Exploring Magnets" },

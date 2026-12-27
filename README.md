@@ -26,7 +26,7 @@ Samjhao is for students aged about 11 to 17, learning alone on a shared or low-c
 
 ## What works today
 
-Two lessons, fixed deposit and the water cycle, each a full spoken conversation in Hinglish or English.
+Two lessons, fixed deposit and the water cycle, each a full spoken conversation in Hinglish, English or nine more Indian languages.
 
 **First, Chiku gets to know you**
 
@@ -38,7 +38,7 @@ Two lessons, fixed deposit and the water cycle, each a full spoken conversation 
 **Then you teach him**
 
 1. Tap "Chiku ko samjhao". The mic opens, because he has already asked his question.
-2. Explain in Hindi, English or a mix. Your words appear in pencil in Chiku's notebook while you speak, with Hindi in its own script, and change to English letters when you finish. The mic stops after 2 seconds of silence, or when you tap it.
+2. Explain in Hindi, English or a mix. Your words appear in pencil in Chiku's notebook while you speak, with Hindi in its own script, and change to English letters when you finish. The nine other languages keep their own script. The mic stops after 2 seconds of silence, or when you tap it.
 3. Each lesson has 3 to 5 key facts. Chiku ticks every fact you explain, in any order, and gives you a hint for one that is missing.
 4. When a fact becomes clear he goes "Ohhh!" and writes it in his notebook, **in your own words**, in blue ink with a tick. If you didn't use the proper term for it, he tells you: "Is extra paise ko interest kehte hain."
 5. When you have explained them all, he has understood, and so have you. The last page shows your words and the terms together. If something is still open, he offers to try it again.
@@ -80,9 +80,21 @@ A lesson never places its drawing by hand. It picks a layout and says which icon
 | `steps` | Up to four rows, from top to bottom | Fixed deposit |
 | `cycle` | Three or four steps that go round, back to the first | Water cycle |
 
-### Ready for more languages
+### Eleven languages, from one lesson file
 
-Hinglish and English are open. The choice changes what Chiku says, the screen, the listening, his drawing and the checks on his lines. The key facts and what counts for each are shared, so both languages are marked in the same way. [`lib/languages.ts`](lib/languages.ts) lists the languages, and TypeScript then points out most of the text that a new one needs. We only open a language after a fluent speaker has tried a whole chat in it. The fairness test below was done in Hinglish only.
+Hinglish and English are written by us. Marathi, Bengali, Gujarati, Punjabi, Tamil, Telugu, Kannada, Malayalam and Odia are translated live by Sarvam's Mayura, so every lesson opens in all of them without anyone writing it again.
+
+<img src="docs/languages.png" alt="Chiku asks which language to talk in. Nine of the eleven choices have a New tag" width="240">
+
+1. **Translated once, then kept.** The first time someone picks Tamil, Mayura translates Chiku's English lines, the buttons and the lessons. The answers are saved, so the next student doesn't wait and Chiku always words a line in the same way.
+2. **Checked before anyone sees it.** Code in [`lib/translate.ts`](lib/translate.ts) looks for the wrong script, a line that is too long, or an English answer word in a hint. A line that fails twice stays in English.
+3. **School-book words stay in English**, such as "interest" and "evaporation", as in the notebook.
+4. **The student's answer is never translated.** Saaras writes it in their own script, and Sarvam-105B marks those words against the same key facts.
+5. **The safety message is written in advance** in every language, and never translated live.
+
+When a student goes off topic in a translated language, Chiku uses a prepared line, because our checks on a new one only know Hinglish and English.
+
+**No fluent speaker has checked these nine languages yet**, so each has a "New" tag. A line may sound stiff, and a translated hint could say more than it should. The fairness test below was done in Hinglish only. To hide a language, take its line out of [`lib/languages.ts`](lib/languages.ts).
 
 ## Sarvam products
 
@@ -93,11 +105,12 @@ Hinglish and English are open. The choice changes what Chiku says, the screen, t
 | Prism (`sarvam-prism`) | Answers yes or no for each key fact, with how sure it is | `decide` in [`lib/sarvam.ts`](lib/sarvam.ts), questions in [`lib/marking.ts`](lib/marking.ts) |
 | Sarvam-105B (`sarvam-105b`) | Finds the student's own words for the notebook, and decides when Prism is unsure or fails | [`lib/marking.ts`](lib/marking.ts) |
 | Sarvam-105B for conversations (`sarvam-105b-conversations`) | Writes Chiku's line when the student goes off topic. It is the same model, tuned for live talk. If it isn't available, `sarvam-105b` takes over | prompt in [`lib/chiku.ts`](lib/chiku.ts), both called from `chat` in [`lib/sarvam.ts`](lib/sarvam.ts) |
+| Mayura (`mayura:v1`) | Translates Chiku's lines, the buttons and the lessons into nine languages, once each | `translate` in [`lib/sarvam.ts`](lib/sarvam.ts), used by [`lib/local.ts`](lib/local.ts) |
 | Bulbul (`bulbul:v4-flash`) | Speaks as Chiku, starting while the rest of the line is still being made. A short "Hmm…" plays only if a reply takes long | `speakLive` in [`lib/sarvam.ts`](lib/sarvam.ts) |
 
 ## Fair marking
 
-For each missing fact we ask Prism one yes or no question, and it says how likely "yes" is. Sarvam-105B reads the same chat at the same moment.
+In Hinglish and English, for each missing fact we ask Prism one yes or no question, and it says how likely "yes" is. Sarvam-105B reads the same chat at the same moment.
 
 | Prism's "yes" | What happens |
 |---|---|
@@ -105,7 +118,7 @@ For each missing fact we ask Prism one yes or no question, and it says how likel
 | 15% or less | Not yet. Chiku gives a hint |
 | In between, or no answer from Prism | Sarvam-105B decides, and its yes needs a quote that the student really said |
 
-Sarvam says Prism is [sure of itself less often in Indian languages](https://docs.sarvam.ai/api/token-factory/models/sarvam-prism) than in English, so it never decides the unsure ones. Which languages use it is one setting, `PRISM_LANGUAGES` in [`lib/sarvam.ts`](lib/sarvam.ts).
+Sarvam says Prism is [sure of itself less often in Indian languages](https://docs.sarvam.ai/api/token-factory/models/sarvam-prism) than in English, so it never decides the unsure ones. In the nine translated languages Prism isn't used, and Sarvam-105B marks alone. Which languages use it is one setting, `PRISM_LANGUAGES` in [`lib/sarvam.ts`](lib/sarvam.ts).
 
 Code in [`lib/marking.ts`](lib/marking.ts) then has the last word:
 
@@ -165,7 +178,7 @@ This is a small test: 16 made-up answers and one person's marks. It says nothing
 
 ## Chiku's rules are checked, not only requested
 
-Hints, explanations and questions are written by us, in each lesson's file. When the student goes off topic, a model writes the line, and the server checks it in [`lib/checkReply.ts`](lib/checkReply.ts) before Chiku says it. It must be one question of 14 words or fewer. It must not just say the student's own words back to them. It must not call the student wrong, or use an answer word such as "interest" before the student has. If a line fails, the model gets one more try. After that, Chiku uses a prepared line.
+Hints, explanations and questions are written by us, in each lesson's file. When the student goes off topic in Hinglish or English, a model writes the line, and the server checks it in [`lib/checkReply.ts`](lib/checkReply.ts) before Chiku says it. It must be one question of 14 words or fewer. It must not just say the student's own words back to them. It must not call the student wrong, or use an answer word such as "interest" before the student has. If a line fails, the model gets one more try. After that, Chiku uses a prepared line.
 
 These are simple word checks, so they catch the common slips and not every possible one.
 
@@ -181,6 +194,7 @@ These are simple word checks, so they catch the common slips and not every possi
 | The live words stop or never start | The student just keeps talking. The whole recording is sent at the end anyway |
 | Internet drops, or a reply fails | "Phir se bhejo" sends the same answer again, with no need to repeat it |
 | Chiku's voice fails, or the browser blocks sound | His question is still on screen, and "Phir se suno" plays it if the sound was blocked |
+| A translation fails | Chiku says that line in English, and it is tried again later |
 | A long answer | Recording stops at 25 seconds, with a warning 5 seconds before |
 | A mention of danger or serious distress | The model is asked to flag it. The game then stops and points them to a trusted adult |
 
@@ -198,7 +212,7 @@ Open http://localhost:3000. Each lesson also has its own link, such as `/water-c
 
 Checks: `npm test`, `npm run typecheck` and `npm run build`.
 
-To change what Chiku says about the topic, edit its file in [`lessons`](lessons). To add a topic, write a file like those, with its English words in [`lessons/english.ts`](lessons/english.ts). Then list it in [`lessons/index.ts`](lessons/index.ts), where its name becomes its link, and in [`lessons/syllabus.ts`](lessons/syllabus.ts), which holds the topics for each class. What he says in every lesson is in [`lib/lines.ts`](lib/lines.ts), and on the home screen in [`lib/homeLines.ts`](lib/homeLines.ts). To change his voice, edit `VOICES` in [`lib/chiku.ts`](lib/chiku.ts).
+To change what Chiku says about the topic, edit its file in [`lessons`](lessons). To add a topic, write a file like those, with its English words in [`lessons/english.ts`](lessons/english.ts), which the other languages are translated from. Then list it in [`lessons/index.ts`](lessons/index.ts), where its name becomes its link, and in [`lessons/syllabus.ts`](lessons/syllabus.ts), which holds the topics for each class. What he says in every lesson is in [`lib/lines.ts`](lib/lines.ts), and on the home screen in [`lib/homeLines.ts`](lib/homeLines.ts). To change his voice, edit `VOICES` in [`lib/chiku.ts`](lib/chiku.ts).
 
 ## Design decisions
 
@@ -222,5 +236,6 @@ To change what Chiku says about the topic, edit its file in [`lessons`](lessons)
 ## Next
 
 - A bigger fairness test, with more people marking
-- More lessons and more languages
+- Fluent speakers to check the nine new languages
+- More lessons
 - Stars for what Chiku has understood, only ever earned

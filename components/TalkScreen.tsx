@@ -7,14 +7,15 @@ import { Notebook, type Pencil } from "./Notebook";
 import { Again, List, SideButton, Speaker } from "./SideButton";
 import { drawingTime, type Drawing } from "./Sketch";
 import { askChiku, type Explanation, type Reply, type Spoken, type Understood } from "@/lib/askChiku";
-import { htmlLang, type Language } from "@/lib/languages";
+import { htmlLang, liveLang } from "@/lib/languages";
 import { player } from "@/lib/player";
 import { startLive, type Live } from "@/lib/live";
-import { helpLeft, type Memory } from "@/lib/memory";
+import type { Talk } from "@/lib/local";
+import { helpLeft } from "@/lib/memory";
 import { post } from "@/lib/post";
 import { MAX_SECONDS, micProblem, PATIENCE_MS, startRecording, wakeMeter, type Recording } from "@/lib/recorder";
 import { Sound } from "@/lib/sound";
-import { problem, WORDS } from "@/lib/words";
+import { problem } from "@/lib/words";
 
 type Phase = "start" | "greeting" | "ready" | "opening-mic" | "listening" | "thinking" | "reacting" | "speaking" | "done" | "stopped";
 type Sounds = { wow: Sound | null; thinking: Sound | null };
@@ -41,25 +42,13 @@ const Bulb = ({ label }: { label: string }) => (
   </svg>
 );
 
-export type TalkProps = {
-  language: Language;
-  lesson: string; // its name in the link
-  topic: string;
-  invite: string; // what he says he wants to learn, before the chat starts
-  opening: string;
-  labels: Record<string, string>; // the open questions in his notebook
-  terms: Record<string, string | undefined>; // and the school-book words
-  fresh: Memory; // a chat that hasn't started
-};
-
-type Props = TalkProps & {
+type Props = Talk & {
   // From the home screen, where he has already asked his first question. Then the mic opens at once.
   asked?: { voice: Sound | null };
   onExit?: () => void; // back to the home screen
 };
 
-export function TalkScreen({ language, lesson, topic, invite, opening, labels, terms, fresh, asked: fromHome, onExit }: Props) {
-  const words = WORDS[language];
+export function TalkScreen({ language, lesson, words, topic, invite, opening, labels, terms, fresh, asked: fromHome, onExit }: Props) {
   const about = `lesson=${lesson}&lang=${language}`; // for our server
   const [phase, setPhase] = useState<Phase>(fromHome ? "opening-mic" : "start");
   const [bubble, setBubble] = useState(words.hello);
@@ -505,7 +494,7 @@ export function TalkScreen({ language, lesson, topic, invite, opening, labels, t
 
       <div className="stage">
         <Chiku pose={face ?? poses[phase] ?? "wait"} mouth={mouth} />
-        <p className={`bubble ${bubble.length > 58 ? "long" : ""}`} aria-live="polite">
+        <p className={`bubble ${bubble.length > 58 ? "long" : ""} ${bubble.length > 105 ? "longer" : ""}`} aria-live="polite">
           {isHint && <span className="tag">Hint</span>}
           {bubble}
         </p>
@@ -514,6 +503,7 @@ export function TalkScreen({ language, lesson, topic, invite, opening, labels, t
       <div className="book">
         <Notebook
           words={words}
+          liveLang={liveLang(language)}
           topic={topic}
           labels={labels}
           terms={terms}

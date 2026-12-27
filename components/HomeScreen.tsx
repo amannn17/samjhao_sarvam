@@ -1,22 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Chiku, type Mouth, type Pose } from "./Chiku";
 import { MicButton } from "./MicButton";
 import { Again, List, SideButton, Speaker } from "./SideButton";
-import { TalkScreen, type TalkProps } from "./TalkScreen";
+import { TalkScreen } from "./TalkScreen";
 import { CLASSES, OPEN_TOPICS, SUBJECTS, topicsFor, type Subject, type Topic } from "@/lessons/syllabus";
-import { SAFETY } from "@/lib/chiku";
 import { hear } from "@/lib/hear";
-import { HOME_LINES, type HomeLine } from "@/lib/homeLines";
-import { DEFAULT_LANGUAGE, htmlLang, LANGUAGES, type Language } from "@/lib/languages";
+import type { HomeLine } from "@/lib/homeLines";
+import { DEFAULT_LANGUAGE, htmlLang, isWritten, LANGUAGES, liveLang, type Language, type Written } from "@/lib/languages";
+import type { Screen } from "@/lib/local";
 import { player } from "@/lib/player";
 import { post } from "@/lib/post";
 import { readProfile, saveProfile, type Profile } from "@/lib/profile";
 import { micProblem, PATIENCE_MS, wakeMeter, type Recording } from "@/lib/recorder";
 import { Sound } from "@/lib/sound";
 import { hearClass, hearLanguage, hearSubject, hearTopic, needsHelp, soundsLow } from "@/lib/understand";
-import { problem, WORDS } from "@/lib/words";
+import { problem, type Words } from "@/lib/words";
 
 // Chiku asks for these in turn, and writes each answer on the cover of his notebook.
 type Field = "language" | "cls" | "subject";
@@ -30,7 +30,7 @@ const nextStep = (p: Profile): Field | "topic" => (!p.language ? "language" : !p
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-export function HomeScreen({ talks }: { talks: Record<Language, Record<string, TalkProps>> }) {
+export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   const [profile, setProfile] = useState<Profile>({});
   const [step, setStep] = useState<Step>("start");
   const [phase, setPhase] = useState<Phase>("idle");
@@ -52,15 +52,27 @@ export function HomeScreen({ talks }: { talks: Record<Language, Record<string, T
   const lastVoice = useRef<Sound | null>(null);
   const handsFree = useRef(true); // the mic opens by itself, unless it had a problem
 
+  const screens = useRef<Partial<Record<Language, Screen>>>(written);
+  const saved = useRef<Promise<unknown> | null>(null); // their language from last time is still loading
+
   const missed = useRef(0); // answers in a row that he couldn't use
 
   const language = profile.language ?? DEFAULT_LANGUAGE;
-  const words = WORDS[language];
+  // A language is only chosen once its screen is here
+  const screen = screens.current[language] ?? written["hi-IN"];
+  const { words } = screen;
 
   // The phone's own memory can only be read once the page is open
   useEffect(() => {
-    known.current = readProfile();
+    const { language: last, ...rest } = readProfile();
+    known.current = !last || screens.current[last] ? { language: last, ...rest } : rest;
     setProfile(known.current);
+    if (last && !known.current.language)
+      saved.current = load(last).then((there) => {
+        if (!there || known.current.language) return; // then he asks again
+        known.current = { ...known.current, language: last };
+        setProfile(known.current);
+      });
   }, []);
 
   // The phone's back button closes the lesson, not the app
@@ -69,7 +81,7 @@ export function HomeScreen({ talks }: { talks: Record<Language, Record<string, T
       setTalking(false);
       setTopic(null);
       setStep("topic");
-      setBubble(HOME_LINES[known.current.language ?? DEFAULT_LANGUAGE].topic.show);
+      setBubble(now().home.topic);
       setCanHear(false);
       setTip("");
     };
@@ -104,7 +116,18 @@ export function HomeScreen({ talks }: { talks: Record<Language, Record<string, T
 
   // These run while the screen may still show the old language, so they read the newest one
   const speaks = () => known.current.language ?? DEFAULT_LANGUAGE;
-  const showProblem = (code: string) => setTip(problem(WORDS[speaks()], code));
+  const now = () => screens.current[speaks()]!;
+  const showProblem = (code: string) => setTip(problem(now().words, code));
+
+  /** Get the app in a language that we don't write ourselves. False if that didn't work. */
+  async function load(id: Language): Promise<boolean> {
+    try {
+      screens.current[id] ??= await post<Screen>(`/api/screen?lang=${id}`, {}, new AbortController().signal);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   /** His voice for a line. Asked for early where possible, so that there is no wait. */
   function voiceFor(line: HomeLine | "safety", lesson = ""): Promise<Sound | null> {
@@ -164,7 +187,7 @@ export function HomeScreen({ talks }: { talks: Record<Language, Record<string, T
     if (at === "language") prepare("cls");
     if (at === "cls") prepare("subject");
     if (at === "subject") prepare("topic", "empty");
-    const spoken = await say(line, HOME_LINES[speaks()][line].show, signal);
+    const spoken = await say(line, now().home[line], signal);
     if (spoken === null) return;
     setPhase("idle");
     if (spoken && handsFree.current && !document.hidden) await listen(at, signal, PATIENCE_MS);
@@ -246,7 +269,20 @@ export function HomeScreen({ talks }: { talks: Record<Language, Record<string, T
     else goOn();
   }
 
-  function answer(change: Profile) {
+  async function answer(change: Profile) {
+    if (change.language && !screens.current[change.language]) {
+      const signal = newTurn();
+      setPhase("thinking");
+      setTip("");
+      setHeard("");
+      const there = await load(change.language);
+      if (signal.aborted) return;
+      if (!there) {
+        setPhase("idle");
+        setChoices(true);
+        return showProblem(navigator.onLine ? "failed" : "offline");
+      }
+    }
     const moved = (change.cls && change.cls !== known.current.cls) || (change.subject && change.subject !== known.current.subject);
     if (moved) setTopic(null);
     remember(change);
@@ -268,7 +304,7 @@ export function HomeScreen({ talks }: { talks: Record<Language, Record<string, T
     setStep("ready");
     setChoices(false);
     setHeard("");
-    const spoken = await say("yes", `${HOME_LINES[speaks()].yes.show} ${talks[speaks()][name].opening}`, signal, name);
+    const spoken = await say("yes", `${now().home.yes} ${now().talks[name].opening}`, signal, name);
     if (spoken !== null) setPhase("idle");
   }
 
@@ -277,12 +313,19 @@ export function HomeScreen({ talks }: { talks: Record<Language, Record<string, T
     setStep("stopped");
     setChoices(false);
     setHeard("");
-    await say("safety", SAFETY[speaks()].show, signal);
+    await say("safety", now().home.safety, signal);
     if (!signal.aborted) setPhase("idle");
   }
 
-  function begin() {
+  async function begin() {
     tapped();
+    if (saved.current) {
+      const signal = newTurn();
+      setPhase("thinking");
+      await saved.current;
+      saved.current = null;
+      if (signal.aborted) return;
+    }
     if (nextStep(known.current) === "topic")
       ask("topic", topicsFor(known.current.cls, known.current.subject).length ? "back" : "empty");
     else ask("hello", "hello");
@@ -328,7 +371,7 @@ export function HomeScreen({ talks }: { talks: Record<Language, Record<string, T
   }
 
   if (talking && topic?.lesson)
-    return <TalkScreen {...talks[language][topic.lesson.name]} asked={{ voice: lastVoice.current }} onExit={() => history.back()} />;
+    return <TalkScreen {...screen.talks[topic.lesson.name]} asked={{ voice: lastVoice.current }} onExit={() => history.back()} />;
 
   const asking = step === "language" || step === "cls" || step === "subject";
   const onPage = step === "topic";
@@ -344,7 +387,7 @@ export function HomeScreen({ talks }: { talks: Record<Language, Record<string, T
     subject: profile.subject,
   };
   const label =
-    step === "start" ? words.start
+    step === "start" && phase === "idle" ? words.start
     : step === "stopped" ? words.stopped
     : phase === "speaking" ? words.speaking
     : step === "ready" ? words.teach
@@ -364,7 +407,7 @@ export function HomeScreen({ talks }: { talks: Record<Language, Record<string, T
       <div className="stage">
         <Chiku pose={pose} mouth={mouth} />
         {bubble && (
-          <p className={`bubble ${bubble.length > 58 ? "long" : ""}`} aria-live="polite">
+          <p className={`bubble ${bubble.length > 58 ? "long" : ""} ${bubble.length > 105 ? "longer" : ""}`} aria-live="polite">
             {bubble}
           </p>
         )}
@@ -372,17 +415,17 @@ export function HomeScreen({ talks }: { talks: Record<Language, Record<string, T
 
       <div className="copy">
         {onPage ? (
-          <TopicPage profile={profile} language={language} onEdit={edit} onPick={(t) => pick(() => choose(t))} />
+          <TopicPage profile={profile} words={words} questions={screen.questions} onEdit={edit} onPick={(t) => pick(() => choose(t))} />
         ) : (
           <section className="cover" aria-label={words.notebook}>
             <div className="sticker">
               <h2>{words.notebook}</h2>
               <dl>
                 {(["language", "cls", "subject"] as const).map((field) => (
-                  <Row key={field} name={words.fields[field]} value={values[field]} now={step === field} change={words.change(words.fields[field])} onEdit={() => edit(field)} />
+                  <Row key={field} name={words.fields[field]} value={values[field]} now={step === field} change={`${words.change}: ${words.fields[field]}`} onEdit={() => edit(field)} />
                 ))}
                 {topic?.lesson && (
-                  <Row name={words.fields.topic} value={topic.lesson.question[language]} change={words.change(words.fields.topic)} onEdit={() => pick(goOn)} />
+                  <Row name={words.fields.topic} value={screen.questions[topic.lesson.name]} change={`${words.change}: ${words.fields.topic}`} onEdit={() => pick(goOn)} />
                 )}
               </dl>
             </div>
@@ -392,7 +435,7 @@ export function HomeScreen({ talks }: { talks: Record<Language, Record<string, T
         <div className="answer">
           <div className="said">
             {heard ? (
-              <p className="heard" lang={phase === "listening" ? "hi" : undefined}>{heard}</p>
+              <p className="heard" lang={phase === "listening" ? liveLang(language) : undefined}>{heard}</p>
             ) : (
               note && <p role="status">{note}</p>
             )}
@@ -401,7 +444,8 @@ export function HomeScreen({ talks }: { talks: Record<Language, Record<string, T
                 {step === "language" &&
                   LANGUAGES.map((l) => (
                     <Choice key={l.id} on={l.id === profile.language} onTap={() => pick(() => answer({ language: l.id }))}>
-                      {l.name}
+                      <span lang={l.html}>{l.name}</span>
+                      {!isWritten(l.id) && <small>New</small>}
                     </Choice>
                   ))}
                 {step === "cls" &&
@@ -428,8 +472,8 @@ export function HomeScreen({ talks }: { talks: Record<Language, Record<string, T
               <span className="side" />
             )}
             <MicButton
-              state={step === "start" ? "start" : ready ? "ready" : phase === "listening" ? "listening" : "busy"}
-              invite={step === "start" || (ready && phase === "idle")}
+              state={step === "start" && phase === "idle" ? "start" : ready ? "ready" : phase === "listening" ? "listening" : "busy"}
+              invite={(step === "start" && phase === "idle") || (ready && phase === "idle")}
               fading={fading}
               label={label}
               onTap={step === "start" ? begin : step === "ready" ? openLesson : tapMic}
@@ -475,24 +519,25 @@ const shownTopics = ({ cls, subject }: Profile): { cls?: number; subject?: Subje
 
 function TopicPage({
   profile,
-  language,
+  words,
+  questions,
   onEdit,
   onPick,
 }: {
   profile: Profile;
-  language: Language;
+  words: Words;
+  questions: Record<string, string>;
   onEdit: (field: Field) => void;
   onPick: (topic: Topic) => void;
 }) {
-  const words = WORDS[language];
   const none = !topicsFor(profile.cls, profile.subject).length;
   return (
     <section className="topics" aria-label={words.notebook}>
       <div className="where">
-        <button type="button" onClick={() => onEdit("cls")} aria-label={`Class ${profile.cls}. ${words.change(words.fields.cls)}`}>
+        <button type="button" onClick={() => onEdit("cls")} aria-label={`Class ${profile.cls}. ${words.change}: ${words.fields.cls}`}>
           Class {profile.cls} <Pencil />
         </button>
-        <button type="button" onClick={() => onEdit("subject")} aria-label={`${profile.subject}. ${words.change(words.fields.subject)}`}>
+        <button type="button" onClick={() => onEdit("subject")} aria-label={`${profile.subject}. ${words.change}: ${words.fields.subject}`}>
           {profile.subject} <Pencil />
         </button>
       </div>
@@ -502,7 +547,7 @@ function TopicPage({
           topic.lesson ? (
             <li key={topic.chapter}>
               <button type="button" onClick={() => onPick(topic)}>
-                <b>{topic.lesson.question[language]}</b>
+                <b>{questions[topic.lesson.name]}</b>
                 <span>{none ? `Class ${cls}, ${subject}` : topic.chapter}</span>
               </button>
             </li>
@@ -540,7 +585,7 @@ function Row({ name, value, now, change, onEdit }: { name: string; value?: strin
   );
 }
 
-const Choice = ({ on, onTap, children }: { on: boolean; onTap: () => void; children: string }) => (
+const Choice = ({ on, onTap, children }: { on: boolean; onTap: () => void; children: ReactNode }) => (
   <button type="button" aria-pressed={on} onClick={onTap}>
     {children}
   </button>
