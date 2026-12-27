@@ -42,6 +42,7 @@ Two lessons, fixed deposit and the water cycle, each a full spoken conversation 
 3. Each lesson has 3 to 5 key facts. Chiku ticks every fact you explain, in any order, and gives you a hint for one that is missing.
 4. When a fact becomes clear he goes "Ohhh!", and **your own words** turn from pencil to blue ink where they stand, with a tick in the margin. If you didn't use the proper term for it, he tells you: "Is extra paise ko interest kehte hain."
 5. When you have explained them all, he has understood, and so have you. The last page shows your words and the terms together. If something is still open, he offers to try it again.
+6. Once he understands all of it, he puts a sticker on the page. It also stays beside that topic in his notebook.
 
 An example we wrote, to show the idea:
 
@@ -227,12 +228,14 @@ To change what Chiku says about the topic, edit its file in [`lessons`](lessons)
 - **Little waiting.** Your recording is already sent while you pause, "Ohhh!" comes before his next line is ready, and the help you may need next is voiced while you talk. Add `?time` to the link to see how long each step took.
 - **"Pata nahi" is always there on the student's turn.** Not knowing is a normal place to start, not an error.
 - **Chiku's hair shows his mood.** It curls into a "?" when he is curious and winds into a coil when he thinks. It shoots up into a "!" when he gets it.
+- **Small sounds and surprises, no pressure.** The pencil scratches, each tick pops and pages rustle, but never while the mic is on. If you are quiet for 6 seconds, Chiku plays with his hair or drops his pencil, and the first sound you make brings him back.
+- **A sticker is only ever earned.** A topic without one shows nothing, not an empty space.
 - **No scores and no comments on accent.**
 
 ## Limits and process
 
 - We have not measured whether this improves learning.
-- This app does not save audio or conversations. Your language, class and subject are kept on your own phone, with the app's text in your language. The chat stays in the browser until it is closed. Speech and text are sent to Sarvam to be processed.
+- This app does not save audio or conversations. Your language, class, subject and which topics have a sticker are kept on your own phone, with the app's text in your language. The chat stays in the browser until it is closed. Speech and text are sent to Sarvam to be processed.
 - Designed by a product designer and built with Claude during the hackathon.
 
 ## Next
@@ -240,4 +243,3 @@ To change what Chiku says about the topic, edit its file in [`lessons`](lessons)
 - A bigger fairness test, with more people marking
 - Fluent speakers to check the nine new languages
 - More lessons
-- Stars for what Chiku has understood, only ever earned

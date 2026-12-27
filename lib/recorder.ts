@@ -32,6 +32,9 @@ export const micProblem = (e: unknown) => MIC_ERRORS[(e as Error).name] ?? "mic_
 // later the mic opens without one, so it is kept and used again.
 let ctx: AudioContext | null = null;
 
+/** For the small sounds in lib/effects.ts. */
+export const audioContext = () => ctx;
+
 /** Call this inside every tap. */
 export function wakeMeter() {
   try {

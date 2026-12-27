@@ -7,6 +7,7 @@ import type { Screen } from "./local.ts";
 export type Profile = { language?: Language; cls?: number; subject?: Subject };
 
 const KEY = "samjhao";
+const LEARNED = "samjhao-learned";
 const SCREEN = "samjhao-screen-2"; // raise the number when Screen changes
 
 export function readProfile(): Profile {
@@ -45,5 +46,23 @@ export function saveScreen(language: Language, screen: Screen) {
     localStorage.setItem(SCREEN, JSON.stringify({ language, screen }));
   } catch {
     // Then it is fetched again next time
+  }
+}
+
+/** The lessons that Chiku understood completely, for the stickers in his notebook. Never what was said. */
+export function readLearned(): string[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LEARNED) ?? "[]");
+    return Array.isArray(saved) ? saved.filter((l) => typeof l === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLearned(lesson: string) {
+  try {
+    localStorage.setItem(LEARNED, JSON.stringify([...new Set([...readLearned(), lesson])]));
+  } catch {
+    // Then the sticker is only on the last page
   }
 }

@@ -154,6 +154,90 @@ h1 {
   }
 }
 
+/* In a long silence: he winds the curl round his finger */
+.twirled {
+  transform-box: view-box;
+  transform-origin: 160px 76px;
+  animation: twirl 2.6s ease-in-out;
+}
+
+.finger {
+  animation: finger 2.6s ease-in-out;
+}
+
+@keyframes twirl {
+  15%, 45%, 75% {
+    transform: rotate(-13deg) scaleX(0.72);
+  }
+  30%, 60%, 90% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes finger {
+  15%, 45%, 75% {
+    transform: translate(-7px, -9px);
+  }
+  30%, 60%, 90% {
+    transform: translate(5px, 4px);
+  }
+}
+
+/* Or his pencil slips. He ducks, and comes back up with it */
+.duck {
+  animation: duck 2.6s ease-in-out both;
+}
+
+.fall {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fall 0.75s 0.15s ease-in both;
+}
+
+.before {
+  animation: before 2.6s step-end both;
+}
+
+.after {
+  animation: after 2.6s step-end both;
+}
+
+@keyframes duck {
+  0%, 36% {
+    transform: none;
+  }
+  50%, 60% {
+    transform: translateY(330px);
+  }
+  74% {
+    transform: translateY(-12px);
+  }
+  82%, 100% {
+    transform: none;
+  }
+}
+
+@keyframes fall {
+  to {
+    transform: translate(14px, 260px) rotate(200deg);
+  }
+}
+
+@keyframes before {
+  55%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes after {
+  0% {
+    opacity: 0;
+  }
+  55%, 100% {
+    opacity: 1;
+  }
+}
+
 .bubble {
   position: absolute;
   left: 18px;
@@ -388,6 +472,41 @@ span.sign {
 .all .term {
   margin-left: 2px;
   white-space: nowrap;
+}
+
+/* Earned with every fact. It lands on the last page once that has turned */
+.sticky {
+  position: absolute;
+  z-index: 1;
+  right: 12px;
+  width: clamp(48px, 7.4dvh, 62px);
+  transform: rotate(8deg);
+  filter: drop-shadow(0 1px 2px rgb(27 35 80 / 0.4));
+}
+
+.page .sticky {
+  top: 5px;
+}
+
+.landing {
+  animation: land 0.45s 0.85s ease-in backwards;
+}
+
+@keyframes land {
+  0% {
+    opacity: 0;
+    transform: rotate(-22deg) scale(2.4);
+  }
+  40% {
+    opacity: 1;
+  }
+  60% {
+    transform: rotate(8deg) scale(0.88);
+  }
+}
+
+.earned li:first-child {
+  padding-right: 78px;
 }
 
 /* What he draws to explain the answer */
@@ -728,6 +847,9 @@ span.sign {
   .curl,
   .words,
   .ink,
+  .landing,
+  .twirled,
+  .finger,
   .page li .sign path,
   .pencil .term,
   .topics,
@@ -894,6 +1016,7 @@ span.sign {
 }
 
 .topics li {
+  position: relative;
   border-top: 1px solid var(--rule);
 }
 
@@ -927,6 +1050,17 @@ span.sign {
 .topics span {
   font-size: 14px;
   line-height: 1.3;
+}
+
+.topics .sticky {
+  top: 50%;
+  width: 48px;
+  margin-top: -24px;
+  pointer-events: none;
+}
+
+.topics .learned button {
+  padding-right: 70px;
 }
 
 .topics button b {

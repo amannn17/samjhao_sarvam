@@ -9,9 +9,12 @@ import { drawingTime, type Drawing } from "./Sketch";
 import { askChiku, type Explanation, type Reply, type Spoken, type Understood } from "@/lib/askChiku";
 import { htmlLang, liveLang } from "@/lib/languages";
 import { player } from "@/lib/player";
+import { effects } from "@/lib/effects";
+import { saveLearned } from "@/lib/profile";
+import { stickerFor } from "@/lessons/syllabus";
 import { startLive, type Live } from "@/lib/live";
 import type { Talk } from "@/lib/local";
-import { helpLeft } from "@/lib/memory";
+import { helpLeft, type Mark } from "@/lib/memory";
 import { post } from "@/lib/post";
 import { MAX_SECONDS, micProblem, PATIENCE_MS, startRecording, wakeMeter, type Recording } from "@/lib/recorder";
 import { Sound } from "@/lib/sound";
@@ -24,6 +27,10 @@ type Sounds = { wow: Sound | null; thinking: Sound | null };
 const HUM_AFTER_MS = 1200;
 // Time for the words to turn blue and get their tick, before he goes on.
 const INK_MS = 1100;
+// When the student is quiet for this long, he gets a little distracted, once.
+const IDLE_AFTER_MS = 6000;
+const IDLE_MS = 2600; // the same as in globals.css
+const VOICE_LEVEL = 0.15; // louder than this may be the student, so he pays attention
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -68,6 +75,9 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
   const [pencil, setPencil] = useState<Pencil | null>(null); // what the student is saying
   const [hurry, setHurry] = useState(false); // the recording is nearly full
   const [notes, setNotes] = useState(fresh); // what his notebook shows
+
+  const [idle, setIdle] = useState<Pose | null>(null); // hair twirl, or the falling pencil
+  const idles = useRef(0); // so that they take turns
 
   const asked = useRef(opening); // Chiku's latest question
   const memory = useRef(fresh); // the chat so far, sent with each answer
@@ -198,6 +208,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     setLastVoice(kind === "safety" ? null : line);
     setIsHint(hint);
     setClosing(kind === "done");
+    if (kind === "done" && marks.every((m) => m.status === "clear")) saveLearned(lesson);
     setBubble(text);
     setFace(kind === "done" && marks.some((m) => m.status === "clear") ? "grin" : hint ? "kind" : null);
     setPhase("speaking");
@@ -236,6 +247,8 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     const { wow } = sounds.current;
     await Promise.all([wait(600), wow && player.play(wow, setMouth)]);
     if (signal.aborted) return;
+    const isClear = (m: Mark) => m.status === "clear";
+    effects.ink(marks.filter(isClear).length - memory.current.marks.filter(isClear).length);
     setPencil((p) => p && { ...p, ink: true });
     setNotes({ ...memory.current, marks, page }); // his next question comes on the next page
     setFace("write");
@@ -466,6 +479,40 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
 
   const help = helpLeft(notes); // what "Pata nahi" gets them now
   const theirTurn = (phase === "ready" && !retry) || phase === "listening";
+  const speaking = !!(pencil?.live && pencil.text); // it is empty when the live line is down
+
+  // He only gets distracted in silence. The first sound from the student brings him back.
+  useEffect(() => {
+    if (!theirTurn || speaking) return;
+    let quiet = 0;
+    let loud = 0;
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      if ((recording.current?.level() ?? 0) > VOICE_LEVEL) {
+        // A click or a cough only starts the wait again. A voice ends it for this turn
+        if (++loud >= 3 || quiet >= IDLE_AFTER_MS) {
+          clearInterval(timer);
+          setIdle(null);
+        }
+        quiet = 0;
+        return;
+      }
+      quiet += 100;
+      if (quiet === IDLE_AFTER_MS) {
+        const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        setIdle(!still && idles.current++ % 2 ? "drop" : "twirl");
+      }
+      if (quiet === IDLE_AFTER_MS + IDLE_MS) {
+        clearInterval(timer);
+        setIdle(null);
+      }
+    }, 100);
+    return () => {
+      clearInterval(timer);
+      setIdle(null);
+    };
+  }, [theirTurn, speaking]);
+
   const allClear = notes.marks.every((m) => m.status === "clear");
   const anyClear = notes.marks.some((m) => m.status === "clear");
   const tryAgain = phase === "done" && !allClear; // he has offered to try the open one again
@@ -497,7 +544,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
       </header>
 
       <div className="stage">
-        <Chiku pose={face ?? poses[phase] ?? "wait"} mouth={mouth} />
+        <Chiku pose={idle ?? face ?? poses[phase] ?? "wait"} mouth={mouth} />
         <p className={`bubble ${bubble.length > 58 ? "long" : ""} ${bubble.length > 105 ? "longer" : ""}`} aria-live="polite">
           {isHint && <span className="tag">Hint</span>}
           {bubble}
@@ -509,6 +556,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
           words={words}
           liveLang={liveLang(language)}
           topic={topic}
+          sticker={stickerFor(lesson)}
           labels={labels}
           terms={terms}
           notes={notes}

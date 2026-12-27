@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Chiku, type Mouth, type Pose } from "./Chiku";
 import { MicButton } from "./MicButton";
 import { Again, List, SideButton, Speaker } from "./SideButton";
+import { Sticker } from "./Sticker";
 import { TalkScreen } from "./TalkScreen";
 import { CLASSES, OPEN_TOPICS, SUBJECTS, topicsFor, type Subject, type Topic } from "@/lessons/syllabus";
 import { COVERS } from "@/lib/covers";
@@ -13,7 +14,7 @@ import { DEFAULT_LANGUAGE, htmlLang, isWritten, LANGUAGES, liveLang, type Langua
 import type { Screen } from "@/lib/local";
 import { player } from "@/lib/player";
 import { post } from "@/lib/post";
-import { readProfile, savedScreen, saveProfile, saveScreen, type Profile } from "@/lib/profile";
+import { readLearned, readProfile, savedScreen, saveProfile, saveScreen, type Profile } from "@/lib/profile";
 import { micProblem, PATIENCE_MS, wakeMeter, type Recording } from "@/lib/recorder";
 import { Sound } from "@/lib/sound";
 import { hearClass, hearLanguage, hearSubject, hearTopic, needsHelp, soundsLow } from "@/lib/understand";
@@ -47,6 +48,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   const [topic, setTopic] = useState<Topic | null>(null);
   const [mouth, setMouth] = useState<Mouth>("closed");
   const [talking, setTalking] = useState(false); // the lesson is open
+  const [learned, setLearned] = useState<string[]>([]); // lessons with a sticker
 
   const known = useRef<Profile>({}); // the same as profile, for the steps below
   const turn = useRef(new AbortController()); // one question and its answer. A tap ends it early
@@ -74,12 +76,14 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
       load(last); // the newest, for next time or if none was saved
     }
     setProfile(known.current);
+    setLearned(readLearned());
   }, []);
 
   // The phone's back button closes the lesson, not the app
   useEffect(() => {
     const back = () => {
       setTalking(false);
+      setLearned(readLearned());
       setTopic(null);
       setStep("topic");
       setBubble(now().home.topic);
@@ -478,7 +482,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
 
       <div className="copy">
         {onPage ? (
-          <TopicPage profile={profile} words={words} questions={screen.questions} picked={picked} onEdit={edit} onPick={(t) => take(t.chapter, () => choose(t))} />
+          <TopicPage profile={profile} words={words} questions={screen.questions} picked={picked} learned={learned} onEdit={edit} onPick={(t) => take(t.chapter, () => choose(t))} />
         ) : (
           <section className="cover" aria-label={words.notebook}>
             <div className="sticker">
@@ -586,6 +590,7 @@ function TopicPage({
   words,
   questions,
   picked,
+  learned,
   onEdit,
   onPick,
 }: {
@@ -593,6 +598,7 @@ function TopicPage({
   words: Words;
   questions: Record<string, string>;
   picked: string | null;
+  learned: string[];
   onEdit: (field: Field) => void;
   onPick: (topic: Topic) => void;
 }) {
@@ -612,11 +618,12 @@ function TopicPage({
       <ul>
         {shownTopics(profile).map(({ topic, cls, subject: of }) =>
           topic.lesson ? (
-            <li key={topic.chapter}>
+            <li key={topic.chapter} className={learned.includes(topic.lesson.name) ? "learned" : ""}>
               <button type="button" className={picked === topic.chapter ? "picked" : ""} onClick={() => onPick(topic)}>
                 <b>{questions[topic.lesson.name]}</b>
                 <span>{none ? `${words.fields.cls} ${cls}, ${words.subjects[of!]}` : topic.chapter}</span>
               </button>
+              {learned.includes(topic.lesson.name) && <Sticker icon={topic.lesson.sticker} label={words.understood} />}
             </li>
           ) : (
             <li key={topic.chapter} className="soon">

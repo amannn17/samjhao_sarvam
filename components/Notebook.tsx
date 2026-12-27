@@ -7,9 +7,12 @@
 // look. The last page has everything he understood.
 import { useEffect, useRef, useState } from "react";
 import type { Mark, Memory } from "@/lib/memory";
+import { effects } from "@/lib/effects";
+import type { Icon } from "@/lib/icons";
 import { inkIn } from "@/lib/ink";
 import type { Words } from "@/lib/words";
 import { Sketch, type Drawing } from "./Sketch";
+import { Sticker } from "./Sticker";
 
 export type Pencil = { text: string; live: boolean; ink?: boolean }; // live: still speaking. ink: he has just understood some of it
 
@@ -20,6 +23,7 @@ type Props = {
   words: Words;
   liveLang: string; // of the words that appear while they speak
   topic: string;
+  sticker?: Icon; // for the last page, once every fact is clear
   labels: Record<string, string>; // the open question for each fact
   terms: Record<string, string | undefined>; // the word for it in school books
   notes: Memory;
@@ -47,6 +51,7 @@ export function Notebook(props: Props) {
 
   useEffect(() => {
     if (!old) return;
+    effects.page();
     const timer = setTimeout(() => setOld(null), FLIP_MS);
     return () => clearTimeout(timer);
   }, [old]);
@@ -62,7 +67,7 @@ export function Notebook(props: Props) {
 
 const isClear = (m: Mark) => m.status === "clear";
 
-function Page({ words, liveLang, topic, labels, terms, notes, started, ended, pencil, drawing, flipping, back }: Props & { flipping?: boolean; back?: boolean }) {
+function Page({ words, liveLang, topic, sticker, labels, terms, notes, started, ended, pencil, drawing, flipping, back }: Props & { flipping?: boolean; back?: boolean }) {
   const list = useRef<HTMLUListElement | null>(null);
   const clear = notes.marks.filter(isClear);
   // What was already clear is on an earlier page
@@ -79,6 +84,8 @@ function Page({ words, liveLang, topic, labels, terms, notes, started, ended, pe
   useEffect(() => {
     if (pencil && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [pencil]);
+
+  const earned = ended && sticker && clear.length === notes.marks.length;
 
   const term = ({ id }: Mark) => terms[id] && <span className="term">{terms[id]}</span>;
   const row = (mark: Mark, question: string) =>
@@ -121,8 +128,9 @@ function Page({ words, liveLang, topic, labels, terms, notes, started, ended, pe
           </span>
         )}
       </h2>
+      {earned && <Sticker icon={sticker} label={words.understood} landing />}
       {started && !drawing && (
-        <ul ref={list} className={ended ? "all" : ""}>
+        <ul ref={list} className={`${ended ? "all" : ""} ${earned ? "earned" : ""}`}>
           {rows}
           {pencil?.text && !ended && (
             // Screen readers wait for the finished text
