@@ -26,6 +26,7 @@ type Props = {
   sticker?: Icon; // for the last page, once every fact is clear
   labels: Record<string, string>; // the open question for each fact
   terms: Record<string, string | undefined>; // the word for it in school books
+  named: string[]; // the facts whose word he has just said. It gets a highlight
   notes: Memory;
   started: boolean; // before that, the page only has the topic
   ended: boolean; // show the last page
@@ -67,7 +68,7 @@ export function Notebook(props: Props) {
 
 const isClear = (m: Mark) => m.status === "clear";
 
-function Page({ words, liveLang, topic, sticker, labels, terms, notes, started, ended, pencil, drawing, flipping, back }: Props & { flipping?: boolean; back?: boolean }) {
+function Page({ words, liveLang, topic, sticker, labels, terms, named, notes, started, ended, pencil, drawing, flipping, back }: Props & { flipping?: boolean; back?: boolean }) {
   const list = useRef<HTMLUListElement | null>(null);
   const clear = notes.marks.filter(isClear);
   // What was already clear is on an earlier page
@@ -87,12 +88,13 @@ function Page({ words, liveLang, topic, sticker, labels, terms, notes, started, 
 
   const earned = ended && sticker && clear.length === notes.marks.length;
 
-  const term = ({ id }: Mark) => terms[id] && <span className="term">{terms[id]}</span>;
+  const isNamed = (id: string) => !ended && named.includes(id);
+  const term = ({ id }: Mark) => terms[id] && <span className={`term ${isNamed(id) ? "named" : ""}`}>{terms[id]}</span>;
   const row = (mark: Mark, question: string) =>
     isClear(mark) ? (
       // A new key makes a changed line write itself again
       <li key={mark.id + mark.quote} className={`clear ${inked.includes(mark.id) ? "still" : ""}`}>
-        <Tick className="sign" />
+        <Tick className={`sign ${isNamed(mark.id) ? "pop" : ""}`} />
         <span className="unseen">{words.understood}:</span>
         <span className="words">{upper(mark.quote)}</span>{" "}
         {term(mark)}
@@ -136,10 +138,10 @@ function Page({ words, liveLang, topic, sticker, labels, terms, notes, started, 
             // Screen readers wait for the finished text
             <li className="pencil" lang={pencil.live ? liveLang : undefined} aria-hidden={pencil.live}>
               {ids.length
-                ? parts.map(({ text, on }, i) =>
+                ? parts.map(({ text, on, ids: facts }, i) =>
                     on ? (
                       <span key={i}>
-                        <Tick className="sign" />
+                        <Tick className={`sign ${facts?.some(isNamed) ? "pop" : ""}`} />
                         <span className="unseen">{words.understood}:</span>
                         <span className="ink">{text}</span>
                       </span>

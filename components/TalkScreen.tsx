@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Chiku, type Mouth, type Pose } from "./Chiku";
-import { MicButton } from "./MicButton";
+import { MicButton, showLevel } from "./MicButton";
 import { Notebook, type Pencil } from "./Notebook";
 import { Again, List, SideButton, Speaker } from "./SideButton";
 import { drawingTime, type Drawing } from "./Sketch";
-import { askChiku, type Explanation, type Reply, type Spoken, type Understood } from "@/lib/askChiku";
+import { askChiku, type Explanation, type Reply, type Spoken, type Term, type Understood } from "@/lib/askChiku";
 import { htmlLang, liveLang } from "@/lib/languages";
 import { player } from "@/lib/player";
 import { effects } from "@/lib/effects";
@@ -27,6 +27,8 @@ type Sounds = { wow: Sound | null; thinking: Sound | null };
 const HUM_AFTER_MS = 1200;
 // Time for the words to turn blue and get their tick, before he goes on.
 const INK_MS = 1100;
+// The highlighted word stays this long after he has said it, before the page turns.
+const TERM_MS = 1750;
 // When the student is quiet for this long, he gets a little distracted, once.
 const IDLE_AFTER_MS = 6000;
 const IDLE_MS = 2600; // the same as in globals.css
@@ -72,6 +74,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
   const [times, setTimes] = useState("");
   const [closing, setClosing] = useState(false); // from his last line on
   const [drawing, setDrawing] = useState<Drawing | null>(null); // while he explains the topic
+  const [named, setNamed] = useState<string[]>([]); // facts whose school-book word he has said
   const [pencil, setPencil] = useState<Pencil | null>(null); // what the student is saying
   const [hurry, setHurry] = useState(false); // the recording is nearly full
   const [notes, setNotes] = useState(fresh); // what his notebook shows
@@ -256,14 +259,17 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
   }
 
   /** The word for what they just explained, while it still stands in his notebook. */
-  async function nameTerms(terms: string[], voices: Sound[], signal: AbortSignal) {
-    for (const [i, text] of terms.entries()) {
+  async function nameTerms(terms: Term[], voices: Sound[], signal: AbortSignal) {
+    for (const [i, { text, fact }] of terms.entries()) {
       setPhase("speaking");
       setFace("grin");
       setBubble(text);
+      setNamed((before) => [...before, fact]);
+      effects.term();
       const heard = await player.play(voices[i], setMouth, showTimes);
       if (signal.aborted) return;
-      await wait(heard ? 250 : 2500); // without his voice, leave time to read
+      // The last one stays longest. The earlier ones are still on the page by then
+      await wait(i === terms.length - 1 ? (heard ? TERM_MS : TERM_MS + 1500) : heard ? 500 : 2500); // without his voice, leave time to read
       if (signal.aborted) return;
     }
   }
@@ -439,6 +445,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     setCaption(invite);
     setFace(null);
     setNotes(fresh);
+    setNamed([]);
     setIsHint(false);
     setClosing(false);
     setTimes("");
@@ -453,8 +460,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     if (phase !== "listening") return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const meter = setInterval(() => {
-      if (still || !bars.current || !recording.current) return;
-      bars.current.style.transform = `scaleY(${0.35 + 0.65 * recording.current.level()})`;
+      if (!still && recording.current) showLevel(bars.current, recording.current.level());
     }, 80);
     const warning = setTimeout(() => setHurry(true), (MAX_SECONDS - 5) * 1000);
     return () => {
@@ -560,6 +566,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
           sticker={stickerFor(lesson)}
           labels={labels}
           terms={terms}
+          named={named}
           notes={notes}
           started={phase !== "start"}
           ended={closing}
@@ -600,6 +607,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
               fading={fading}
               voice={phase === "speaking" ? mouth : null}
               label={micLabel[phase]}
+              quiet={phase === "listening" && !fading && !hurry}
               onTap={phase === "start" ? begin : tryAgain ? tryOpenIdea : phase === "done" ? startOver : tapMic}
               barsRef={bars}
             />

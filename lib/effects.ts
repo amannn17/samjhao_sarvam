@@ -2,6 +2,9 @@
 // They are quiet, because Chiku may be talking. None of them plays while the mic is on.
 import { audioContext } from "./recorder.ts";
 
+/** How long the mic's note lasts. */
+export const TING_MS = 200;
+
 /** Soft noise, like something moving on paper. */
 function paper(ctx: AudioContext, at: number, seconds: number, from: number, to: number, volume: number) {
   const noise = ctx.createBufferSource();
@@ -52,6 +55,27 @@ export const effects = {
     play((ctx, now) => {
       for (let i = 0; i < 5; i++) paper(ctx, now + i * 0.135, 0.12, i % 2 ? 3800 : 2900, i % 2 ? 2900 : 3800, 0.18);
       for (let i = 0; i < ticks; i++) pop(ctx, now + 0.66 + i * 0.11, 620 * 1.19 ** i, 0.14);
+    }),
+  /** A highlighter sweeps over a school-book word, and its tick pops. */
+  term: () =>
+    play((ctx, now) => {
+      paper(ctx, now, 0.42, 1500, 2600, 0.2);
+      pop(ctx, now + 0.1, 880, 0.12);
+    }),
+  /** The mic is on: one soft, clear note. Over before the recording starts. */
+  ting: () =>
+    play((ctx, now) => {
+      for (const [pitch, volume] of [[1320, 0.13], [2640, 0.04]]) {
+        const tone = ctx.createOscillator();
+        tone.frequency.value = pitch;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(volume, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + TING_MS / 1000 - 0.02);
+        tone.connect(gain).connect(ctx.destination);
+        tone.start(now);
+        tone.stop(now + TING_MS / 1000);
+      }
     }),
   page: () => play((ctx, now) => paper(ctx, now + 0.05, 0.5, 900, 3200, 0.18)),
   sticker: () =>

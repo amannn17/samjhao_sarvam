@@ -1,11 +1,18 @@
 import type { RefObject } from "react";
 import type { Mouth } from "./Chiku";
+import { Speaker } from "./SideButton";
 
 export type MicState = "start" | "ready" | "listening" | "busy";
 
 const BARS = [0.36, 0.68, 1, 0.6, 0.86, 0.45];
-const VOICE = [0.4, 0.75, 1, 0.65, 0.35];
-const LOUD: Record<Mouth, number> = { closed: 0.3, small: 0.55, round: 0.8, open: 1 };
+const LOUD: Record<Mouth, number> = { closed: 0.94, small: 1, round: 1.05, open: 1.1 };
+
+/** Move the bars and the rings with the student's voice. "level" goes from 0 to 1. */
+export function showLevel(bars: HTMLSpanElement | null, level: number) {
+  if (!bars) return;
+  bars.style.transform = `scaleY(${0.35 + 0.65 * level})`;
+  bars.closest("button")!.style.setProperty("--loud", level.toFixed(2));
+}
 
 export function MicButton({
   state,
@@ -13,14 +20,16 @@ export function MicButton({
   fading,
   voice,
   label,
+  quiet,
   onTap,
   barsRef,
 }: {
   state: MicState;
   invite: boolean; // bounce, then send out a soft ring until it is tapped
   fading: boolean; // about to stop by itself
-  voice: Mouth | null; // while Chiku speaks, the wave moves with his mouth
+  voice: Mouth | null; // while Chiku speaks, the speaker moves with his mouth
   label: string;
+  quiet: boolean; // the button already shows that the mic is on, so only screen readers get the label
   onTap: () => void;
   barsRef: RefObject<HTMLSpanElement | null>;
 }) {
@@ -58,10 +67,8 @@ export function MicButton({
         </span>
       )}
       {state === "busy" && voice && (
-        <span className="voice" style={{ transform: `scaleY(${LOUD[voice]})` }} aria-hidden="true">
-          {VOICE.map((h, i) => (
-            <i key={i} style={{ height: `${h * 100}%` }} />
-          ))}
+        <span className="voice" style={{ transform: `scale(${LOUD[voice]})` }}>
+          <Speaker />
         </span>
       )}
       {state === "busy" && !voice && (
@@ -72,7 +79,7 @@ export function MicButton({
         </span>
       )}
       </span>
-      <span className="label">{label}</span>
+      <span className={`label ${quiet ? "quiet" : ""}`}>{label}</span>
     </button>
   );
 }

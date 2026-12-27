@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Chiku, type Mouth, type Pose } from "./Chiku";
-import { MicButton } from "./MicButton";
+import { MicButton, showLevel } from "./MicButton";
 import { Again, List, SideButton, Speaker } from "./SideButton";
 import { Sticker } from "./Sticker";
 import { TalkScreen } from "./TalkScreen";
@@ -101,7 +101,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   useEffect(() => {
     if (phase !== "listening" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const meter = setInterval(() => {
-      if (bars.current && recording.current) bars.current.style.transform = `scaleY(${0.35 + 0.65 * recording.current.level()})`;
+      if (recording.current) showLevel(bars.current, recording.current.level());
     }, 80);
     return () => clearInterval(meter);
   }, [phase]);
@@ -573,6 +573,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
               fading={fading}
               voice={phase === "speaking" ? mouth : null}
               label={label}
+              quiet={phase === "listening" && !fading}
               onTap={step === "start" ? begin : step === "ready" ? openLesson : tapMic}
               barsRef={bars}
             />

@@ -425,6 +425,36 @@ h1 {
   animation: term 0.3s 0.95s ease-out backwards;
 }
 
+/* When he says the word, a highlighter sweeps over it and its tick pops */
+.term.named {
+  background: linear-gradient(#ffe06b 0 0) 0 0 / 100% 100% no-repeat;
+  border-radius: 4px;
+  box-decoration-break: clone;
+  animation: highlight 0.45s ease-out backwards;
+}
+
+.pencil .term.named {
+  animation:
+    term 0.3s 0.95s ease-out backwards,
+    highlight 0.45s ease-out backwards;
+}
+
+@keyframes highlight {
+  from {
+    background-size: 0% 100%;
+  }
+}
+
+.sign.pop {
+  animation: pop 0.45s ease-out;
+}
+
+@keyframes pop {
+  35% {
+    transform: scale(1.5);
+  }
+}
+
 @keyframes term {
   from {
     opacity: 0;
@@ -686,6 +716,8 @@ span.sign {
 }
 
 .mic {
+  position: relative;
+  isolation: isolate;
   flex: none;
   width: 156px;
   font-size: 15px;
@@ -738,12 +770,65 @@ span.sign {
   transform: translateY(2px);
 }
 
-/* Chiku has finished: one small bounce, then a soft ring, twice */
+/* One look tells if the mic is on: big and sending out rings, or small and still */
+.disc {
+  transition: scale 0.25s ease-out;
+}
+
+.mic.busy .disc {
+  scale: 0.88;
+}
+
+.mic.listening .disc {
+  scale: 1.08;
+}
+
+.mic.listening::before,
+.mic.listening::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: calc(50% - var(--mic) / 2);
+  width: var(--mic);
+  height: var(--mic);
+  border-radius: 50%;
+  background: #6d8cf0;
+  opacity: 0;
+  pointer-events: none;
+  animation: listening 2s infinite linear;
+}
+
+.mic.listening::after {
+  animation-delay: -1s;
+}
+
+/* They flow in silence too, and reach further with a louder voice */
+@keyframes listening {
+  0% {
+    opacity: 0.6;
+    transform: scale(1.05);
+  }
+  50% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(calc(1.42 + 0.28 * var(--loud, 0)));
+  }
+}
+
+.label.quiet {
+  opacity: 0;
+}
+
+/* Chiku has finished: one small bounce, then a soft ring around the start button, twice */
 .mic.invite.ready .disc {
   animation: bounce 0.55s ease-out;
 }
 
-.mic.invite .disc::after {
+/* Not on the mic, where rings mean that it is on */
+.mic.invite.start .disc::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -787,17 +872,14 @@ span.sign {
 
 /* While Chiku speaks */
 .voice {
-  height: 30px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  display: grid;
+  color: #47507d;
   transition: transform 90ms linear;
 }
 
-.voice i {
-  width: 5px;
-  border-radius: 3px;
-  background: #47507d;
+.voice svg {
+  width: 36px;
+  height: 36px;
 }
 
 .fading .bars {
@@ -853,6 +935,9 @@ span.sign {
   .finger,
   .page li .sign path,
   .pencil .term,
+  .term.named,
+  .pencil .term.named,
+  .sign.pop,
   .topics,
   .mic.invite .disc,
   .mic.invite .disc::after {
@@ -869,6 +954,16 @@ span.sign {
   .back {
     animation: none;
   }
+  /* A still halo instead of the rings */
+  .mic.listening::before {
+    animation: none;
+    opacity: 0.4;
+    transform: scale(1.22);
+  }
+  .mic.listening::after {
+    animation: none;
+  }
+  .disc,
   .bars {
     transition: none;
   }

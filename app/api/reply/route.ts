@@ -59,7 +59,7 @@ export async function POST(req: Request) {
             text: line.show,
             kind,
             hint,
-            terms: terms.map((t) => t.show),
+            terms: terms.map((t) => ({ text: t.show, fact: lesson.ideas.find((i) => i.term?.line === t)!.id })),
             explain: explain
               ? {
                   whole: explain.whole,

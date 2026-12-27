@@ -1,3 +1,4 @@
+import { effects, TING_MS } from "./effects.ts";
 import { prepareLive } from "./live.ts";
 
 // Records from the mic and hands back a small WAV file. Nothing is saved.
@@ -140,6 +141,11 @@ export async function startRecording(
       onDone(original.size ? { kind: "audio", audio: original } : { kind: "silent" });
     }
   };
+  // Only now is it sure that the mic works. The note tells them, and the recording starts right after it
+  if (ctx?.state === "running") {
+    effects.ting();
+    await new Promise((done) => setTimeout(done, TING_MS));
+  }
   recorder.start();
   if (ctx?.state === "running" && source) onSound?.(ctx, source);
 

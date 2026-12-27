@@ -12,11 +12,12 @@ export type Explanation = {
   steps: { text: string; part: number | null }[];
   drawing: Part[][];
 };
+export type Term = { text: string; fact: string }; // what he says about the word, and the fact it belongs to
 export type Reply = {
   text: string;
   kind: Kind;
   hint: boolean;
-  terms: string[]; // the words for what they just explained. Said first
+  terms: Term[]; // the words for what they just explained. Said first
   explain: Explanation | null; // then this is said and drawn, before his line
   memory: Memory;
 };
