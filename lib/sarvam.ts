@@ -166,9 +166,9 @@ export const decide: Decide = async (state, questions) => {
  * Mayura: translates Chiku's English lines. The same request is only paid for once, because
  * Vercel keeps the answer. https://docs.sarvam.ai/api-reference/text/translate-text
  */
-export const translate: Translate = async (input, language, mode) => {
+export const translate: Translate = async (input, language, mode, until = Infinity) => {
   const body = { input, source_language_code: "en-IN", target_language_code: language, model: "mayura:v1", mode, speaker_gender: "Male" };
-  const data = await inTurn(async () => (await request("/translate", body, 15_000, true)).json());
+  const data = await inTurn(async () => (await request("/translate", body, 25_000, true)).json(), until);
   if (typeof data?.translated_text !== "string") throw new SarvamError("failed", "/translate: no text");
   return data.translated_text;
 };
@@ -180,11 +180,13 @@ const WAITS_MS = [1000, 2000, 3000, 5000];
 let going = 0;
 const queue: (() => void)[] = [];
 
-async function inTurn<T>(send: () => Promise<T>): Promise<T> {
+/** "until": after that, nobody is waiting for the answer any more. */
+async function inTurn<T>(send: () => Promise<T>, until: number): Promise<T> {
   if (going >= AT_ONCE) await new Promise<void>((next) => queue.push(next));
   else going++;
   try {
     for (let i = 0; ; i++) {
+      if (Date.now() > until) throw new SarvamError("busy", "/translate: no time left");
       try {
         return await send();
       } catch (e) {

@@ -1,9 +1,11 @@
 // Everything Chiku says and shows, in the chosen language. Hinglish and English come straight
-// from our own files. For any other language, Sarvam translates the English once. The result is
-// kept, so that nobody waits for the same line twice and he always words it in the same way.
+// from our own files. For any other language, his English lines are looked up in translations/.
+// A line that isn't there yet is translated live by Sarvam and kept, so that a new lesson works
+// in every language before anyone has saved its lines.
 import { lessons } from "../lessons/index.ts";
 import { OPEN_TOPICS } from "../lessons/syllabus.ts";
 import type { Lesson, Line } from "../lessons/types.ts";
+import { SAVED } from "../translations/index.ts";
 import { SAFETY } from "./chiku.ts";
 import { COVERS } from "./covers.ts";
 import { HOME_LINES, type HomeLine } from "./homeLines.ts";
@@ -11,7 +13,7 @@ import { isWritten, type Language, type Translated } from "./languages.ts";
 import { LINES, type Lines } from "./lines.ts";
 import { newMemory, type Memory } from "./memory.ts";
 import { translate } from "./sarvam.ts";
-import { translateAll, type Source, type Translate } from "./translate.ts";
+import { translateAll, type Source, type Translator } from "./translate.ts";
 import { WORDS, type Words } from "./words.ts";
 
 const say = (text: string): Line => ({ show: text, speak: text });
@@ -20,6 +22,18 @@ const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 type Made<T> = { value: T; complete: boolean };
 const kept = new Map<string, Promise<Made<unknown>>>();
 const partial = new Set<string>(); // what still has some English in it, because Sarvam couldn't be reached
+
+// Vercel stops a request after 60 seconds. So we stop earlier, with what we have, and the
+// browser asks again. What Sarvam has translated by then isn't asked for twice.
+const TIME_MS = 40_000;
+const found = new Map<string, Record<string, string>>(); // by language: the lines this server has translated
+
+const live = (language: Translated, until = Date.now() + TIME_MS): Translator => ({
+  translate,
+  saved: SAVED[language],
+  until,
+  found: (english, line) => found.set(language, { ...found.get(language), [english]: line }),
+});
 
 /** Make something once per server. If part of it failed, make it again next time. */
 async function once<T>(name: string, make: () => Promise<Made<T>>): Promise<T> {
@@ -38,9 +52,9 @@ async function once<T>(name: string, make: () => Promise<Made<T>>): Promise<T> {
 }
 
 /** Translate the values of an object, and keep its keys. */
-async function translateObject<K extends string>(sources: Record<K, Source>, language: Translated, send: Translate): Promise<Made<Record<K, string>>> {
+async function translateObject<K extends string>(sources: Record<K, Source>, language: Translated, by: Translator): Promise<Made<Record<K, string>>> {
   const keys = Object.keys(sources) as K[];
-  const { lines, complete } = await translateAll(keys.map((k) => sources[k]), language, send);
+  const { lines, complete } = await translateAll(keys.map((k) => sources[k]), language, by);
   return { value: Object.fromEntries(keys.map((k, i) => [k, lines[i]])) as Record<K, string>, complete };
 }
 
@@ -49,7 +63,7 @@ const asSources = <K extends string>(lines: Record<K, string>) =>
 
 // ---- His lines in every lesson
 
-export async function translateLines(language: Translated, send: Translate): Promise<Made<Lines>> {
+export async function translateLines(language: Translated, by: Translator): Promise<Made<Lines>> {
   const { steer, ...rest } = LINES["en-IN"];
   const { value: t, complete } = await translateObject(
     asSources({
@@ -65,7 +79,7 @@ export async function translateLines(language: Translated, send: Translate): Pro
       term: "There is a special word for this.",
     }),
     language,
-    send,
+    by,
   );
   const { steer0, steer1, all, none, some, once: again, later, term, ...lines } = t;
   const value = {
@@ -81,7 +95,7 @@ export async function translateLines(language: Translated, send: Translate): Pro
 
 const DRAWN = 24; // the most letters that fit in his drawing
 
-export async function translateLesson(lesson: Lesson, lines: Lines, language: Translated, send: Translate): Promise<Made<Lesson>> {
+export async function translateLesson(lesson: Lesson, lines: Lines, language: Translated, by: Translator): Promise<Made<Lesson>> {
   const sources: Record<string, Source> = { invite: { text: lesson.invite }, opening: { text: lesson.opening.show } };
   const never = [...new Set([...lesson.giveaways.flat(), ...lesson.ideas.flatMap((i) => i.term?.words ?? [])])];
   for (const idea of lesson.ideas) {
@@ -89,11 +103,11 @@ export async function translateLesson(lesson: Lesson, lines: Lines, language: Tr
     for (const part of ["label", "hint", "check", "easy"] as const) sources[`${idea.id} ${part}`] = { text: idea[part].show, never };
     for (const part of ["tell", "answer"] as const) sources[`${idea.id} ${part}`] = { text: idea[part].show };
     idea.sketch.forEach((piece, i) => {
-      const text = "text" in piece ? piece.text : "icon" in piece ? piece.label : undefined;
+      const text = "text" in piece ? piece.text : "label" in piece ? piece.label : undefined;
       if (text) sources[`${idea.id} drawing ${i}`] = { text, max: DRAWN };
     });
   }
-  const { value: t, complete } = await translateObject(sources, language, send);
+  const { value: t, complete } = await translateObject(sources, language, by);
   const value: Lesson = {
     ...lesson,
     language,
@@ -115,7 +129,7 @@ export async function translateLesson(lesson: Lesson, lines: Lines, language: Tr
         answer: say(of("answer")),
         term: idea.term && { ...idea.term, line: say(`${lines.term} ${upper(idea.term.name)}!`) },
         sketch: idea.sketch.map((piece, i) =>
-          "text" in piece ? { ...piece, text: of(`drawing ${i}`) } : "icon" in piece && piece.label ? { ...piece, label: of(`drawing ${i}`) } : piece,
+          "text" in piece ? { ...piece, text: of(`drawing ${i}`) } : "label" in piece && piece.label ? { ...piece, label: of(`drawing ${i}`) } : piece,
         ),
       };
     }),
@@ -125,8 +139,12 @@ export async function translateLesson(lesson: Lesson, lines: Lines, language: Tr
 
 export async function lessonIn(language: Language, name: string): Promise<Lesson> {
   if (isWritten(language)) return lessons[language][name];
-  const lines = await once(`${language} lines`, () => translateLines(language, translate));
-  return once(`${language} ${name}`, () => translateLesson(lessons["en-IN"][name], lines, language, translate));
+  const by = live(language); // the same time limit for both steps
+  const lines = await once(`${language} lines`, () => translateLines(language, by));
+  return once(`${language} ${name}`, async () => {
+    const { value, complete } = await translateLesson(lessons["en-IN"][name], lines, language, by);
+    return { value, complete: complete && isComplete(language, ["lines"]) }; // it has some of those lines in it
+  });
 }
 
 // ---- The home screen, and the words on the buttons
@@ -142,7 +160,7 @@ export async function homeIn(language: Language): Promise<Record<HomeLine, Line>
   if (isWritten(language)) return HOME_LINES[language];
   return once(`${language} home`, async () => {
     const english = Object.fromEntries(Object.entries(HOME_LINES["en-IN"]).map(([k, l]) => [k, l.show])) as Record<HomeLine, string>;
-    const { value, complete } = await translateObject(asSources(english), language, translate);
+    const { value, complete } = await translateObject(asSources(english), language, live(language));
     return { value: Object.fromEntries(Object.entries(value).map(([k, text]) => [k, say(text)])) as Record<HomeLine, Line>, complete };
   });
 }
@@ -155,8 +173,8 @@ async function wordsIn(language: Language): Promise<Words> {
     const rest = Object.fromEntries(Object.entries(all).filter(([k]) => !(k in ours))) as Omit<typeof all, keyof typeof ours>;
     const { no_key, bad_key, ...forStudents } = problems; // the other two are for whoever sets up the app
     const [r, p] = await Promise.all([
-      translateObject(asSources({ ...rest, ...CLEARER }), language, translate),
-      translateObject(asSources(forStudents), language, translate),
+      translateObject(asSources({ ...rest, ...CLEARER }), language, live(language)),
+      translateObject(asSources(forStudents), language, live(language)),
     ]);
     return {
       value: { ...r.value, ...ours, problems: { ...p.value, no_key, bad_key } },
@@ -169,7 +187,7 @@ async function questionsIn(language: Language): Promise<Record<string, string>> 
   const written = isWritten(language) ? language : "en-IN";
   const ours = Object.fromEntries(OPEN_TOPICS.map(({ topic }) => [topic.lesson!.name, topic.lesson!.question[written]]));
   if (isWritten(language)) return ours;
-  return once(`${language} questions`, () => translateObject(asSources(ours), language, translate));
+  return once(`${language} questions`, () => translateObject(asSources(ours), language, live(language)));
 }
 
 /** The parts of a lesson that the browser needs. The answers stay on the server. */
@@ -200,17 +218,30 @@ export async function talkIn(language: Language, name: string): Promise<Talk> {
   };
 }
 
-/** What the browser needs to show the whole app in one language. */
+/** Whether everything that was asked for so far is there, for these parts. */
+const isComplete = (language: Language, parts: string[]) => !parts.some((part) => partial.has(`${language} ${part}`));
+
+export async function talkPart(language: Language, name: string): Promise<{ talk: Talk; complete: boolean }> {
+  return { talk: await talkIn(language, name), complete: isComplete(language, ["lines", "words", name]) };
+}
+
+/** Every line this server has in a language, to save in translations/. */
+export async function linesToSave(language: Translated, part: string): Promise<{ lines: Record<string, string>; complete: boolean }> {
+  const { complete } = part === "screen" ? await screenIn(language) : await talkPart(language, part);
+  return { lines: { ...SAVED[language], ...found.get(language) }, complete };
+}
+
+/** What the browser needs to show the home screen in one language, and the lessons too if we wrote them. */
 export type Screen = {
   words: Words;
   home: Record<HomeLine | "safety", string>;
   questions: Record<string, string>; // the topics, by the name of their lesson
-  talks: Record<string, Talk>;
+  talks: Record<string, Talk>; // the lessons. In a translated language, each one comes on its own
   complete: boolean; // false if some lines are still in English and are worth asking for again
 };
 
 export async function screenIn(language: Language): Promise<Screen> {
-  const names = Object.keys(lessons["en-IN"]);
+  const names = isWritten(language) ? Object.keys(lessons[language]) : [];
   const [words, home, questions, talks] = await Promise.all([
     wordsIn(language),
     homeIn(language),
@@ -222,6 +253,6 @@ export async function screenIn(language: Language): Promise<Screen> {
     home: { ...(Object.fromEntries(Object.entries(home).map(([k, l]) => [k, l.show])) as Record<HomeLine, string>), safety: SAFETY[language].show },
     questions,
     talks: Object.fromEntries(names.map((name, i) => [name, talks[i]])),
-    complete: ![...partial].some((name) => name.startsWith(language)),
+    complete: isComplete(language, ["words", "home", "questions"]),
   };
 }

@@ -11,7 +11,7 @@ import { COVERS } from "@/lib/covers";
 import { hear } from "@/lib/hear";
 import type { HomeLine } from "@/lib/homeLines";
 import { DEFAULT_LANGUAGE, htmlLang, isWritten, LANGUAGES, liveLang, type Language, type Translated, type Written } from "@/lib/languages";
-import type { Screen } from "@/lib/local";
+import type { Screen, Talk } from "@/lib/local";
 import { player } from "@/lib/player";
 import { post } from "@/lib/post";
 import { readLearned, readProfile, savedScreen, saveProfile, saveScreen, type Profile } from "@/lib/profile";
@@ -59,7 +59,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   const handsFree = useRef(true); // the mic opens by itself, unless it had a problem
 
   const screens = useRef<Partial<Record<Language, Screen>>>(written);
-  const coming = useRef(new Map<Language, Promise<string | null>>()); // screens on their way
+  const coming = useRef(new Map<string, Promise<string | null>>()); // screens and lessons on their way
 
   const missed = useRef(0); // answers in a row that he couldn't use
 
@@ -132,36 +132,57 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   }
   const showProblem = (code: string) => setTip(problem(now().words, code));
 
-  /** Get the app in a language that we don't write ourselves. Resolves with the problem, if there is one. */
-  function load(id: Language, more = 3): Promise<string | null> {
-    let loading = coming.current.get(id);
+  /** Ask until every line is there. A new language or lesson can take a few requests the first time. */
+  async function whole<T extends { complete: boolean }>(url: string): Promise<T> {
+    for (let left = 4; ; left--) {
+      try {
+        const part = await post<T>(url, {}, new AbortController().signal);
+        if (part.complete || !left) return part;
+      } catch (e) {
+        if (!left || (e as Error).message !== "failed") throw e;
+      }
+      await wait(1500);
+    }
+  }
+
+  /** Do something once, unless it fails. Resolves with the problem, if there is one. */
+  function once(name: string, get: () => Promise<void>): Promise<string | null> {
+    let loading = coming.current.get(name);
     if (!loading) {
-      loading = post<Screen>(`/api/screen?lang=${id}`, {}, new AbortController().signal).then(
-        (screen) => {
-          screens.current[id] = screen;
-          if (screen.complete) saveScreen(id, screen);
-          else {
-            // Some lines are still in English. Ask again soon, a few times
-            coming.current.delete(id);
-            if (more > 0) setTimeout(() => load(id, more - 1), 6000);
-          }
-          return null;
-        },
+      loading = get().then(
+        () => null,
         (e: Error) => {
-          coming.current.delete(id); // try again next time
+          coming.current.delete(name); // try again next time
           return e.message;
         },
       );
-      coming.current.set(id, loading);
+      coming.current.set(name, loading);
     }
     return loading;
   }
 
-  /** The cover already shows the new language. If the rest takes a moment, he says so. */
-  async function bring(id: Language, signal: AbortSignal): Promise<string | null> {
-    if (screens.current[id] || isWritten(id)) return null;
+  /** Get the home screen in a language that we don't write ourselves. Its lessons follow, one by one. */
+  const load = (id: Language) =>
+    once(id, async () => {
+      const screen = await whole<Screen>(`/api/screen?lang=${id}`);
+      screens.current[id] = { ...screen, talks: { ...screens.current[id]?.talks } };
+      if (screen.complete) saveScreen(id, screens.current[id]);
+      void (async () => {
+        for (const { topic } of OPEN_TOPICS) await loadTalk(id, topic.lesson!.name);
+      })();
+    });
+
+  const loadTalk = (id: Language, name: string) =>
+    once(`${id} ${name}`, async () => {
+      const { talk, complete } = await whole<{ talk: Talk; complete: boolean }>(`/api/talk?lang=${id}&lesson=${name}`);
+      const screen = screens.current[id]!;
+      screens.current[id] = { ...screen, talks: { ...screen.talks, [name]: talk } };
+      if (complete && screen.complete) saveScreen(id, screens.current[id]);
+    });
+
+  /** Wait for something in his new language. If it takes a moment, he says so. */
+  async function bring(loading: Promise<string | null>, id: Translated, signal: AbortSignal): Promise<string | null> {
     setPhase("thinking");
-    const loading = load(id);
     const slow = await Promise.race([loading.then(() => false), wait(500).then(() => true)]);
     if (slow && !signal.aborted) {
       await say("wait", COVERS[id].wait, signal);
@@ -324,7 +345,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
       setBubble(COVERS[change.language as Translated]?.wait ?? "");
       known.current = { ...before, ...change };
       setProfile(known.current);
-      const trouble = await bring(change.language, signal);
+      const trouble = await bring(load(change.language), change.language as Translated, signal);
       if (signal.aborted) return;
       if (trouble) {
         known.current = before;
@@ -352,10 +373,19 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   async function choose(chosen: Topic) {
     const signal = newTurn();
     const { name } = chosen.lesson!;
-    setTopic(chosen);
-    setStep("ready");
     setChoices(false);
     setHeard("");
+    if (!now().talks[name]) {
+      // Still on its way, so stay on this page until it is here
+      const trouble = await bring(loadTalk(speaks(), name), speaks() as Translated, signal);
+      if (signal.aborted) return;
+      if (trouble) {
+        setPhase("idle");
+        return showProblem(trouble);
+      }
+    }
+    setTopic(chosen);
+    setStep("ready");
     const spoken = await say("yes", `${now().home.yes} ${now().talks[name].opening}`, signal, name);
     if (spoken !== null) setPhase("idle");
   }
@@ -373,7 +403,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
     tapped();
     if (!screens.current[speaks()]) {
       const signal = newTurn();
-      const trouble = await bring(speaks(), signal);
+      const trouble = await bring(load(speaks()), speaks() as Translated, signal);
       if (signal.aborted) return;
       if (trouble) {
         known.current = { ...known.current, language: undefined }; // then he asks again

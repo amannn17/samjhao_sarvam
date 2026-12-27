@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lessons } from "../lessons/index.ts";
+import { SAVED } from "../translations/index.ts";
 import { SAFETY, SOUNDS } from "./chiku.ts";
 import { isWritten, LANGUAGES, type Translated } from "./languages.ts";
 import { COVERS } from "./covers.ts";
@@ -35,9 +36,9 @@ test("many lines go in few requests, and rows that come back merged are sent aga
     return text.split("\n").length > 2 ? back.replaceAll("\n", " ") : back;
   };
   const sources = ["One thing.", "Two of them?", "+", "Three here.", "Four now."].map((text) => ({ text }));
-  const good = await translateAll(sources, "ta-IN", tamil);
+  const good = await translateAll(sources, "ta-IN", { translate: tamil });
   assert.deepEqual(good.lines, ["தமிழ் தமிழ்.", "தமிழ் தமிழ் தமிழ்?", "+", "தமிழ் தமிழ்.", "தமிழ் தமிழ்."]);
-  assert.deepEqual((await translateAll(sources, "ta-IN", merges)).lines, good.lines);
+  assert.deepEqual((await translateAll(sources, "ta-IN", { translate: merges })).lines, good.lines);
   assert.equal(calls, 3);
 });
 
@@ -47,19 +48,45 @@ test("a line that fails gets a second try, then stays in English", async () => {
     modes.push(mode);
     return text === "Hello there." && mode === "modern-colloquial" ? "வணக்கம்." : "Sorry";
   };
-  const { lines, complete } = await translateAll([{ text: "Hello there." }], "ta-IN", poor);
+  const { lines, complete } = await translateAll([{ text: "Hello there." }], "ta-IN", { translate: poor });
   assert.deepEqual([lines, complete, modes], [["வணக்கம்."], true, ["classic-colloquial", "modern-colloquial"]]);
-  assert.deepEqual((await translateAll([{ text: "Bye." }], "ta-IN", poor)).lines, ["Bye."]);
-  const down = await translateAll([{ text: "Bye." }], "ta-IN", async () => Promise.reject(new Error("busy")));
+  assert.deepEqual((await translateAll([{ text: "Bye." }], "ta-IN", { translate: poor })).lines, ["Bye."]);
+  const down = await translateAll([{ text: "Bye." }], "ta-IN", { translate: async () => Promise.reject(new Error("busy")) });
   assert.deepEqual(down, { lines: ["Bye."], complete: false }, "so that it is tried again later");
   const picky: Translate = async (_, __, mode) => (mode === "modern-colloquial" ? "வணக்கம்." : Promise.reject(Object.assign(new Error("no"), { status: 400 })));
-  assert.deepEqual(await translateAll([{ text: "Bye." }], "ta-IN", picky), { lines: ["வணக்கம்."], complete: true }, "a style that is refused");
+  assert.deepEqual(await translateAll([{ text: "Bye." }], "ta-IN", { translate: picky }), { lines: ["வணக்கம்."], complete: true }, "a style that is refused");
+});
+
+test("saved lines come first, and a slow answer doesn't hold up the rest", async () => {
+  const asked: string[] = [];
+  const found: string[] = [];
+  const slow: Translate = async (text, ...rest) => {
+    asked.push(text);
+    if (text.length > 800) await new Promise((done) => setTimeout(done, 300));
+    return tamil(text, ...rest);
+  };
+  const sources = ["Saved line.", "New line.", `${"Long words here ".repeat(56)}.`].map((text) => ({ text }));
+  const { lines, complete } = await translateAll(sources, "ta-IN", {
+    translate: slow,
+    saved: { "Saved line.": "சேமித்த வரி." },
+    until: Date.now() + 100,
+    found: (english) => found.push(english),
+  });
+  assert.deepEqual(lines.slice(0, 2), ["சேமித்த வரி.", "தமிழ் தமிழ்."]);
+  assert.ok(!complete && lines[2] === sources[2].text, "the slow one is left for the next request");
+  assert.ok(!asked.some((text) => text.includes("Saved")));
+  assert.deepEqual(found, ["New line."]);
+});
+
+test("every saved line belongs to its language", () => {
+  for (const id of others)
+    for (const [english, line] of Object.entries(SAVED[id])) assert.doesNotMatch(lineProblem(line, { text: english }, id) ?? "", /script/, `${id}: ${line}`);
 });
 
 test("a whole chat in a translated lesson", async () => {
-  const { value: lines } = await translateLines("ta-IN", tamil);
+  const { value: lines } = await translateLines("ta-IN", { translate: tamil });
   for (const english of Object.values(lessons["en-IN"])) {
-    const { value: lesson, complete } = await translateLesson(english, lines, "ta-IN", tamil);
+    const { value: lesson, complete } = await translateLesson(english, lines, "ta-IN", { translate: tamil });
     assert.ok(complete);
     for (const idea of lesson.ideas) {
       for (const part of ["label", "hint", "tell", "check", "easy", "answer"] as const) assert.match(idea[part].speak, /தமிழ்/);

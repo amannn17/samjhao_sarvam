@@ -10,7 +10,7 @@ import { newMemory } from "@/lib/memory";
 import { upNext } from "@/lib/turn";
 import { keepVoice } from "@/lib/voice";
 
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 /** Chiku's voice on the home screen. Only lines that we wrote, so nobody can use it for other text. */
 export async function POST(req: Request) {

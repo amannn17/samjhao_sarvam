@@ -8,7 +8,7 @@ export type Profile = { language?: Language; cls?: number; subject?: Subject };
 
 const KEY = "samjhao";
 const LEARNED = "samjhao-learned";
-const SCREEN = "samjhao-screen-2"; // raise the number when Screen changes
+const SCREEN = "samjhao-screen-3"; // raise the number when Screen changes
 
 export function readProfile(): Profile {
   try {

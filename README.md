@@ -88,7 +88,8 @@ Hinglish and English are written by us. Marathi, Bengali, Gujarati, Punjabi, Tam
 <img src="docs/languages.png" alt="Chiku asks which language to talk in. Nine of the eleven choices have a New tag" width="240">
 
 1. **It switches at once.** We wrote the notebook cover, the subjects and the main buttons in every language ([`lib/covers.ts`](lib/covers.ts)). They are there the moment a language is tapped, and Chiku says "one minute" in it while the rest arrives. On the next visit the app opens in that language.
-2. **Translated once, then kept.** The first time someone picks Tamil, Mayura translates Chiku's English lines, the other buttons and the lessons. The answers are saved, so the next student doesn't wait and Chiku always words a line in the same way.
+2. **Translated once, then kept.** The first time someone picks a language, Mayura translates Chiku's English lines and the buttons. Each lesson follows on its own, so a new one never holds up the rest. A slow translation continues in the next request, before Vercel's 60 second limit. The answers are kept, so the next student shouldn't have to wait.
+   Finished lines can also be saved in [`translations`](translations), one file for each language. Saved lines are used first and cost nothing, and a speaker can correct them there. The files are still empty.
 3. **Checked before anyone sees it.** Code in [`lib/translate.ts`](lib/translate.ts) looks for the wrong script, a line that is too long, or an English answer word in a hint. A line that fails twice stays in English.
 4. **School-book words stay in English**, such as "interest" and "evaporation", as in the notebook.
 5. **The student's answer is never translated.** Saaras writes it in their own script, and Sarvam-105B marks those words against the same key facts.
@@ -196,7 +197,7 @@ These are simple word checks, so they catch the common slips and not every possi
 | The live words stop or never start | The student just keeps talking. The whole recording is sent at the end anyway |
 | Internet drops, or a reply fails | "Phir se bhejo" sends the same answer again, with no need to repeat it |
 | Chiku's voice fails, or the browser blocks sound | His question is still on screen, and "Phir se suno" plays it if the sound was blocked |
-| A translation fails | Chiku says that line in English, and it is tried again later |
+| A translation fails or is slow | The app asks again a few times. A line that still isn't there is said in English, and tried again later |
 | Too many requests from one connection | A limit set in Vercel's firewall pauses them for a few minutes. Chiku says that he is busy, and the student can send the same answer again |
 | A long answer | Recording stops at 25 seconds, with a warning 5 seconds before |
 | A mention of danger or serious distress | The model is asked to flag it. The game then stops and points them to a trusted adult |
