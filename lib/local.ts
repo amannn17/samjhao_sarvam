@@ -202,6 +202,7 @@ export type Talk = {
   opening: string;
   labels: Record<string, string>; // the open questions in his notebook
   terms: Record<string, string | undefined>; // and the school-book words
+  school?: Record<string, string[]>; // for each fact, what gets a highlight when the student says it
   fresh: Memory; // a chat that hasn't started
 };
 
@@ -220,6 +221,7 @@ export function talkAbout(lesson: Lesson, name: string, words: Words): Talk {
     opening: lesson.opening.show,
     labels: Object.fromEntries(lesson.ideas.map((i) => [i.id, i.label.show])),
     terms: Object.fromEntries(lesson.ideas.map((i) => [i.id, i.term?.name])),
+    school: isWritten(lesson.language) ? Object.fromEntries(lesson.ideas.flatMap(({ id, term }) => (term?.heard ? [[id, [...term.words, ...term.heard]]] : []))) : {},
     fresh: newMemory(lesson),
   };
 }

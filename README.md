@@ -49,10 +49,10 @@ The homepage never listens to you and doesn't call Sarvam. Its chat is an exampl
 **Then you teach him**
 
 1. Tap "Haan, suno!". The mic opens, because he has already asked. The first time, your browser asks if it may use it.
-2. Explain in Hindi, English or a mix. Your words appear in pencil in Chiku's notebook while you speak, with Hindi in its own script, and change to English letters when you finish. The nine other languages keep their own script. The mic stops after 2 seconds of silence, or when you tap it.
+2. Explain in Hindi, English or a mix. Your words appear in pencil in Chiku's notebook while you speak, with Hindi in its own script, and change to English letters when you finish. The nine other languages keep their own script. The mic stops after 2 seconds of silence, or when you tap it. In Hinglish and English, a school-book word such as "evaporation" gets a yellow highlight as soon as you say it. That is a cheer for the word, not a tick: the tick needs the idea.
 3. Each lesson has 3 to 5 key facts. Chiku ticks every fact you explain, in any order, and gives you a hint for one that is missing.
 4. When a fact becomes clear he goes "Ohhh!", the first time with your name, and **your own words** turn from pencil to blue ink where they stand, with a tick in the margin. If you didn't use the proper term for it, he tells you: "Is extra paise ko interest kehte hain." A highlighter sweeps over the term in the notebook, and it stays there a moment before the page turns.
-5. When you have explained them all, he has understood, and so have you. The last page shows your words and the terms together. If something is still open, he offers to try it again. He never asks the same question twice in a row, unless an answer was off topic.
+5. When you have explained them all, he has understood, and so have you. The last page shows your words, with the terms that you used highlighted and the others in red. If it is longer than the screen, the paper scrolls, and a small arrow says so. If something is still open, he offers to try it again. He never asks the same question twice in a row, unless an answer was off topic.
 6. Once he understands all of it, he sticks the topic's character on the page. The big button then leads to the next topic, and the finished one has a tick.
 
 An example we wrote, to show the idea:
@@ -258,7 +258,7 @@ They never needed "Pata nahi", so that path still has to be tried by a new user.
 - **Only Chiku has white in his eyes.** They follow your finger and read along as you type your name. The topics have plain dark eyes, so he is the one who is alive.
 - **Your name, but not in every line.** He says it when he asks for a topic, at his first "Ohhh!" and when he has understood everything.
 - **Hands-free, like a real chat.** You tap your way to a topic. From then on you and Chiku take turns, and you can see and hear whose turn it is. When the mic opens there is a soft "ting", the button grows, and blue rings flow out of it, even before you speak. They reach further with your voice. When it is off, the button is smaller and still, with a speaker on it while Chiku talks. We changed this after a first-time user wasn't sure if the mic was on.
-- **One fact, one page.** The notebook starts with only the topic and fills in as you talk, so there is no list of blanks to get through. The question on it is always the one he has just asked aloud. Small ticks at the top show what he already understands.
+- **One fact, one page.** The notebook starts with only the topic and fills in as you talk, so there is no list of blanks to get through. It holds only the student's words. Chiku's questions are in his speech bubble, so nothing has to be read twice, and a hint there leaves out the small talk that he says aloud. Small ticks at the top show what he already understands.
 - **Your words appear as you speak.** You can see that you are being heard. The API key stays on the server: the sound passes through it on the way to Sarvam.
 - **Little waiting.** Your recording is already sent while you pause, "Ohhh!" comes before his next line is ready, and the help you may need next is voiced while you talk. Add `?time` to the link to see how long each step took.
 - **"Pata nahi" is always there on the student's turn.** Not knowing is a normal place to start, not an error.

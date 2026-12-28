@@ -64,7 +64,7 @@ export async function POST(req: Request) {
         if (kind !== "done" && kind !== "safety") next = memory;
         send({
           reply: {
-            text: line.show,
+            text: turn.bubble ?? line.show,
             kind,
             hint,
             terms: terms.map((t) => ({ text: t.show, fact: lesson.ideas.find((i) => i.term?.line === t)!.id })),

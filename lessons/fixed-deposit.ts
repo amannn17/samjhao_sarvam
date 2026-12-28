@@ -45,6 +45,7 @@ export const fixedDeposit: Lesson = {
       term: {
         name: "Fixed period",
         words: ["fixed period"],
+        heard: ["fix period", "फिक्स्ड पीरियड", "फिक्स पीरियड"],
         line: { show: "Is tay time ko fixed period kehte hain.", speak: "इस तय time को fixed period कहते हैं।" },
       },
       fact: "The money stays in the bank for a fixed time.",
@@ -84,6 +85,7 @@ export const fixedDeposit: Lesson = {
       term: {
         name: "Interest",
         words: ["interest", "byaj", "byaaj", "ब्याज"],
+        heard: ["इंटरेस्ट", "इन्टरेस्ट", "इंट्रेस्ट", "इन्ट्रेस्ट"],
         line: { show: "Is extra paise ko interest kehte hain.", speak: "इस extra पैसे को interest कहते हैं।" },
       },
       fact: "You get back more money than you put in.",
@@ -124,6 +126,7 @@ export const fixedDeposit: Lesson = {
       term: {
         name: "Penalty",
         words: ["penalty"],
+        heard: ["penalties", "पेनल्टी", "पेनाल्टी", "पैनल्टी", "पेनेल्टी"],
         line: { show: "Jo paise kat jaate hain, use penalty kehte hain.", speak: "जो पैसे कट जाते हैं, उसे penalty कहते हैं।" },
       },
       fact: "If you take the money out early, you earn less.",

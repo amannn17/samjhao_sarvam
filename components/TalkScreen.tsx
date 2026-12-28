@@ -63,7 +63,7 @@ type Props = Talk & {
   pass?: string; // the lesson itself, locked, if it was made from a photo
 };
 
-export function TalkScreen({ language, lesson, words, topic, invite, opening, labels, terms, fresh, asked: fromHome, onExit, pass }: Props) {
+export function TalkScreen({ language, lesson, words, topic, invite, opening, labels, terms, school, fresh, asked: fromHome, onExit, pass }: Props) {
   const about = `lesson=${lesson}&lang=${language}${pass ? `&topic=${encodeURIComponent(topic)}` : ""}`; // for our server
   const [phase, setPhase] = useState<Phase>(fromHome ? "opening-mic" : "start");
   const [bubble, setBubble] = useState(words.hello);
@@ -403,7 +403,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
         },
         patience,
         (ctx, source) => {
-          live = startLive(about, ctx, source, (text) => setPencil({ text, live: true }));
+          live = startLive(about, ctx, source, (text) => setPencil((p) => (p && !p.live ? p : { text, live: true }))); // a late word must not replace the finished text
           hangUp.current = () => live?.cancel();
         },
         () => !signal.aborted && setCaption(words.problems.noisy),
@@ -533,6 +533,8 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     };
   }, [theirTurn, speaking]);
 
+  // Over the mic, only what needs fixing. Everything else he says himself, and screen readers still get it
+  const trouble = Object.values(words.problems).includes(caption) || phase === "start";
   const allClear = notes.marks.every((m) => m.status === "clear");
   const anyClear = notes.marks.some((m) => m.status === "clear");
   const tryAgain = phase === "done" && !allClear; // he has offered to try the open one again
@@ -583,6 +585,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
           sticker={shape}
           labels={labels}
           terms={terms}
+          school={school}
           named={named}
           notes={notes}
           started={phase !== "start"}
@@ -593,7 +596,8 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
 
         <div className="controls">
           <p className="caption" role="status">
-            {caption && (phase !== "listening" || caption === words.problems.noisy) && <span>{caption}</span>}
+            {caption && phase !== "listening" && !trouble && <span className="unseen">{caption}</span>}
+            {caption && trouble && <span className={phase === "start" ? "" : "trouble"}>{caption}</span>}
             {pencil && !pencil.live && <span className="unseen">{pencil.text}</span>}
           </p>
           <div className="buttons">

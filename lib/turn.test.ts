@@ -257,7 +257,8 @@ test("the notebook only shows a question that he has just asked aloud", async ()
 test("the marking knows what a right answer to his last question says", async () => {
   const memory = newMemory(lesson);
   assert.equal(rightAnswer(memory, lesson), null, "his opening has no single answer");
-  const { memory: hinted } = await stuck(memory);
+  const { memory: hinted, bubble } = await stuck(memory);
+  assert.equal(bubble, time.hint.show, "the bubble has only the hint");
   assert.deepEqual(rightAnswer(hinted, lesson), { fact: "time", says: time.tell.show });
   const { memory: asked } = await stuck(hinted);
   assert.deepEqual(rightAnswer(asked, lesson), { fact: "time", says: time.answer.show });

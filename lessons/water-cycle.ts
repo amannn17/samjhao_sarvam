@@ -28,6 +28,7 @@ export const waterCycle: Lesson = {
       term: {
         name: "Evaporation",
         words: ["evaporation", "evaporate", "vashpikaran", "वाष्पीकरण"],
+        heard: ["evaporates", "evaporated", "evaporating", "इवेपोरेशन", "इवैपोरेशन", "इवापोरेशन", "एवापोरेशन", "एवेपोरेशन", "इवेपोरेट", "इवैपोरेट"],
         line: { show: "Paani ke bhaap banne ko evaporation kehte hain.", speak: "पानी के भाप बनने को evaporation कहते हैं।" },
       },
       fact: "The sun's heat makes water go up into the air.",
@@ -62,6 +63,7 @@ export const waterCycle: Lesson = {
       term: {
         name: "Condensation",
         words: ["condensation", "condense", "sanghanan", "संघनन"],
+        heard: ["condenses", "condensed", "condensing", "कंडेंसेशन", "कंडेनसेशन", "कन्डेन्सेशन", "कंडेंस"],
         line: { show: "Bhaap ke boond banne ko condensation kehte hain.", speak: "भाप के बूँद बनने को condensation कहते हैं।" },
       },
       fact: "Clouds are made of tiny drops of water.",

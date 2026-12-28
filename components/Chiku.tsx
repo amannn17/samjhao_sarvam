@@ -50,11 +50,6 @@ const Eye = ({ x, y, dx, dy }: { x: number; y: number; dx: number; dy: number })
   </g>
 );
 
-/** His hair is combed: a few lighter lines follow it. */
-const Strands = () => (
-  <path d="M80 134 C94 110 118 98 142 96 M96 142 C104 126 114 116 126 110 M196 98 C222 104 240 120 248 142 M212 118 C226 126 236 138 240 150" fill="none" stroke="#4b3d66" strokeWidth="4.5" strokeLinecap="round" />
-);
-
 /** The knitting of his jumper and the light on his face. Every drawing of him uses them, so they are in app/layout.tsx, once. */
 export const ChikuPaint = () => (
   <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
@@ -87,7 +82,6 @@ const POSES: Record<Pose, (mouth: Mouth, mark: number) => ReactNode> = {
       <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="url(#skin)" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
-      <Strands />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
       <path transform="translate(0 -11)" d="M98 154 C106 145 118 144 128 150" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <path transform="translate(0 -11)" d="M192 150 C202 144 214 145 222 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
@@ -121,7 +115,6 @@ const POSES: Record<Pose, (mouth: Mouth, mark: number) => ReactNode> = {
       <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="url(#skin)" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
-      <Strands />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
       <path transform="translate(0 -11)" d="M98 160 C106 152 118 151 127 155" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <path transform="translate(0 -11)" d="M193 150 C203 144 215 146 223 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
@@ -159,7 +152,6 @@ const POSES: Record<Pose, (mouth: Mouth, mark: number) => ReactNode> = {
       <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="url(#skin)" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
-      <Strands />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
       <path transform="translate(0 -11)" d="M98 160 C106 152 118 151 127 155" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <path transform="translate(0 -11)" d="M193 150 C203 144 215 146 223 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
@@ -199,7 +191,6 @@ const POSES: Record<Pose, (mouth: Mouth, mark: number) => ReactNode> = {
       <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="url(#skin)" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
-      <Strands />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
       <path transform="translate(0 -11)" d="M98 154 C106 145 118 144 128 150" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <path transform="translate(0 -11)" d="M192 150 C202 144 214 145 222 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
@@ -248,7 +239,6 @@ const POSES: Record<Pose, (mouth: Mouth, mark: number) => ReactNode> = {
       <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="url(#skin)" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
-      <Strands />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
       <path transform="translate(0 -11)" d="M106 159 C114 151 126 150 136 153" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <path transform="translate(0 -11)" d="M200 144 C210 136 223 138 231 147" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
@@ -286,7 +276,6 @@ const POSES: Record<Pose, (mouth: Mouth, mark: number) => ReactNode> = {
       <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="url(#skin)" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
-      <Strands />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
       <path transform="translate(0 -11)" d="M98 154 C106 145 118 144 128 150" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <path transform="translate(0 -11)" d="M192 150 C202 144 214 145 222 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
@@ -325,7 +314,6 @@ const POSES: Record<Pose, (mouth: Mouth, mark: number) => ReactNode> = {
       <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="url(#skin)" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
-      <Strands />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
       <path transform="translate(0 -11)" d="M98 154 C106 145 118 144 128 150" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <path transform="translate(0 -11)" d="M192 150 C202 144 214 145 222 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
@@ -364,7 +352,6 @@ const POSES: Record<Pose, (mouth: Mouth, mark: number) => ReactNode> = {
       <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="url(#skin)" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
-      <Strands />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
       <path transform="translate(0 -11)" d="M97 157 C104 148 117 143 129 143" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <path transform="translate(0 -11)" d="M191 143 C203 143 216 148 223 157" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
@@ -402,7 +389,6 @@ const POSES: Record<Pose, (mouth: Mouth, mark: number) => ReactNode> = {
       <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="url(#skin)" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
-      <Strands />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
       <path d="M96 152 C105 143 119 143 128 149" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M192 149 C201 143 215 143 224 152" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
@@ -452,7 +438,6 @@ const POSES: Record<Pose, (mouth: Mouth, mark: number) => ReactNode> = {
       <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="url(#skin)" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
-      <Strands />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
       <path d="M94 149 C102 139 118 137 130 145" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M190 145 C202 137 218 139 226 149" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
@@ -511,7 +496,6 @@ const POSES: Record<Pose, (mouth: Mouth, mark: number) => ReactNode> = {
       <ellipse cx="260" cy="194" rx="9" ry="12" fill="#9a5836" />
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="url(#skin)" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
-      <Strands />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
       <path transform="translate(0 -11)" d="M88 160 C97 152 110 153 119 160" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <path transform="translate(0 -11)" d="M179 160 C188 153 201 152 210 160" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />

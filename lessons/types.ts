@@ -29,6 +29,9 @@ export type Term = {
   name: string; // as it stands in Chiku's notebook
   words: string[]; // if the student or Chiku has said any of these, he doesn't bring it up again
   line: Line; // how he says it, once they have explained the fact in their own words
+  // Other forms, and how the live words may spell it in Hindi script. When the student says one
+  // of these or one of "words", it gets a highlight. Left out: no highlight in this lesson.
+  heard?: string[];
 };
 
 // One key fact. The student has either explained it, or not yet.

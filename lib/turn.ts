@@ -18,6 +18,7 @@ export type TurnResult = {
   kind: Kind;
   prepared: boolean; // not written live, so its voice can be reused
   hint?: boolean; // this line is a hint
+  bubble?: string; // for a hint: only the hint itself, because he says the rest aloud
   terms?: Line[]; // the words for what they just explained, said before anything else
   explain?: { whole: boolean; steps: Step[] }; // said and drawn first, before the line
   memory: Memory;
@@ -124,7 +125,7 @@ export async function takeTurn(
       case "hint": {
         const line = understood ? join(lines.more, idea.hint) : hintLine(memory, lesson, idea, reply === "stuck");
         mark.hinted = true;
-        return { line, kind: "help", prepared: true, hint: true, memory: asks(memory, line) };
+        return { line, kind: "help", prepared: true, hint: true, bubble: idea.hint.show, memory: asks(memory, line) };
       }
       case "explain":
         memory.explained = true;
@@ -164,7 +165,7 @@ function guideOn(memory: Memory, lesson: Lesson, id: string, lead: Line): TurnRe
   else if (!mark.asked) mark.asked = true;
   else mark.again = true;
   const line = join(lead, ask);
-  return { line, kind: hint ? "help" : "question", prepared: true, hint, memory: asks(memory, line) };
+  return { line, kind: hint ? "help" : "question", prepared: true, hint, ...(hint && { bubble: idea.hint.show }), memory: asks(memory, line) };
 }
 
 /** Nothing worked for this step. He doesn't know it either, so it stays open for their teacher. */
@@ -280,7 +281,7 @@ function tryAgain(memory: Memory, lesson: Lesson): TurnResult {
   const idea = ideaOf(lesson, mark.id);
   if (!memory.explained) {
     const line = join(lines.retry, idea.hint);
-    return { line, kind: "help", prepared: true, hint: true, memory: asks(memory, line) };
+    return { line, kind: "help", prepared: true, hint: true, bubble: idea.hint.show, memory: asks(memory, line) };
   }
   // Everything has been explained, so go back to that part first
   const steps = [{ line: join(lines.retry, idea.tell), part: idea.id }];

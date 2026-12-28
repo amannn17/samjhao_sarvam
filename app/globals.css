@@ -16,7 +16,6 @@
   --row: clamp(31px, 5.45dvh, 46px);
   --top: clamp(32px, 4.75dvh, 40px);
   --mic: clamp(72px, 10.5dvh, 90px);
-  --controls: calc(var(--mic) + 44px);
 }
 
 @media (max-height: 600px) {
@@ -313,15 +312,20 @@ h1 {
   font-size: 13.5px;
 }
 
-/* The notebook reaches the bottom of the screen. The mic sits on the page. */
+/* The paper ends above the mic, so nothing ever covers the writing */
 .book {
-  position: relative;
   flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px 22px 0 0;
+  background: #fff;
 }
 
 .notebook {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   border-radius: 22px 22px 0 0;
   background: #fff;
@@ -331,15 +335,69 @@ h1 {
 .page {
   position: absolute;
   inset: 0;
-  padding-bottom: var(--controls);
-  display: flex;
-  flex-direction: column;
-  background: repeating-linear-gradient(var(--rule) 0 1px, transparent 1px var(--row)) 0 var(--top) no-repeat #fff;
+  background: #fff;
   color: #1b2350;
   font-family: var(--font-hand), var(--scripts), cursive;
 }
 
-.page::before {
+/* The last page has the most to read, so its lines are closer */
+.page.end {
+  --row: clamp(28px, 4.7dvh, 36px);
+}
+
+/* Like real paper: the lines and the margin move with the writing */
+.paper {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.sheet {
+  position: relative;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: repeating-linear-gradient(var(--rule) 0 1px, transparent 1px var(--row)) 0 var(--top) no-repeat #fff;
+}
+
+.sheet.drawn {
+  height: 100%;
+}
+
+/* There is more under the edge */
+.fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 52px;
+  background: linear-gradient(rgb(255 255 255 / 0), #fff 85%);
+  pointer-events: none;
+}
+
+.more {
+  position: absolute;
+  right: 12px;
+  bottom: 2px;
+  width: 44px;
+  height: 44px;
+  border: 5px solid transparent;
+  border-radius: 50%;
+  background: var(--blue) padding-box;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  animation: nudge 1.4s ease-in-out infinite;
+}
+
+@keyframes nudge {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.sheet::before {
   content: "";
   position: absolute;
   left: 48px;
@@ -405,10 +463,7 @@ h1 {
 }
 
 .page ul {
-  flex: 0 1 auto;
   min-height: var(--row);
-  overflow-y: auto;
-  scrollbar-width: none;
   list-style: none;
 }
 
@@ -429,6 +484,27 @@ h1 {
   font-size: 17px;
   color: #4d5268;
   overflow-wrap: anywhere;
+}
+
+/* A school-book word, as soon as they say it */
+.page mark {
+  color: #1b2350;
+  background: linear-gradient(#ffe06b 0 0) 0 0 / 100% 100% no-repeat;
+  border-radius: 4px;
+  box-decoration-break: clone;
+  animation: highlight 0.45s ease-out backwards;
+}
+
+.pencil .ink mark {
+  color: #1c3fb0;
+}
+
+.page .clear mark {
+  color: #1c3fb0;
+}
+
+.page .swept {
+  animation: none;
 }
 
 /* What he has just understood turns from pencil to blue ink, in reading order */
@@ -541,6 +617,10 @@ span.sign {
 }
 
 /* The last page has every fact, so a term shares the line if there is room */
+.all li {
+  font-size: 16px;
+}
+
 .all .words,
 .all .term {
   display: inline;
@@ -681,12 +761,9 @@ span.sign {
 }
 
 .controls {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  flex: none;
   z-index: 2;
-  padding: 0 10px max(12px, env(safe-area-inset-bottom));
+  padding: 8px 10px max(12px, env(safe-area-inset-bottom));
 }
 
 .caption {
@@ -703,6 +780,13 @@ span.sign {
   font-size: 16px;
   line-height: 1.3;
   font-weight: 500;
+}
+
+.caption > .trouble:not(.unseen) {
+  flex: 1;
+  padding: 8px 12px;
+  background: #ffe9a3;
+  font-weight: 600;
 }
 
 .buttons {
@@ -984,6 +1068,8 @@ span.sign {
   .eye,
   .curl,
   .words,
+  .page mark,
+  .more,
   .ink,
   .landing,
   .twirled,

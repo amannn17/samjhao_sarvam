@@ -29,6 +29,7 @@ export const fractions: Lesson = {
       term: {
         name: "Fractional unit",
         words: ["fractional unit", "unit fraction"],
+        heard: ["fractional units", "unit fractions", "फ्रैक्शनल यूनिट", "यूनिट फ्रैक्शन"],
         line: { show: "Aise ek barabar hisse ko fractional unit kehte hain.", speak: "ऐसे एक बराबर हिस्से को fractional unit कहते हैं।" },
       },
       fact: "The parts of a fraction must be equal.",
@@ -64,6 +65,7 @@ export const fractions: Lesson = {
         name: "Denominator",
         // Not "har", its Hindi name, because that also means "every"
         words: ["denominator"],
+        heard: ["denominators", "डिनॉमिनेटर", "डिनोमिनेटर", "डेनोमिनेटर", "डेनॉमिनेटर"],
         line: { show: "Neeche wale number ko denominator kehte hain.", speak: "नीचे वाले number को denominator कहते हैं।" },
       },
       fact: "The bottom number of a fraction tells how many equal parts the whole is cut into.",
@@ -98,6 +100,7 @@ export const fractions: Lesson = {
       term: {
         name: "Numerator",
         words: ["numerator"],
+        heard: ["numerators", "न्यूमरेटर", "न्यूमेरेटर", "न्युमरेटर"],
         line: { show: "Upar wale number ko numerator kehte hain.", speak: "ऊपर वाले number को numerator कहते हैं।" },
       },
       fact: "The top number of a fraction tells how many of the parts we mean.",
