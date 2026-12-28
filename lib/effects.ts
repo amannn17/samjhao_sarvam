@@ -77,6 +77,23 @@ export const effects = {
         tone.stop(now + TING_MS / 1000);
       }
     }),
+  /** His hair is let go: it wobbles, lower and lower. */
+  boing: () =>
+    play((ctx, now) => {
+      const tone = ctx.createOscillator();
+      tone.type = "triangle";
+      const gain = ctx.createGain();
+      for (let i = 0; i < 7; i++) {
+        tone.frequency.setValueAtTime(230 + 26 * i, now + i * 0.07);
+        tone.frequency.exponentialRampToValueAtTime(420 - 24 * i, now + i * 0.07 + 0.06);
+      }
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+      tone.connect(gain).connect(ctx.destination);
+      tone.start(now);
+      tone.stop(now + 0.52);
+    }),
   page: () => play((ctx, now) => paper(ctx, now + 0.05, 0.5, 900, 3200, 0.18)),
   sticker: () =>
     play((ctx, now) => {

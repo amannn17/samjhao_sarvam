@@ -1,50 +1,35 @@
-// What Chiku says on the home screen. "show" is on screen, "speak" is read aloud.
+// What Chiku says before a lesson. "show" is on screen, "speak" is read aloud.
 import type { Line } from "../lessons/types.ts";
 import type { Written } from "./languages.ts";
 
 export type HomeLine =
-  | "hello"
-  | "back" // the next visit
+  | "wake" // his hair was pulled
   | "language"
-  | "comfort" // the same question, if they said nothing or aren't feeling great
-  | "cls"
-  | "subject"
+  | "name"
   | "topic"
-  | "yes" // they chose a topic. The lesson's own opening question follows
-  | "editLanguage"
-  | "editClass"
-  | "editSubject"
-  | "again"; // he didn't understand the answer
+  | "back" // the next visit
+  | "next"; // after a lesson
+
+/** The lines that start with the student's name, if he knows it. */
+export const WITH_NAME: HomeLine[] = ["topic", "back"];
 
 const say = (text: string): Line => ({ show: text, speak: text });
 
 export const HOME_LINES: Record<Written, Record<HomeLine, Line>> = {
   "hi-IN": {
-    hello: { show: "Hello! Kaise ho?", speak: "Hello! कैसे हो?" },
-    back: { show: "Arre, phir aa gaye! Aaj kya samjhaoge?", speak: "अरे, फिर आ गए! आज क्या समझाओगे?" },
-    language: { show: "Main bhi mast! Kaunsi bhasha mein baat karein?", speak: "मैं भी मस्त! कौनसी भाषा में बात करें?" },
-    comfort: { show: "Koi baat nahi! Kaunsi bhasha mein baat karein?", speak: "कोई बात नहीं! कौनसी भाषा में बात करें?" },
-    cls: { show: "Theek hai! Tum kaunsi class mein ho?", speak: "ठीक है! तुम कौनसी class में हो?" },
-    subject: { show: "Wah! Aur kaunsa subject?", speak: "वाह! और कौनसा subject?" },
-    topic: { show: "Inmein se mujhe kya samjhaoge?", speak: "इनमें से मुझे क्या समझाओगे?" },
-    yes: { show: "Haan, yahi!", speak: "हाँ, यही!" },
-    editLanguage: { show: "Achha, toh kaunsi bhasha?", speak: "अच्छा, तो कौनसी भाषा?" },
-    editClass: { show: "Achha, toh kaunsi class?", speak: "अच्छा, तो कौनसी class?" },
-    editSubject: { show: "Achha, toh kaunsa subject?", speak: "अच्छा, तो कौनसा subject?" },
-    again: { show: "Hmm, yeh nahi mila. Tap karke chuno na!", speak: "हम्म, यह नहीं मिला। Tap करके चुनो ना!" },
+    wake: { show: "Mujhe kuch samajh nahi aata! Tum samjhaoge?", speak: "मुझे कुछ समझ नहीं आता! तुम समझाओगे?" },
+    language: { show: "Kaunsi bhasha mein baat karein?", speak: "कौनसी भाषा में बात करें?" },
+    name: { show: "Main tumhe kya bulaun?", speak: "मैं तुम्हें क्या बुलाऊँ?" },
+    topic: { show: "Mujhe kya samjhaoge?", speak: "मुझे क्या समझाओगे?" },
+    back: { show: "Aaj kya samjhaoge?", speak: "आज क्या समझाओगे?" },
+    next: { show: "Ab kya samjhaoge?", speak: "अब क्या समझाओगे?" },
   },
   "en-IN": {
-    hello: say("Hello! How are you?"),
-    back: say("You're back! What will you teach me today?"),
-    language: say("I'm great too! Which language shall we talk in?"),
-    comfort: say("That's okay! Which language shall we talk in?"),
-    cls: say("Great! Which class are you in?"),
-    subject: say("Wow! And which subject?"),
-    topic: say("Which of these will you teach me?"),
-    yes: say("Yes, this one!"),
-    editLanguage: say("Okay, so which language?"),
-    editClass: say("Okay, so which class?"),
-    editSubject: say("Okay, so which subject?"),
-    again: say("Hmm, I can't find that. Tap one to choose!"),
+    wake: say("I don't get anything! Will you teach me?"),
+    language: say("Which language shall we talk in?"),
+    name: say("What should I call you?"),
+    topic: say("What will you teach me?"),
+    back: say("What will you teach me today?"),
+    next: say("What will you teach me now?"),
   },
 };

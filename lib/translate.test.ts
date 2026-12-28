@@ -2,10 +2,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lessons } from "../lessons/index.ts";
+import { TOPICS } from "../lessons/syllabus.ts";
 import { SAVED } from "../translations/index.ts";
 import { SAFETY, SOUNDS } from "./chiku.ts";
 import { isWritten, LANGUAGES, type Translated } from "./languages.ts";
 import { COVERS } from "./covers.ts";
+import { HOME_LINES } from "./homeLines.ts";
 import { closing } from "./lines.ts";
 import { translateLesson, translateLines } from "./local.ts";
 import { arrange, PAGE } from "./layouts.ts";
@@ -13,6 +15,7 @@ import { quoteProblem } from "./marking.ts";
 import { newMemory } from "./memory.ts";
 import { saysDontKnow, takeTurn } from "./turn.ts";
 import { lineProblem, translateAll, type Translate } from "./translate.ts";
+import { WORDS } from "./words.ts";
 
 const others = LANGUAGES.map((l) => l.id).filter((id) => !isWritten(id)) as Translated[];
 /** Stands in for Mayura: the same number of words, all Tamil. Ends its questions with a full stop, as it might. */
@@ -114,11 +117,19 @@ test("a whole chat in a translated lesson", async () => {
   }
 });
 
+test("the opening is there in every language, without a wait", () => {
+  const lines = [
+    ...Object.values(HOME_LINES["en-IN"]).map((l) => l.show),
+    ...TOPICS.map((t) => t.ask["en-IN"].show),
+    ...(["pull", "orTap", "yourName", "notNow", "goOn", "listen", "changeName", "changeLanguage", "nextTopic"] as const).map((k) => WORDS["en-IN"][k]),
+  ];
+  for (const id of others) for (const english of lines) assert.equal(lineProblem(SAVED[id][english] ?? "", { text: english }, id), null, `${id}: ${english}`);
+});
+
 test("what we wrote for every language", () => {
   for (const id of others) {
     const { words, wait } = COVERS[id];
-    const { fields, subjects, ...rest } = words;
-    const cover = [wait, ...Object.values(fields), ...Object.values(subjects), ...Object.values(rest)];
+    const cover = [wait, ...Object.values(words)];
     for (const line of [SAFETY[id].show, SOUNDS[id].wow, SOUNDS[id].thinking, ...cover]) assert.equal(lineProblem(line, { text: line }, id), null, `${id}: ${line}`);
   }
   for (const said of ["தெரியாது.", "আমি জানি না", "ਪਤਾ ਨਹੀਂ!", "എനിക്കറിയില്ല"]) assert.ok(saysDontKnow(said), said);

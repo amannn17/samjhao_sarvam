@@ -15,7 +15,7 @@ import "./globals.css";
 
 const baloo = Baloo_2({
   subsets: ["latin", "devanagari"],
-  weight: ["500", "600", "700"],
+  weight: ["500", "600", "700", "800"],
   variable: "--font-ui",
 });
 const kalam = Kalam({ subsets: ["latin", "devanagari"], weight: "700", variable: "--font-hand" });
@@ -45,7 +45,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="hi-Latn" className={fonts.map((f) => f.variable).join(" ")}>
+    <html lang="hi-Latn" suppressHydrationWarning className={fonts.map((f) => f.variable).join(" ")}>
       <body>{children}</body>
     </html>
   );

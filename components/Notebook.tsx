@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Mark, Memory } from "@/lib/memory";
 import { effects } from "@/lib/effects";
-import type { Icon } from "@/lib/icons";
+import type { Topic } from "@/lessons/syllabus";
 import { inkIn } from "@/lib/ink";
 import type { Words } from "@/lib/words";
 import { Sketch, type Drawing } from "./Sketch";
@@ -23,7 +23,7 @@ type Props = {
   words: Words;
   liveLang: string; // of the words that appear while they speak
   topic: string;
-  sticker?: Icon; // for the last page, once every fact is clear
+  sticker?: Topic; // for the last page, once every fact is clear
   labels: Record<string, string>; // the open question for each fact
   terms: Record<string, string | undefined>; // the word for it in school books
   named: string[]; // the facts whose word he has just said. It gets a highlight
@@ -130,7 +130,7 @@ function Page({ words, liveLang, topic, sticker, labels, terms, named, notes, st
           </span>
         )}
       </h2>
-      {earned && <Sticker icon={sticker} label={words.understood} landing />}
+      {earned && <Sticker topic={sticker} label={words.understood} />}
       {started && !drawing && (
         <ul ref={list} className={`${ended ? "all" : ""} ${earned ? "earned" : ""}`}>
           {rows}

@@ -1,23 +1,18 @@
 // The words on the screen: buttons, tips and problems. What Chiku says aloud is
 // in lib/lines.ts, lib/homeLines.ts and the lessons.
-import type { Subject } from "../lessons/syllabus.ts";
 import type { Written } from "./languages.ts";
-
-const subjects: Record<Subject, string> = { "Social Science": "Social Science", Science: "Science", Maths: "Maths", English: "English", Hindi: "Hindi" };
 
 const hinglish = {
   // The home screen
-  volume: "Chiku awaaz se baat karega. Volume badha lo!",
-  fields: { language: "Bhasha", cls: "Class", subject: "Subject", topic: "Topic" },
-  subjects,
-  change: "Badlo",
-  sayOrPick: "Bolo, ya yahan se chuno.",
-  sayTopic: "Topic bolo, ya copy mein tap karo.",
-  justSay: "Bolo, main sun raha hoon.",
-  pick: "Tap karke chuno",
-  skip: "Aage badho",
-  teach: "Chiku ko samjhao",
-  sayAnswer: "Tap karke bolo",
+  pull: "Meri choti kheencho!",
+  orTap: "Ya tap karo. Volume badha lo!",
+  yourName: "Tumhara naam",
+  notNow: "Rehne do",
+  goOn: "Aage",
+  listen: "Haan, suno!",
+  changeName: "Naam badlo",
+  changeLanguage: "Bhasha badlo",
+  nextTopic: "Ab kya samjhaoge?",
   otherTopics: "Aur topics",
 
   // The talk screen
@@ -69,24 +64,21 @@ const hinglish = {
     failed: "Kuch atak gaya. Tumhari baat yaad hai, phir se bhejo.",
     no_voice: "Awaaz nahi aayi, par Chiku ka sawaal upar likha hai.",
     sound_blocked: "Awaaz nahi chali. “Phir se suno” dabao.",
-    not_heard: "Theek se sun nahi paaya. Phir se bolo, ya tap karke chuno.", // home screen only
   },
 };
 
 export type Words = typeof hinglish;
 
 const english: Words = {
-  volume: "Chiku talks out loud. Turn up the volume!",
-  fields: { language: "Language", cls: "Class", subject: "Subject", topic: "Topic" },
-  subjects,
-  change: "Change",
-  sayOrPick: "Say it, or pick one here.",
-  sayTopic: "Say a topic, or tap one in the notebook.",
-  justSay: "Go on, I'm listening.",
-  pick: "Tap to choose",
-  skip: "Skip",
-  teach: "Teach Chiku",
-  sayAnswer: "Tap to speak",
+  pull: "Pull my ponytail!",
+  orTap: "Or tap it. Turn up the volume!",
+  yourName: "Your name",
+  notNow: "Not now",
+  goOn: "Next",
+  listen: "Yes, I'll tell you!",
+  changeName: "Change your name",
+  changeLanguage: "Change the language",
+  nextTopic: "What will you teach me now?",
   otherTopics: "More topics",
 
   notebook: "Chiku's notebook",
@@ -135,7 +127,6 @@ const english: Words = {
     failed: "Something got stuck. Your answer is safe, so send it again.",
     no_voice: "There was no sound, but Chiku's question is written above.",
     sound_blocked: "The sound didn't play. Tap “Hear again”.",
-    not_heard: "I couldn't hear that properly. Say it again, or tap to choose.",
   },
 };
 

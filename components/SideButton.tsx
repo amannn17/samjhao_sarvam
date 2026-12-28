@@ -13,6 +13,12 @@ export const Again = () => (
   </svg>
 );
 
+export const Pencil = () => (
+  <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M3 13 L4 9.5 L11 2.5 L13.5 5 L6.5 12 Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+  </svg>
+);
+
 /** A small round button beside the mic. */
 export const SideButton = ({ label, onTap, children }: { label: string; onTap: () => void; children: ReactNode }) => (
   <button type="button" className="side" onClick={onTap}>

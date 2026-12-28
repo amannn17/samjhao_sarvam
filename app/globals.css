@@ -6,6 +6,10 @@
   --red-edge: #a02612;
   --navy: #1b2350;
   --rule: #a9c8ef;
+  --green: #1fb573;
+  --sky: #4db5ff;
+  --orange: #ff7a2e;
+  --pink: #ffa9cf;
 
   /* Sizes follow the screen height, so it also fits short phones. */
   --stage: clamp(176px, 32.7dvh, 276px);
@@ -34,6 +38,43 @@ body {
   color: var(--navy);
   font-family: var(--font-ui), var(--scripts), system-ui, sans-serif;
   -webkit-text-size-adjust: 100%;
+}
+
+/* Every topic has its own colour, and its lesson has it too */
+.tint-pink {
+  --skin: var(--pink);
+}
+
+.tint-green {
+  --skin: var(--green);
+}
+
+.tint-sky {
+  --skin: var(--sky);
+}
+
+.tint-orange {
+  --skin: var(--orange);
+}
+
+.screen {
+  background: var(--skin, var(--yellow));
+}
+
+body:has(.tint-pink) {
+  background: var(--pink);
+}
+
+body:has(.tint-green) {
+  background: var(--green);
+}
+
+body:has(.tint-sky) {
+  background: var(--sky);
+}
+
+body:has(.tint-orange) {
+  background: var(--orange);
 }
 
 h1,
@@ -130,6 +171,12 @@ h1 {
   97.5% {
     transform: scaleY(0.08);
   }
+}
+
+/* On the home screen his eyes follow the student */
+.open .gaze {
+  transform: translate(var(--look-x, 0), var(--look-y, 0));
+  transition: transform 0.12s ease-out;
 }
 
 /* The curl springs from the red band each time his mood changes */
@@ -510,8 +557,16 @@ span.sign {
   z-index: 1;
   right: 12px;
   width: clamp(48px, 7.4dvh, 62px);
+  aspect-ratio: 1;
   transform: rotate(8deg);
-  filter: drop-shadow(0 1px 2px rgb(27 35 80 / 0.4));
+  /* A white edge, as if it was cut out */
+  filter: drop-shadow(2px 0 #fff) drop-shadow(-2px 0 #fff) drop-shadow(0 2px #fff) drop-shadow(0 -2px #fff) drop-shadow(0 1px 2px rgb(27 35 80 / 0.4));
+}
+
+.sticky svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .page .sticky {
@@ -697,17 +752,17 @@ span.sign {
 
 .round,
 .close,
-.choices button,
-.sticker dd button,
-.where button {
+.chip,
+.panel button,
+.topics button {
   transition: transform 0.12s ease-out;
 }
 
 .side:active .round,
 .close:active,
-.choices button:active,
-.sticker dd button:active,
-.where button:active {
+.chip:active,
+.panel button:active,
+.topics button:active {
   transform: scale(0.92);
 }
 
@@ -938,7 +993,7 @@ span.sign {
   .term.named,
   .pencil .term.named,
   .sign.pop,
-  .topics,
+  .topics li,
   .reading .print::after,
   .mic.invite .disc,
   .mic.invite .disc::after {
@@ -973,9 +1028,11 @@ span.sign {
   }
   .round,
   .close,
-  .choices button,
-  .sticker dd button,
-  .where button {
+  .chip,
+  .panel button,
+  .topics button,
+  .open .gaze,
+  .open {
     transition: none;
   }
 }
@@ -985,231 +1042,622 @@ span.sign {
   container: fit / size;
 }
 
-/* The home screen: Chiku asks, and the cover of his notebook fills in */
-.copy {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+/* ---- Before a lesson: one line, one Chiku and one colour, as large as they fit. The sizes ask how
+   tall ".fit" is, not the screen: with its bars showing, Safari on an iPhone still answers a media
+   query with the height it has without them. Nothing here scrolls, unless there are many topics. */
+[data-back] .fit {
+  visibility: hidden;
 }
 
-.cover {
-  flex: none;
-  padding: 16px 18px 16px 40px;
-  border-radius: 22px 22px 0 0;
-  background: linear-gradient(to right, var(--blue-edge) 0 22px, var(--blue) 22px);
+.open {
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  transition: background-color 0.45s ease-out;
 }
 
-.sticker {
-  padding: 8px 4px 4px 16px;
-  border-radius: 14px;
-  background: #fff;
-}
-
-.sticker h2 {
-  padding: 2px 0 6px;
-  font-size: 19px;
-  line-height: 1.2;
-}
-
-.sticker dl {
-  margin: 0;
-}
-
-.sticker dl > div {
-  min-height: 46px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border-top: 1px solid var(--rule);
-}
-
-.sticker dt {
-  flex: none;
-  min-width: 80px;
-  max-width: 112px;
-  overflow-wrap: anywhere;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.sticker dd {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.sticker .words {
-  padding: 4px 0;
-  font: 700 21px/1.15 var(--font-hand), var(--scripts), cursive;
-  color: #1c3fb0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.sticker dd button {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  background: none;
-  display: grid;
-  place-items: center;
-}
-
-/* Still blank. It turns red while he asks for it */
-.sticker dd i {
-  flex: 1;
-  height: 8px;
-  margin-right: 14px;
-  border-bottom: 3px dotted #8b94bd;
-}
-
-.sticker .now i {
-  border-color: var(--red);
-}
-
-.topics {
+.open header {
   position: relative;
+  z-index: 3;
   flex: none;
-  border-radius: 22px 22px 0 0;
-  background: #fff;
-  animation: appear 0.4s ease-out backwards;
-}
-
-.topics::before {
-  content: "";
-  position: absolute;
-  left: 48px;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: #f08a8a;
-}
-
-.where {
-  display: flex;
-  flex-wrap: wrap;
-  padding: 4px 8px 0 54px;
-}
-
-.where button {
+  height: auto;
   min-height: 44px;
-  padding: 0 8px;
+  padding: max(10px, env(safe-area-inset-top)) 16px 0 22px;
+}
+
+.open h1 {
+  font-size: 25px;
+  font-weight: 800;
+}
+
+.chip {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
   border: 0;
-  background: none;
+  border-radius: 22px;
+  background: #fff;
+  color: var(--navy);
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 17px;
+  justify-content: center;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 1.2;
   font-weight: 700;
 }
 
-.topics ul {
+header .chip span {
+  max-width: 44cqw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip svg {
+  flex: none;
+}
+
+.round-chip {
+  padding: 0;
+}
+
+.round-chip:disabled {
+  opacity: 0.55;
+}
+
+.headline {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  padding: 1.5cqh 22px 0;
+  /* The longest word fits the width, and all of it fits in about a fifth of the height */
+  font-size: clamp(26px, min(13.8cqw, 6.6cqh, 150cqw / var(--longest), 170cqw / sqrt(var(--letters) * 6)), 84px);
+  line-height: 0.96;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* Vowel signs above and below the letters need more room */
+.headline.tall {
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.headline.big {
+  font-size: clamp(38px, min(24cqw, 160cqw / var(--longest), 46cqh / var(--words) / 0.86), 150px);
+  line-height: 0.86;
+  letter-spacing: -0.035em;
+  text-wrap: wrap;
+}
+
+.headline.big.tall {
+  font-size: clamp(32px, min(19cqw, 90cqw / var(--longest), 42cqh / var(--words) / 1.15), 110px);
+  line-height: 1.15;
+  letter-spacing: 0;
+}
+
+.tip {
+  position: relative;
+  z-index: 2;
+  align-self: flex-start;
+  margin: 10px 22px 0;
+  padding: 5px 13px;
+  border-radius: 16px;
+  background: #fff;
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 500;
+}
+
+.open .stage {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+/* The box he stands in. It glides from one screen to the next */
+.open .body {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 106%;
+  aspect-ratio: 320 / 340;
+  translate: -50% 0;
+}
+
+.body {
+  height: 100%;
+}
+
+.open .chiku {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.panel {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  padding: 18px 22px max(20px, env(safe-area-inset-bottom));
+  background: var(--blue);
+  color: #fff;
+}
+
+.panel button {
+  border: 0;
+  font-weight: 700;
+}
+
+/* The opening: he fills the screen, and his jumper is the panel */
+.at-start .panel,
+.at-wake .panel {
+  min-height: 19cqh;
+  padding-top: 0;
+  text-align: center;
+}
+
+.panel .headline {
+  padding: 0;
+  font-size: clamp(30px, min(15cqw, 7cqh, 130cqw / var(--longest), 180cqw / sqrt(var(--letters) * 6)), 76px);
+}
+
+.panel p + p {
+  margin-top: 8px;
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.at-start .body,
+.at-wake .body {
+  height: 107%;
+}
+
+.at-start .stage {
+  --look-y: -8px;
+}
+
+/* Now and then his hair waves, to be pulled */
+.at-start .curl {
+  animation: beckon 3.2s 1s infinite ease-in-out;
+}
+
+.pulling .curl {
+  animation: none;
+  transform: rotate(var(--bend)) scaleY(var(--stretch));
+}
+
+@keyframes beckon {
+  0%, 60%, 100% {
+    transform: none;
+  }
+  66% {
+    transform: rotate(-14deg) scaleY(1.06);
+  }
+  74% {
+    transform: rotate(12deg) scaleY(1.1);
+  }
+  82% {
+    transform: rotate(-7deg);
+  }
+  90% {
+    transform: rotate(3deg);
+  }
+}
+
+/* All of his head and hair. A pull must not scroll the page */
+.tug {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 50%;
+  width: min(100%, 90cqh);
+  height: 100%;
+  translate: -50% 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+.tug:active {
+  cursor: grabbing;
+}
+
+.tug:focus-visible {
+  outline-offset: -12px;
+  border-radius: 40px;
+}
+
+/* Language and name */
+.at-language .panel,
+.at-name .panel {
+  border-radius: 30px 30px 0 0;
+}
+
+.languages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.languages button {
+  height: clamp(44px, 7cqh, 62px);
+  padding: 0 4px;
+  border-radius: 20px;
+  background: #fff;
+  color: var(--navy);
+  font-size: 19px;
+}
+
+/* Hinglish takes two places, so the rows come out even */
+.languages button:first-child {
+  grid-column: span 2;
+}
+
+.languages button[aria-pressed="true"] {
+  background: var(--yellow);
+}
+
+.naming label {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.naming input {
+  width: 100%;
+  height: clamp(54px, 9cqh, 76px);
+  margin-top: 4px;
+  padding: 6px 20px 0;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  color: var(--blue);
+  font: 700 clamp(28px, 4.4cqh, 38px) / 1.2 var(--font-hand), var(--scripts), cursive;
+}
+
+.naming input:focus-visible {
+  outline: 4px solid var(--yellow);
+}
+
+.naming div {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.naming button {
+  flex: 1;
+  line-height: 1.15;
+  min-height: 56px;
+  border-radius: 28px;
+  background: none;
+  box-shadow: inset 0 0 0 3px #fff;
+  color: #fff;
+  font-size: 20px;
+}
+
+.naming button[type="submit"] {
+  background: var(--yellow);
+  box-shadow: none;
+  color: var(--navy);
+  font-weight: 800;
+}
+
+.naming button[type="submit"]:disabled {
+  background: #6d8cf0;
+  color: var(--blue-edge);
+}
+
+/* The topics. He leans in from the side, and asks */
+.at-topic .stage {
+  position: absolute;
+  z-index: 1;
+  top: 2cqh;
+  right: -4.5cqh;
+  width: 19cqh;
+  height: 19cqh;
+  pointer-events: none;
+}
+
+.at-topic .body {
+  rotate: -42deg;
+}
+
+.at-topic .headline {
+  width: calc(100% - 9cqh);
+  padding-right: 0;
+  font-size: clamp(22px, min(12cqw, 5.8cqh, 125cqw / var(--longest), 66cqw / sqrt(var(--letters))), 84px);
+  text-wrap: wrap;
+}
+
+.at-topic .headline.tall {
+  font-size: clamp(22px, min(9.5cqw, 4.6cqh, 90cqw / var(--longest), 48cqw / sqrt(var(--letters))), 84px);
+}
+
+/* Beside the name of the app, because he is in the corner */
+.at-topic header {
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.topics {
+  container-type: size;
+  position: relative;
+  flex: 1;
+  margin-top: 6px;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--rows), calc(100% / 3));
   list-style: none;
+}
+
+.topics.many {
+  overflow: hidden auto;
+  scrollbar-width: none;
 }
 
 .topics li {
   position: relative;
-  border-top: 1px solid var(--rule);
-}
-
-.topics li button {
-  width: 100%;
-  min-height: 58px;
-  padding: 6px 16px 6px 62px;
-  border-width: 0;
-  background: none;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  text-align: left;
-}
-
-.topics li button:active,
-.topics li button.picked {
-  background: #dce6ff;
-}
-
-.topics b {
-  font: 700 18px/1.25 var(--font-hand), var(--scripts), cursive;
-}
-
-.topics span {
-  font-size: 14px;
-  line-height: 1.3;
-}
-
-.topics .sticky {
-  top: 50%;
-  width: 48px;
-  margin-top: -24px;
   pointer-events: none;
+  animation: arrive 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
 }
 
-.topics .learned button {
-  padding-right: 70px;
+/* Each one lies over the next, so that no name is covered */
+.topics li:nth-child(1) {
+  z-index: 3;
 }
 
-.topics button b {
-  font-size: 23px;
-  color: #1c3fb0;
+.topics li:nth-child(2) {
+  z-index: 2;
+  animation-delay: 0.08s;
 }
 
-.topics button span {
-  font-size: 15px;
-  font-weight: 500;
+.topics li:nth-child(3) {
+  animation-delay: 0.16s;
 }
 
-/* Teach from your own book: an outlined button below the list, then the page with the photo */
-.topics .own {
-  padding: 10px 14px 12px 60px;
+@keyframes arrive {
+  from {
+    transform: translateY(30px) scale(0.6);
+  }
 }
 
-.topics .own button {
-  min-height: 48px;
-  padding: 5px 10px 5px 12px;
-  border: 1.5px solid #b9c1de;
-  border-radius: 14px;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+/* They stand left and right in turn, larger than their row */
+.topics button {
+  --size: min(66cqw, max(41cqh, min(46cqw, 50cqh)));
+  position: absolute;
+  top: 50%;
+  left: -4cqw;
+  width: var(--size);
+  height: var(--size);
+  margin-top: calc(var(--size) / -2);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  pointer-events: auto;
 }
 
-.topics .own span {
-  font-size: 14px;
+.topics li:nth-child(even) button {
+  left: auto;
+  right: -5cqw;
 }
 
-.topics .own b {
+/* The first and the last stay inside the list */
+.topics li:first-child button {
+  top: calc(var(--size) / 2);
+}
+
+.topics li:last-child button {
+  top: calc(100% - var(--size) / 2);
+}
+
+.character {
   display: block;
-  font-size: 19px;
-  color: inherit;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-.topics .own i {
+.character text {
+  font-family: var(--font-ui), sans-serif;
+  font-weight: 800;
+}
+
+.tick {
+  position: absolute;
+  top: 2%;
+  right: 4%;
+  width: 24%;
+  rotate: 8deg;
+}
+
+.chips {
+  position: relative;
+  z-index: 2;
   flex: none;
-  padding: 1px 8px;
-  border-radius: 9px;
-  background: #ffe48a;
-  font-size: 13px;
-  font-style: normal;
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 10px max(12px, env(safe-area-inset-bottom));
 }
 
-.snap {
-  height: 236px;
-  display: grid;
-  place-items: center;
+.chips .chip {
+  min-width: 0;
+  padding: 0 11px;
+  gap: 6px;
+  font-size: 15px;
+}
+
+.chips span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "Teach me about this!", like a poster */
+.at-ready .panel {
+  padding: 0 22px max(22px, env(safe-area-inset-bottom));
+}
+
+.panel .go {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  min-height: 70px;
+  margin: -14px auto 0;
+  padding: 8px 20px;
+  border-radius: 35px;
+  background: var(--yellow);
+  color: var(--navy);
+  font-size: 27px;
+  line-height: 1.15;
+  font-weight: 800;
+}
+
+.tint-yellow .go {
+  background: #fff;
+}
+
+.tip + .stage {
+  margin-top: 6px;
+}
+
+/* Laptops */
+@media (min-width: 900px) and (min-height: 500px) {
+  .open header {
+    padding: 22px 40px 0;
+  }
+  .headline {
+    padding: 0 40px;
+    text-align: center;
+    font-size: clamp(40px, min(6cqw, 9.5cqh), 92px);
+  }
+  .panel .headline {
+    font-size: clamp(36px, min(5.4cqw, 8.5cqh), 80px);
+  }
+  .at-start .panel,
+  .at-wake .panel {
+    padding-top: 14px;
+  }
+  .at-topic .headline,
+  .at-topic .headline.tall {
+    font-size: clamp(34px, min(5.4cqw, 8.5cqh, 110cqw / var(--letters)), 92px);
+  }
+  .panel p + p {
+    margin-top: 4px;
+  }
+  .tip {
+    align-self: center;
+  }
+  .languages {
+    grid-template-columns: repeat(6, minmax(0, 150px));
+    justify-content: center;
+  }
+  .naming {
+    padding-inline: calc(50% - 260px);
+  }
+  .at-topic .headline {
+    width: auto;
+    padding: 0 26cqh 0 40px;
+    text-align: left;
+  }
+  .at-topic .stage {
+    top: 1cqh;
+    right: -5cqh;
+    width: 30cqh;
+    height: 30cqh;
+  }
+  .topics {
+    grid-template: 100% / repeat(var(--rows), minmax(30cqw, 1fr));
+  }
+  .topics.many {
+    overflow: auto hidden;
+  }
+  .topics li:nth-child(n) button {
+    --size: min(27cqw, 86cqh);
+    top: 50%;
+    left: 50%;
+    right: auto;
+    margin-left: calc(var(--size) / -2);
+  }
+  .chips {
+    padding-bottom: 20px;
+  }
+  /* The poster: his words on the left, and he stands on the right */
+  .at-ready .headline {
+    position: absolute;
+    top: 14cqh;
+    left: 5cqw;
+    width: 50cqw;
+    padding: 0;
+    text-align: left;
+  }
+  .at-ready .headline.big {
+    font-size: min(10cqw, 74cqw / var(--longest), 62cqh / var(--words) / 0.86);
+  }
+  .at-ready .headline.big.tall {
+    font-size: min(8cqw, 52cqw / var(--longest), 56cqh / var(--words) / 1.15);
+  }
+  .at-ready .tip {
+    position: absolute;
+    bottom: 110px;
+    left: 5cqw;
+    max-width: 44cqw;
+    margin: 0;
+  }
+  .at-ready .body {
+    left: 74%;
+  }
+}
+
+/* ---- Teaching from your own book: the photo lies on a page */
+.home {
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 
-.home .snap {
-  display: grid;
-  grid-template-rows: 100%;
+.home > * {
+  --stage: clamp(108px, 34cqh, 300px);
+}
+
+.home header {
+  flex: none;
+}
+
+.home .stage {
+  flex: none;
+}
+
+.home .bubble {
+  top: 60px;
+}
+
+.copy {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.snap {
   flex: 1 1 236px;
   min-height: 90px;
+  display: grid;
+  grid-template-rows: 100%;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 22px 22px 0 0;
+  background: #fff;
 }
 
 .print {
@@ -1268,323 +1716,39 @@ label:focus-within .disc {
 }
 
 .answer {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+  flex: none;
   padding: 10px 10px max(12px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--rule);
   background: #fff;
 }
 
 .said {
-  flex: 1;
-  min-height: 62px;
   padding: 0 8px 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
   text-align: center;
   font-size: 17px;
   line-height: 1.3;
   font-weight: 500;
 }
 
-/* A long problem from a book */
-.at-ready .said p {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
-
-.heard {
-  font-size: 24px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-/* Beside the choices, their words take the place of the tip, so that nothing moves */
-.picking .heard {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 17px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.choices {
-  width: 100%;
+.book-in {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px 8px;
+  margin-top: 6px;
+  font-size: 15px;
 }
 
-.choices.cls {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 5px;
+.book-in .chip {
+  padding: 0 13px;
+  box-shadow: inset 0 0 0 2px var(--navy);
 }
 
-.choices button {
-  height: 46px;
-  padding: 0 14px;
-  border: 2px solid var(--navy);
-  border-radius: 16px;
-  background: #fff;
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.choices.cls button {
-  padding: 0;
-}
-
-/* Hinglish takes two places, so the rows come out even */
-.choices.language {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 6px;
-}
-
-.choices.language button {
-  position: relative;
-  height: 44px;
-  padding: 0 4px;
-}
-
-.choices.language button:first-child {
-  grid-column: span 2;
-}
-
-/* On languages that Sarvam translates, and that no speaker has checked yet */
-.choices button[aria-pressed="true"] {
+.book-in .chip[aria-pressed="true"] {
   background: var(--blue);
+  box-shadow: none;
   color: #fff;
-}
-
-/* There are many languages, so the rows he hasn't come to yet wait until one is chosen */
-@media (max-width: 899px) {
-  .at-language .sticker dl > div:not(:first-child) {
-    display: none;
-  }
-  /* Leaves room for a tip of two lines */
-  .home.at-language .cover {
-    padding-top: 8px;
-    padding-bottom: 8px;
-  }
-}
-
-/* Phones: the home screen is exactly as tall as what can be seen, and never scrolls. Only a long
-   list inside it does. The name stands beside Chiku's curl, so that it takes no row of its own. */
-@media (max-width: 899px), (max-height: 559px) {
-  .home {
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .home header {
-    position: absolute;
-    top: 6px;
-    left: 0;
-    z-index: 1;
-    height: 40px;
-  }
-  .home > * {
-    --stage: clamp(240px, 36dvh, 300px);
-  }
-  .home .stage {
-    flex: none;
-  }
-  .home .bubble {
-    top: 50px;
-  }
-  .home .copy,
-  .home .answer {
-    min-height: 0;
-  }
-  .home .topics {
-    flex: 0 1 auto;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .home .where {
-    flex: none;
-  }
-  .home .topics ul {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  .home.at-topic .answer {
-    flex: 1 0 auto;
-  }
-  .home .said {
-    min-height: 40px;
-  }
-  .home .choices {
-    min-height: 0;
-    overflow-y: auto;
-  }
-  .home .buttons {
-    flex: none;
-  }
-}
-
-/* Shorter ones get a smaller Chiku and cover. This asks how tall ".fit" is, not the screen: with its
-   bars showing, Safari on an iPhone still answers a media query with the height it has without them. */
-@container fit (max-height: 740px) and (max-width: 899px) {
-  .home > * {
-    --stage: clamp(150px, 30dvh, 215px);
-  }
-  .home .cover {
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
-  .home .sticker {
-    padding-top: 0;
-  }
-  .home .sticker h2 {
-    display: none;
-  }
-  .home .sticker dl > div:first-child {
-    border-top: 0;
-  }
-  .home.at-language .cover {
-    padding-top: 5px;
-    padding-bottom: 5px;
-  }
-  .home .picking {
-    gap: 7px;
-  }
-}
-
-@container fit (max-height: 600px) and (max-width: 899px) {
-  .home > * {
-    --stage: 148px;
-  }
-  .home.at-language > * {
-    --stage: 124px;
-  }
-  .home .sticker .words {
-    font-size: 18px;
-  }
-  .home .sticker dl > div {
-    min-height: 44px;
-  }
-  .home .bubble {
-    top: 40px;
-    font-size: 15px;
-    padding: 8px 11px;
-  }
-  .home .topics button b {
-    font-size: 19px;
-  }
-  .home .topics li button {
-    min-height: 48px;
-    padding-top: 2px;
-    padding-bottom: 2px;
-  }
-  /* One line, with "Experimental" on its edge */
-  .home .topics .own {
-    padding: 8px 14px 4px 60px;
-  }
-  .home .topics .own button {
-    position: relative;
-    min-height: 43px;
-  }
-  .home .topics .own span {
-    font-size: 0;
-  }
-  .home .topics .own i {
-    position: absolute;
-    top: -7px;
-    right: 12px;
-    padding: 0 8px;
-    font-size: 12px;
-  }
-  .home .answer {
-    padding-top: 6px;
-  }
-  .home .said {
-    gap: 6px;
-    padding-bottom: 6px;
-    font-size: 15px;
-  }
-}
-
-/* The smallest phones, with the browser's bars showing */
-@container fit (max-height: 520px) and (max-width: 899px) {
-  .home > *,
-  .home.at-language > * {
-    --stage: 108px;
-    --mic: 60px;
-  }
-  .home .cover {
-    padding-top: 6px;
-    padding-bottom: 6px;
-  }
-  .home .sticker dl > div,
-  .home .sticker dd button {
-    min-height: 38px;
-    height: 38px;
-  }
-  .home .choices button {
-    height: 42px;
-  }
-  .home header {
-    top: 0;
-    height: 34px;
-  }
-  .home .bubble {
-    top: 34px;
-    font-size: 14px;
-    padding: 5px 10px;
-  }
-}
-
-/* On a laptop, Chiku stands on the left and his notebook lies on the right */
-@media (min-width: 900px) and (min-height: 560px) {
-  .home {
-    --stage: min(62dvh, 460px);
-    --mic: 90px;
-    max-width: 1080px;
-    display: grid;
-    grid-template: auto 1fr / 1fr 440px;
-    column-gap: 32px;
-    padding: 0 32px;
-  }
-  .home header {
-    grid-column: 1 / -1;
-  }
-  .home .stage {
-    align-self: end;
-  }
-  .home .chiku {
-    right: auto;
-    left: 50%;
-    transform: translateX(-32%);
-  }
-  .home .bubble {
-    top: 0;
-    left: 0;
-    width: max-content;
-    max-width: 230px;
-    font-size: 22px;
-    z-index: 1;
-  }
-  .home .copy {
-    align-self: center;
-    min-height: min(620px, calc(100dvh - 100px));
-    border-radius: 22px;
-    overflow: hidden;
-  }
-  .home.listening::after {
-    position: fixed;
-  }
 }
 
 /* The fairness test at /marking-test. For us, not for students. */

@@ -29,9 +29,8 @@ export const PHOTO_LINES: Record<Written, Record<PhotoLine, Line>> = {
 };
 
 const hinglish = {
-  row: "Apni kitaab se sikhao",
-  rowNote: "Ek page ki photo lo",
-  experiment: "Experimental",
+  row: "Apni kitaab se",
+  bookIn: "Kitaab ki bhasha:",
   tip: "Page seedha rakho, achhi roshni mein.",
   yours: "Tumhara page",
   take: "Photo lo",
@@ -45,9 +44,8 @@ const hinglish = {
   checkAnswer: "Answer khud check karo.",
 };
 const english: typeof hinglish = {
-  row: "Teach from your book",
-  rowNote: "Take a photo of one page",
-  experiment: "Experimental",
+  row: "Use your book",
+  bookIn: "Your book is in:",
   tip: "Keep the page flat, in good light.",
   yours: "Your page",
   take: "Take a photo",

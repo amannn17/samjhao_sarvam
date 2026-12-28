@@ -1,22 +1,22 @@
 // What this phone remembers, so that the next visit goes straight to the topics.
 // There is no account, and our server stores none of it.
-import { CLASSES, SUBJECTS, type Subject } from "../lessons/syllabus.ts";
 import { isLanguage, type Language } from "./languages.ts";
 import type { Screen } from "./local.ts";
+import { cleanName } from "./name.ts";
 
-export type Profile = { language?: Language; cls?: number; subject?: Subject };
+/** An empty name means that they didn't want to give one, so he doesn't ask again. */
+export type Profile = { language?: Language; name?: string };
 
 const KEY = "samjhao";
 const LEARNED = "samjhao-learned";
-const SCREEN = "samjhao-screen-3"; // raise the number when Screen changes
+const SCREEN = "samjhao-screen-4"; // raise the number when Screen changes
 
 export function readProfile(): Profile {
   try {
-    const { language, cls, subject } = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    const { language, name } = JSON.parse(localStorage.getItem(KEY) ?? "{}");
     return {
       language: isLanguage(language) ? language : undefined,
-      cls: CLASSES.includes(cls) ? cls : undefined,
-      subject: SUBJECTS.includes(subject) ? subject : undefined,
+      name: typeof name === "string" ? cleanName(name) : undefined,
     };
   } catch {
     return {}; // nothing saved, or saving is off
@@ -30,6 +30,10 @@ export function saveProfile(profile: Profile) {
     // Private browsing: he just asks again next time
   }
 }
+
+/** Runs before the page is first drawn, so that a returning student never sees the opening for a moment.
+    The same test as in readProfile. globals.css hides the opening while "back" is there. */
+export const KNOWN_ALREADY = `try{var p=JSON.parse(localStorage.getItem("${KEY}")||"{}");if(p.language&&typeof p.name=="string")document.documentElement.dataset.back=""}catch(e){}`;
 
 /** The app in their language from last time, so that it opens in it at once. */
 export function savedScreen(language: Language): Screen | undefined {

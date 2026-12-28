@@ -10,8 +10,10 @@ import { askChiku, type Explanation, type Reply, type Spoken, type Term, type Un
 import { htmlLang, isWritten, liveLang } from "@/lib/languages";
 import { player } from "@/lib/player";
 import { effects } from "@/lib/effects";
-import { saveLearned } from "@/lib/profile";
-import { stickerFor } from "@/lessons/syllabus";
+import { exclaim } from "@/lib/name";
+import { readProfile, saveLearned } from "@/lib/profile";
+import { useBarColour } from "@/lib/barColour";
+import { topicOf } from "@/lessons/syllabus";
 import { startLive, type Live } from "@/lib/live";
 import type { Talk } from "@/lib/local";
 import { helpLeft, type Mark } from "@/lib/memory";
@@ -22,7 +24,7 @@ import { Sound } from "@/lib/sound";
 import { problem } from "@/lib/words";
 
 type Phase = "start" | "greeting" | "ready" | "opening-mic" | "listening" | "thinking" | "reacting" | "speaking" | "done" | "stopped";
-type Sounds = { wow: Sound | null; thinking: Sound | null };
+type Sounds = { wow: Sound | null; thinking: Sound | null; wowName: Sound | null };
 
 // If a reply takes longer than this, he says "Hmm…" once.
 const HUM_AFTER_MS = 1200;
@@ -57,7 +59,7 @@ const Bulb = ({ label }: { label: string }) => (
 type Props = Talk & {
   // From the home screen, where he has already asked his first question. Then the mic opens at once.
   asked?: { voice: Sound | null };
-  onExit?: () => void; // back to the home screen
+  onExit?: (toNext?: boolean) => void; // back to the topics, to choose the next one or not
   pass?: string; // the lesson itself, locked, if it was made from a photo
 };
 
@@ -86,7 +88,9 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
 
   const asked = useRef(opening); // Chiku's latest question
   const memory = useRef(fresh); // the chat so far, sent with each answer
-  const sounds = useRef<Sounds>({ wow: null, thinking: null });
+  const sounds = useRef<Sounds>({ wow: null, thinking: null, wowName: null });
+  const name = useRef(""); // the student's, if they gave one
+  const called = useRef(false); // he says it at his first "Ohhh!" and at the end, not every time
   const hum = useRef<{ timer?: ReturnType<typeof setTimeout>; playing?: Promise<unknown> }>({});
   const early = useRef<{ text: Promise<string>; stop: () => void } | null>(null); // the recording, sent during the pause
   const clock = useRef<{ mic: number; heard: number; thought: number } | null>(null); // see showTimes
@@ -183,7 +187,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     };
     try {
       let party: Promise<void> | undefined;
-      const spoken = await askChiku(about, { ...input, memory: memory.current, pass }, signal, (now) => {
+      const spoken = await askChiku(about, { ...input, memory: memory.current, pass, name: name.current }, signal, (now) => {
         thought();
         party = celebrate(now, signal);
       });
@@ -248,8 +252,10 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     if (signal.aborted) return;
     setPhase("reacting");
     setFace("wow");
-    setBubble("Ohhh!");
-    const { wow } = sounds.current;
+    const byName = !called.current && !!name.current;
+    called.current = true;
+    setBubble(exclaim("Ohhh!", byName ? name.current : ""));
+    const wow = (byName && sounds.current.wowName) || sounds.current.wow;
     await Promise.all([wait(600), wow && player.play(wow, setMouth)]);
     if (signal.aborted) return;
     const isClear = (m: Mark) => m.status === "clear";
@@ -310,13 +316,16 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
 
   /** His short sounds load while he talks. Without them he just thinks quietly. */
   function loadSounds(signal: AbortSignal) {
-    post<Record<keyof Sounds, string | null>>(`/api/sounds?${about}`, {}, signal).then(
-      ({ wow, thinking }) => (sounds.current = { wow: wow ? Sound.from(wow) : null, thinking: thinking ? Sound.from(thinking) : null }),
+    post<Record<keyof Sounds, string | null>>(`/api/sounds?${about}`, { name: name.current }, signal).then(
+      ({ wow, thinking, wowName }) => {
+        const sound = (audio: string | null) => (audio ? Sound.from(audio) : null);
+        sounds.current = { wow: sound(wow), thinking: sound(thinking), wowName: sound(wowName) };
+      },
       () => {},
     );
   }
 
-  /** He has asked his first question on the home screen, and they tapped "Chiku ko samjhao". */
+  /** He has asked his first question on the home screen, and they said yes. */
   function carryOn(voice: Sound | null) {
     loadSounds(run.current.signal);
     setBubble(opening);
@@ -442,6 +451,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     player.stop();
     asked.current = opening;
     memory.current = fresh;
+    called.current = false;
     setPhase("start");
     setBubble(words.hello);
     setCaption(invite);
@@ -476,6 +486,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
   // Let go of the mic and stop the voice if the page is closed.
   useEffect(() => {
     if (run.current.signal.aborted) run.current = new AbortController();
+    name.current = readProfile().name ?? "";
     if (fromHome) carryOn(fromHome.voice);
     return () => {
       run.current.abort();
@@ -525,6 +536,10 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
   const allClear = notes.marks.every((m) => m.status === "clear");
   const anyClear = notes.marks.some((m) => m.status === "clear");
   const tryAgain = phase === "done" && !allClear; // he has offered to try the open one again
+  const onward = phase === "done" && allClear && onExit; // on to the next topic
+  const shape = topicOf(lesson);
+  const tint = shape ? `tint-${shape.colour}` : "";
+  useBarColour(tint);
 
   const poses: Partial<Record<Phase, Pose>> = { listening: "listen", thinking: "think", speaking: "speak", done: anyClear ? "grin" : "wait" };
 
@@ -537,15 +552,15 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
     thinking: words.thinking,
     reacting: words.reacting,
     speaking: words.speaking,
-    done: tryAgain ? words.tryAgain : words.teachAgain,
+    done: tryAgain ? words.tryAgain : onward ? words.nextTopic : words.teachAgain,
     stopped: words.stopped,
   };
 
   return (
-    <main className={`screen ${phase}`} lang={htmlLang(language)}>
+    <main className={`screen ${tint} ${phase}`} lang={htmlLang(language)}>
       <header>
         <h1>{words.notebook}</h1>
-        <button type="button" className="close" aria-label={onExit ? words.close : words.startAgain} onClick={onExit ?? startOver}>
+        <button type="button" className="close" aria-label={onExit ? words.close : words.startAgain} onClick={onExit ? () => onExit() : startOver}>
           <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
             <path d="M4 4 L18 18 M18 4 L4 18" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
           </svg>
@@ -565,7 +580,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
           words={words}
           liveLang={liveLang(language)}
           topic={topic}
-          sticker={stickerFor(lesson)}
+          sticker={shape}
           labels={labels}
           terms={terms}
           named={named}
@@ -610,7 +625,7 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
               voice={phase === "speaking" ? mouth : null}
               label={micLabel[phase]}
               quiet={phase === "listening" && !fading && !hurry}
-              onTap={phase === "start" ? begin : tryAgain ? tryOpenIdea : phase === "done" ? startOver : tapMic}
+              onTap={phase === "start" ? begin : tryAgain ? tryOpenIdea : onward ? () => onward(true) : phase === "done" ? startOver : tapMic}
               barsRef={bars}
             />
             {theirTurn ? (
@@ -624,8 +639,12 @@ export function TalkScreen({ language, lesson, words, topic, invite, opening, la
               >
                 {help === "hint" ? <Bulb label={words.hintComing} /> : <b aria-hidden="true">?</b>}
               </SideButton>
+            ) : onward ? (
+              <SideButton label={words.teachAgain} onTap={startOver}>
+                <Again />
+              </SideButton>
             ) : onExit && (phase === "done" || phase === "stopped") ? (
-              <SideButton label={words.otherTopics} onTap={onExit}>
+              <SideButton label={words.otherTopics} onTap={() => onExit()}>
                 <List />
               </SideButton>
             ) : (

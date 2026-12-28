@@ -1,6 +1,7 @@
 // Teaching from your own book: the page of the notebook where the photo lies, and its buttons.
 import type { ReactNode } from "react";
 import { Cross, List, SideButton } from "./SideButton";
+import type { Written } from "@/lib/languages";
 import type { PHOTO_WORDS } from "@/lib/photoWords";
 
 type Words = (typeof PHOTO_WORDS)["hi-IN"];
@@ -20,21 +21,28 @@ const Pictures = () => (
 );
 
 /** Below the topics: an extra to try, so it is quieter than they are. */
-export const PhotoRow = ({ words, onTap }: { words: Words; onTap: () => void }) => (
-  <li className="own">
-    <button type="button" onClick={onTap}>
-      <span>
-        <b>{words.row}</b>
-        {words.rowNote}
-      </span>
-      <i>{words.experiment}</i>
-    </button>
-  </li>
+export const PhotoLink = ({ words, onTap }: { words: Words; onTap: () => void }) => (
+  <button type="button" className="chip" onClick={onTap}>
+    <Camera size={22} />
+    <span>{words.row}</span>
+  </button>
+);
+
+/** Document AI reads best when it knows the language of the page. */
+export const BookLanguage = ({ words, book, onPick }: { words: Words; book: Written; onPick: (book: Written) => void }) => (
+  <div className="book-in" role="group" aria-label={words.bookIn}>
+    <span>{words.bookIn}</span>
+    {(["en-IN", "hi-IN"] as const).map((id) => (
+      <button key={id} type="button" className="chip" aria-pressed={book === id} onClick={() => onPick(id)}>
+        {id === "en-IN" ? "English" : "Hindi"}
+      </button>
+    ))}
+  </div>
 );
 
 /** The photo lies in the notebook while he reads it. Before that, there is an empty page. */
 export const PhotoPage = ({ words, photo, reading }: { words: Words; photo: string | null; reading: boolean }) => (
-  <section className={`topics snap ${reading ? "reading" : ""}`} aria-label={words.yours}>
+  <section className={`snap ${reading ? "reading" : ""}`} aria-label={words.yours}>
     {/* eslint-disable-next-line @next/next/no-img-element -- it never leaves the phone this way */}
     <div className="print">{photo ? <img src={photo} alt={words.yours} /> : <Camera size={54} />}</div>
   </section>

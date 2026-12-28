@@ -6,7 +6,6 @@ import { lessons } from "../lessons/index.ts";
 import { TOPICS } from "../lessons/syllabus.ts";
 import type { Lesson, Line } from "../lessons/types.ts";
 import { SAVED } from "../translations/index.ts";
-import { SAFETY } from "./chiku.ts";
 import { COVERS } from "./covers.ts";
 import { HOME_LINES, type HomeLine } from "./homeLines.ts";
 import { isWritten, type Language, type Translated } from "./languages.ts";
@@ -152,15 +151,13 @@ export async function lessonIn(language: Language, name: string): Promise<Lesson
 /** On its own, a short English word can mean many things. These are easier to translate. */
 const CLEARER = {
   close: "Close this",
-  skip: "Skip this question",
   understood: "I understood this",
 };
 
 export async function homeIn(language: Language): Promise<Record<HomeLine, Line>> {
   if (isWritten(language)) return HOME_LINES[language];
   return once(`${language} home`, async () => {
-    const english = Object.fromEntries(Object.entries(HOME_LINES["en-IN"]).map(([k, l]) => [k, l.show])) as Record<HomeLine, string>;
-    const { value, complete } = await translateObject(asSources(english), language, live(language));
+    const { value, complete } = await translateObject(asSources(shown(HOME_LINES["en-IN"])), language, live(language));
     return { value: Object.fromEntries(Object.entries(value).map(([k, text]) => [k, say(text)])) as Record<HomeLine, Line>, complete };
   });
 }
@@ -183,12 +180,17 @@ async function wordsIn(language: Language): Promise<Words> {
   });
 }
 
-async function questionsIn(language: Language): Promise<Record<string, string>> {
-  const written = isWritten(language) ? language : "en-IN";
-  const ours = Object.fromEntries(TOPICS.map(({ topic }) => [topic.lesson.name, topic.lesson.question[written]]));
-  if (isWritten(language)) return ours;
-  return once(`${language} questions`, () => translateObject(asSources(ours), language, live(language)));
+/** What he says once a topic is chosen, by the name of its lesson. */
+export async function asksIn(language: Language): Promise<Record<string, Line>> {
+  if (isWritten(language)) return Object.fromEntries(TOPICS.map((t) => [t.lesson, t.ask[language]]));
+  return once(`${language} asks`, async () => {
+    const english = Object.fromEntries(TOPICS.map((t) => [t.lesson, t.ask["en-IN"].show]));
+    const { value, complete } = await translateObject(asSources(english), language, live(language));
+    return { value: Object.fromEntries(Object.entries(value).map(([k, text]) => [k, say(text)])), complete };
+  });
 }
+
+const shown = <K extends string>(lines: Record<K, Line>) => Object.fromEntries(Object.entries<Line>(lines).map(([k, l]) => [k, l.show])) as Record<K, string>;
 
 /** The parts of a lesson that the browser needs. The answers stay on the server. */
 export type Talk = {
@@ -238,25 +240,25 @@ export async function linesToSave(language: Translated, part: string): Promise<{
 /** What the browser needs to show the home screen in one language, and the lessons too if we wrote them. */
 export type Screen = {
   words: Words;
-  home: Record<HomeLine | "safety", string>;
-  questions: Record<string, string>; // the topics, by the name of their lesson
+  home: Record<HomeLine, string>;
+  asks: Record<string, string>; // what he says once a topic is chosen, by the name of its lesson
   talks: Record<string, Talk>; // the lessons. In a translated language, each one comes on its own
   complete: boolean; // false if some lines are still in English and are worth asking for again
 };
 
 export async function screenIn(language: Language): Promise<Screen> {
   const names = isWritten(language) ? Object.keys(lessons[language]) : [];
-  const [words, home, questions, talks] = await Promise.all([
+  const [words, home, asks, talks] = await Promise.all([
     wordsIn(language),
     homeIn(language),
-    questionsIn(language),
+    asksIn(language),
     Promise.all(names.map((name) => talkIn(language, name))),
   ]);
   return {
     words,
-    home: { ...(Object.fromEntries(Object.entries(home).map(([k, l]) => [k, l.show])) as Record<HomeLine, string>), safety: SAFETY[language].show },
-    questions,
+    home: shown(home),
+    asks: shown(asks),
     talks: Object.fromEntries(names.map((name, i) => [name, talks[i]])),
-    complete: isComplete(language, ["words", "home", "questions"]),
+    complete: isComplete(language, ["words", "home", "asks"]),
   };
 }

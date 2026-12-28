@@ -37,6 +37,18 @@ const MOUTHS: Record<Mouth, ReactNode> = {
   ),
 };
 
+/** A white eye, so that you can see where he looks: "dx" and "dy" are that way. On the home screen
+    his gaze also follows the student, through --look-x and --look-y. It closes when he blinks. */
+const Eye = ({ x, y, dx, dy }: { x: number; y: number; dx: number; dy: number }) => (
+  <g className="eye">
+    <ellipse cx={x} cy={y} rx="31" ry="33" fill="#ffffff" />
+    <g className="gaze">
+      <circle cx={x + dx} cy={y + dy} r="19" fill="#231a33" />
+      <circle cx={x + dx + 6} cy={y + dy - 8} r="6" fill="#ffffff" />
+    </g>
+  </g>
+);
+
 const POSES: Record<Pose, (mouth: Mouth) => ReactNode> = {
   wait: () => (
     <>
@@ -52,16 +64,10 @@ const POSES: Record<Pose, (mouth: Mouth) => ReactNode> = {
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="#b56f45" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
-      <path d="M98 154 C106 145 118 144 128 150" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M192 150 C202 144 214 145 222 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <g className="eye">
-        <ellipse cx="114" cy="188" rx="16" ry="21" fill="#231a33" />
-        <circle cx="119" cy="180" r="6" fill="#ffffff" />
-      </g>
-      <g className="eye">
-        <ellipse cx="206" cy="188" rx="16" ry="21" fill="#231a33" />
-        <circle cx="211" cy="180" r="6" fill="#ffffff" />
-      </g>
+      <path transform="translate(0 -11)" d="M98 154 C106 145 118 144 128 150" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path transform="translate(0 -11)" d="M192 150 C202 144 214 145 222 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <Eye x={114} y={184} dx={0} dy={1} />
+      <Eye x={206} y={184} dx={0} dy={1} />
       <path d="M138 225 C150 239 170 239 182 225" fill="none" stroke="#231a33" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M153 208 C157 213 164 213 167 208" fill="none" stroke="#9a5836" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
       <ellipse cx="88" cy="218" rx="13" ry="8" fill="#d9764f" />
@@ -91,16 +97,10 @@ const POSES: Record<Pose, (mouth: Mouth) => ReactNode> = {
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="#b56f45" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
-      <path d="M98 160 C106 152 118 151 127 155" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M193 150 C203 144 215 146 223 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <g className="eye">
-        <ellipse cx="116" cy="190" rx="16" ry="21" fill="#231a33" />
-        <circle cx="121" cy="182" r="6" fill="#ffffff" />
-      </g>
-      <g className="eye">
-        <ellipse cx="206" cy="190" rx="16" ry="21" fill="#231a33" />
-        <circle cx="211" cy="182" r="6" fill="#ffffff" />
-      </g>
+      <path transform="translate(0 -11)" d="M98 160 C106 152 118 151 127 155" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path transform="translate(0 -11)" d="M193 150 C203 144 215 146 223 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <Eye x={115.2} y={184.8} dx={-4} dy={2} />
+      <Eye x={206} y={184.8} dx={-4} dy={2} />
       <path d="M142 226 C152 236 172 236 182 226" fill="none" stroke="#231a33" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M153 208 C157 213 164 213 167 208" fill="none" stroke="#9a5836" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
       <ellipse cx="88" cy="218" rx="13" ry="8" fill="#d9764f" />
@@ -134,16 +134,10 @@ const POSES: Record<Pose, (mouth: Mouth) => ReactNode> = {
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="#b56f45" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
-      <path d="M98 160 C106 152 118 151 127 155" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M193 150 C203 144 215 146 223 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <g className="eye">
-        <ellipse cx="124" cy="186" rx="16" ry="21" fill="#231a33" />
-        <circle cx="131" cy="176" r="6" fill="#ffffff" />
-      </g>
-      <g className="eye">
-        <ellipse cx="215" cy="186" rx="16" ry="21" fill="#231a33" />
-        <circle cx="222" cy="176" r="6" fill="#ffffff" />
-      </g>
+      <path transform="translate(0 -11)" d="M98 160 C106 152 118 151 127 155" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path transform="translate(0 -11)" d="M193 150 C203 144 215 146 223 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <Eye x={120} y={183.2} dx={7.8} dy={-7.8} />
+      <Eye x={211.4} y={183.2} dx={7.7} dy={-7.9} />
       <path d="M158 228 C166 232 176 231 182 225" fill="none" stroke="#231a33" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M153 208 C157 213 164 213 167 208" fill="none" stroke="#9a5836" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
       <ellipse cx="88" cy="218" rx="13" ry="8" fill="#d9764f" />
@@ -179,13 +173,11 @@ const POSES: Record<Pose, (mouth: Mouth) => ReactNode> = {
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="#b56f45" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
-      <path d="M98 154 C106 145 118 144 128 150" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M192 150 C202 144 214 145 222 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path transform="translate(0 -11)" d="M98 154 C106 145 118 144 128 150" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path transform="translate(0 -11)" d="M192 150 C202 144 214 145 222 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <g className="before">
-        <ellipse cx="120" cy="194" rx="17" ry="22" fill="#231a33" />
-        <circle cx="127" cy="202" r="6" fill="#ffffff" />
-        <ellipse cx="214" cy="194" rx="17" ry="22" fill="#231a33" />
-        <circle cx="221" cy="202" r="6" fill="#ffffff" />
+        <Eye x={117} y={187} dx={6} dy={9} />
+        <Eye x={210} y={187} dx={6} dy={9} />
         <ellipse cx="164" cy="234" rx="10" ry="11" fill="#4b1624" />
       </g>
       <g className="after">
@@ -229,16 +221,10 @@ const POSES: Record<Pose, (mouth: Mouth) => ReactNode> = {
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="#b56f45" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
-      <path d="M106 159 C114 151 126 150 136 153" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M200 144 C210 136 223 138 231 147" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <g className="eye">
-        <ellipse cx="126" cy="183" rx="16" ry="20" fill="#231a33" />
-        <circle cx="131" cy="172" r="6" fill="#ffffff" />
-      </g>
-      <g className="eye">
-        <ellipse cx="216" cy="183" rx="16" ry="20" fill="#231a33" />
-        <circle cx="221" cy="172" r="6" fill="#ffffff" />
-      </g>
+      <path transform="translate(0 -11)" d="M106 159 C114 151 126 150 136 153" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path transform="translate(0 -11)" d="M200 144 C210 136 223 138 231 147" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <Eye x={121.2} y={182} dx={6.6} dy={-8.8} />
+      <Eye x={212} y={182} dx={6.4} dy={-9} />
       <path d="M152 230 C160 224 170 226 180 221" fill="none" stroke="#231a33" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M161 208 C165 213 172 213 175 208" fill="none" stroke="#9a5836" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
       <ellipse cx="88" cy="218" rx="13" ry="8" fill="#d9764f" />
@@ -272,16 +258,10 @@ const POSES: Record<Pose, (mouth: Mouth) => ReactNode> = {
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="#b56f45" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
-      <path d="M98 154 C106 145 118 144 128 150" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M192 150 C202 144 214 145 222 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <g className="eye">
-        <ellipse cx="114" cy="188" rx="16" ry="21" fill="#231a33" />
-        <circle cx="109" cy="180" r="6" fill="#ffffff" />
-      </g>
-      <g className="eye">
-        <ellipse cx="206" cy="188" rx="16" ry="21" fill="#231a33" />
-        <circle cx="201" cy="180" r="6" fill="#ffffff" />
-      </g>
+      <path transform="translate(0 -11)" d="M98 154 C106 145 118 144 128 150" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path transform="translate(0 -11)" d="M192 150 C202 144 214 145 222 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <Eye x={114} y={184} dx={-3} dy={1} />
+      <Eye x={206} y={184} dx={-3} dy={1} />
       {MOUTHS[mouth]}
       <path d="M153 208 C157 213 164 213 167 208" fill="none" stroke="#9a5836" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
       <ellipse cx="88" cy="218" rx="13" ry="8" fill="#d9764f" />
@@ -316,16 +296,10 @@ const POSES: Record<Pose, (mouth: Mouth) => ReactNode> = {
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="#b56f45" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
-      <path d="M98 154 C106 145 118 144 128 150" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M192 150 C202 144 214 145 222 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <g className="eye">
-        <ellipse cx="108" cy="195" rx="16" ry="19" fill="#231a33" />
-        <circle cx="103" cy="203" r="6" fill="#ffffff" />
-      </g>
-      <g className="eye">
-        <ellipse cx="198" cy="195" rx="16" ry="19" fill="#231a33" />
-        <circle cx="193" cy="203" r="6" fill="#ffffff" />
-      </g>
+      <path transform="translate(0 -11)" d="M98 154 C106 145 118 144 128 150" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path transform="translate(0 -11)" d="M192 150 C202 144 214 145 222 154" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <Eye x={110.4} y={186.8} dx={-6.2} dy={7.2} />
+      <Eye x={201.2} y={186.8} dx={-6.6} dy={7.2} />
       {MOUTHS[mouth]}
       <path d="M153 208 C157 213 164 213 167 208" fill="none" stroke="#9a5836" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
       <ellipse cx="88" cy="218" rx="13" ry="8" fill="#d9764f" />
@@ -360,16 +334,10 @@ const POSES: Record<Pose, (mouth: Mouth) => ReactNode> = {
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="#b56f45" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
-      <path d="M97 157 C104 148 117 143 129 143" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M191 143 C203 143 216 148 223 157" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <g className="eye">
-        <ellipse cx="114" cy="188" rx="16" ry="21" fill="#231a33" />
-        <circle cx="119" cy="180" r="6" fill="#ffffff" />
-      </g>
-      <g className="eye">
-        <ellipse cx="206" cy="188" rx="16" ry="21" fill="#231a33" />
-        <circle cx="211" cy="180" r="6" fill="#ffffff" />
-      </g>
+      <path transform="translate(0 -11)" d="M97 157 C104 148 117 143 129 143" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path transform="translate(0 -11)" d="M191 143 C203 143 216 148 223 157" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <Eye x={114} y={184} dx={0} dy={1} />
+      <Eye x={206} y={184} dx={0} dy={1} />
       {mouth === "closed" ? (
         <path d="M138 225 C150 239 170 239 182 225" fill="none" stroke="#231a33" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
       ) : (
@@ -510,16 +478,10 @@ const POSES: Record<Pose, (mouth: Mouth) => ReactNode> = {
       <path d="M160 98 C222 98 254 134 256 184 C259 234 216 260 160 260 C104 260 61 234 64 184 C66 134 98 98 160 98 Z" fill="#b56f45" />
       <path d="M58 180 C52 118 96 84 160 84 C224 84 268 118 262 180 C256 184 250 180 247 172 C244 148 236 134 226 126 C190 134 142 130 114 112 C106 134 84 152 74 172 C70 182 63 184 58 180 Z" fill="#231a33" />
       <circle cx="160" cy="86" r="12" fill="#d93a20" />
-      <path d="M88 160 C97 152 110 153 119 160" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M179 160 C188 153 201 152 210 160" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <g className="eye">
-      <ellipse cx="106" cy="197" rx="16" ry="19" fill="#231a33" />
-      <circle cx="101" cy="205" r="6" fill="#ffffff" />
-      </g>
-      <g className="eye">
-      <ellipse cx="192" cy="197" rx="16" ry="19" fill="#231a33" />
-      <circle cx="187" cy="205" r="6" fill="#ffffff" />
-      </g>
+      <path transform="translate(0 -11)" d="M88 160 C97 152 110 153 119 160" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path transform="translate(0 -11)" d="M179 160 C188 153 201 152 210 160" fill="none" stroke="#231a33" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <Eye x={109.2} y={187.6} dx={-6.6} dy={7.2} />
+      <Eye x={197.6} y={187.6} dx={-7.8} dy={7.2} />
       <path d="M156 230 L176 228 C179 247 159 250 156 230 Z" fill="#ef7a6a" />
       <path d="M132 225 C142 233 162 233 178 225" fill="none" stroke="#231a33" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M153 208 C157 213 164 213 167 208" fill="none" stroke="#9a5836" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />

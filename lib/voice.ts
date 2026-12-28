@@ -9,8 +9,8 @@ const nameOf = (text: string, language: Language) => `${language} ${text}`;
 
 const setupProblem = (e: unknown) => e instanceof SarvamError && (e.code === "no_key" || e.code === "bad_key");
 
-/** A whole line. Null if it fails: the words still reach the student. */
-async function whole(text: string, language: Language): Promise<Buffer | null> {
+/** A whole line, without keeping it. Null if it fails: the words still reach the student. */
+export async function voiceOnce(text: string, language: Language): Promise<Buffer | null> {
   try {
     const audio = await speak(text, language);
     return audio ? Buffer.from(audio, "base64") : null;
@@ -27,7 +27,7 @@ export function keepVoice(text: string, language: Language): Promise<Buffer | nu
   const name = nameOf(text, language);
   let audio = kept.get(name);
   if (!audio) {
-    audio = whole(text, language);
+    audio = voiceOnce(text, language);
     kept.set(name, audio);
     const forget = () => kept.delete(name); // try again next time
     audio.then((a) => a ?? forget(), forget);
@@ -55,7 +55,7 @@ export async function* voice({ speak: text }: Line, language: Language, keep: bo
     if (setupProblem(e)) throw e;
     console.error("Live voice failed:", e instanceof Error ? e.message : "");
     if (parts.length) return; // he has started talking, so don't start again
-    const audio = await whole(text, language);
+    const audio = await voiceOnce(text, language);
     if (audio) yield audio;
   }
 }
