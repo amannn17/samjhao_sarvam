@@ -11,6 +11,7 @@ import {
   Baloo_Thambi_2,
   Kalam,
 } from "next/font/google";
+import { ChikuPaint } from "@/components/Chiku";
 import "./globals.css";
 
 const baloo = Baloo_2({
@@ -46,7 +47,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="hi-Latn" suppressHydrationWarning className={fonts.map((f) => f.variable).join(" ")}>
-      <body>{children}</body>
+      <body>
+        <ChikuPaint />
+        {children}
+      </body>
     </html>
   );
 }

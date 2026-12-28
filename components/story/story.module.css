@@ -1,0 +1,992 @@
+/* The homepage. Every sheet has a picture of 1440 by 900 units that covers the screen and stands on
+   its bottom edge. "--u" is one unit, and everything else is placed in the same units, with ".at".
+   On a laptop the words are on the left, so "--shift" moves the middle of the picture to the right. */
+.story {
+  --u: max(calc(100vw / 1440), calc(100dvh / 900));
+  --shift: 0;
+  --spread: 0.82; /* how far the topics fly. A phone is narrower than the picture */
+  --side: 22px;
+  --big: clamp(34px, min(11.4vw, 6.3dvh), 60px);
+  --springy: cubic-bezier(0.3, 1.45, 0.5, 1);
+  position: relative;
+  height: 100dvh;
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  outline: none;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.story::-webkit-scrollbar {
+  display: none;
+}
+
+.story button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-family: inherit;
+}
+
+.story :is(button, a):focus-visible {
+  outline: 4px solid #ffffff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 8px var(--navy);
+}
+
+.story a {
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.stop {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 100dvh;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  pointer-events: none;
+}
+
+/* ---- The sheets of paper */
+.sheet {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+}
+
+.sheet[data-off] {
+  visibility: hidden;
+}
+
+.sheet[data-off] > .in {
+  display: none;
+}
+
+.in {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  background: var(--paper);
+}
+
+.torn {
+  position: absolute;
+  left: 0;
+  top: -25px;
+  width: 100%;
+  height: 27px;
+  filter: drop-shadow(0 -7px 6px #1b235040);
+  pointer-events: none;
+}
+
+.layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.layer text {
+  font-family: var(--font-ui), sans-serif;
+}
+
+.art {
+  transform: translate(calc(var(--shift) * 1px), calc(var(--lower, 0) * 1px));
+}
+
+.cut {
+  filter: drop-shadow(0 3px 0 #ffffff30) drop-shadow(0 7px 7px #1b235045);
+}
+
+.over {
+  z-index: 3;
+}
+
+.at {
+  position: absolute;
+  left: calc(50vw + (var(--x) - 720 + var(--shift)) * var(--u));
+  bottom: calc((900 - var(--y)) * var(--u));
+  width: calc(var(--w) * var(--u));
+  translate: -50% 0;
+}
+
+.him :global(.chiku) {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 6px 6px #1b235050);
+}
+
+.him :global(.gaze) {
+  transform: translate(var(--look-x, 0), var(--look-y, 0));
+  transition: transform 0.12s ease-out;
+}
+
+/* ---- Words and buttons */
+.top {
+  position: fixed;
+  z-index: 60;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: max(12px, env(safe-area-inset-top)) var(--side) 12px;
+  pointer-events: none;
+  transition: color 0.4s;
+}
+
+.top > * {
+  min-height: 44px;
+  pointer-events: auto;
+}
+
+.top button {
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.top a {
+  padding: 9px 20px;
+  border-radius: 99px;
+  background: #ffffff;
+  color: var(--navy);
+  box-shadow: 0 3px 0 #1b235033;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.light {
+  color: #ffffff;
+}
+
+.words {
+  position: absolute;
+  z-index: 5;
+  left: var(--side);
+  right: var(--side);
+  top: 74px;
+}
+
+.words :is(h1, h2),
+.board h2 {
+  font-size: var(--big);
+  line-height: 0.98;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.words p,
+.board p {
+  margin-top: 10px;
+  max-width: 23em;
+  font-size: clamp(16px, 2.35dvh, 20px);
+  line-height: 1.28;
+}
+
+.story .pill {
+  display: inline-grid;
+  place-items: center;
+  min-height: 54px;
+  padding: 6px 24px;
+  border-radius: 22px;
+  background: var(--yellow);
+  color: var(--navy);
+  box-shadow: 0 5px 0 #1b235055;
+  font-size: 20px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pill:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #1b235055;
+}
+
+.bubble {
+  z-index: 5;
+  padding: calc(15 * var(--u)) calc(20 * var(--u));
+  border-radius: calc(26 * var(--u));
+  background: #ffffff;
+  font-size: max(15px, calc(23 * var(--u)));
+  font-weight: 700;
+  line-height: 1.2;
+  filter: drop-shadow(0 5px 5px #1b235045);
+}
+
+.bubble::after {
+  content: "";
+  position: absolute;
+  left: calc(100% - 3px);
+  bottom: calc(20 * var(--u));
+  border: calc(12 * var(--u)) solid transparent;
+  border-left-color: #ffffff;
+}
+
+.pop {
+  animation: pop 0.45s var(--springy);
+}
+
+@keyframes pop {
+  0% {
+    scale: 0.5;
+  }
+}
+
+.actions {
+  position: absolute;
+  z-index: 6;
+  left: var(--side);
+  right: var(--side);
+  bottom: max(18px, calc(34 * var(--u)));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+
+.foot {
+  flex-basis: 100%;
+  color: #ffffff;
+  font-size: 15px;
+  text-align: center;
+  text-shadow: 0 1px 3px #16369c;
+}
+
+.foot a {
+  display: inline-block;
+  padding: 4px 0;
+}
+
+.story .next {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: 14px;
+  translate: -50% 0;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #ffffff;
+  transition: scale 0.3s;
+}
+
+.next[data-hidden] {
+  scale: 0;
+  visibility: hidden;
+}
+
+.next svg {
+  width: 22px;
+  animation: nudge 1.8s infinite ease-in-out;
+}
+
+@keyframes nudge {
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+/* ---- The rooftops, by day and by night */
+.roof {
+  --paper: #ffc928;
+  --ray: #ffd75c;
+  --sun: #ffe07a;
+  --far: #fbae2c;
+  --near: #ff8a3d;
+  --lit: #ffd75c;
+  --dark: #e85d2f;
+  transition: background 1s;
+}
+
+.roof .layer * {
+  transition: fill 1s;
+}
+
+.night {
+  --paper: #161c46;
+  --ray: #1b2354;
+  --sun: #fff3c4;
+  --far: #222b66;
+  --near: #2d3880;
+  --lit: #ffc928;
+  --dark: #10153a;
+}
+
+.night .words {
+  color: #ffffff;
+}
+
+.roof .layer .stars {
+  opacity: 0;
+  transition: opacity 1s;
+}
+
+.night .layer .stars {
+  opacity: 1;
+}
+
+/* ---- The classroom */
+.board {
+  position: absolute;
+  z-index: 4;
+  left: 16px;
+  right: 16px;
+  top: 70px;
+  padding: 20px 18px 26px;
+  border: 11px solid #a65a2a;
+  border-radius: 10px;
+  color: #f7f6e8;
+  background:
+    radial-gradient(ellipse at 75% 80%, #ffffff24, transparent 45%), radial-gradient(ellipse at 15% 25%, #ffffff18, transparent 40%), #1d5c4b;
+  box-shadow:
+    0 10px 14px #1b235055,
+    inset 0 4px 12px #0007;
+}
+
+/* Chalk */
+.board::before,
+.board::after {
+  content: "";
+  position: absolute;
+  right: 16%;
+  bottom: -3px;
+  width: 34px;
+  height: 8px;
+  border-radius: 3px;
+  background: #ffffff;
+}
+
+.board::after {
+  right: calc(16% + 42px);
+  width: 24px;
+  background: var(--pink);
+}
+
+.arm {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: transform 0.6s ease-in;
+  animation: wave 1s infinite alternate ease-in-out;
+}
+
+@keyframes wave {
+  to {
+    transform: rotate(8deg);
+  }
+}
+
+.lost .arm {
+  animation: none;
+  transform: translateY(290px);
+}
+
+.lostMark {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  scale: 0;
+}
+
+.lost .lostMark {
+  scale: 1;
+  transition: scale 0.5s var(--springy);
+}
+
+/* ---- The shelf */
+.topic {
+  z-index: 4;
+  transition: scale 0.25s var(--springy);
+}
+
+.topic span {
+  display: block;
+}
+
+.topic :global(.character) {
+  height: auto;
+  filter: drop-shadow(0 5px 4px #1b235050);
+}
+
+@media (hover: hover) {
+  .topic:hover {
+    scale: 1.07;
+  }
+}
+
+.jump {
+  animation: jump 0.7s ease;
+}
+
+@keyframes jump {
+  30% {
+    transform: translateY(-26%) rotate(-9deg);
+  }
+  55% {
+    transform: rotate(7deg);
+  }
+  75% {
+    transform: translateY(-8%);
+  }
+}
+
+/* A note, taped to the wall */
+.note {
+  z-index: 3;
+  rotate: -3deg;
+  padding: calc(17 * var(--u)) calc(12 * var(--u)) calc(14 * var(--u));
+  background: #fff3b8;
+  box-shadow: 0 5px 6px #1b235045;
+  font-size: calc(25 * var(--u));
+  font-weight: 700;
+  line-height: 1.05;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.note::before,
+.note::after {
+  content: "";
+  position: absolute;
+  top: calc(-9 * var(--u));
+  left: calc(-14 * var(--u));
+  width: calc(44 * var(--u));
+  height: calc(18 * var(--u));
+  background: #4db5ffcc;
+  rotate: -32deg;
+}
+
+.note::after {
+  left: auto;
+  right: calc(-14 * var(--u));
+  rotate: 34deg;
+}
+
+/* ---- The languages */
+.chips {
+  position: absolute;
+  z-index: 7;
+  left: 0;
+  right: 0;
+  bottom: calc(84 * var(--u));
+  display: flex;
+  gap: 9px;
+  overflow-x: auto;
+  padding: 8px var(--side);
+  scrollbar-width: none;
+}
+
+.story .chips button {
+  flex: none;
+  min-height: 46px;
+  padding: 4px 17px;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 4px 0 #1b235040;
+  font-weight: 700;
+}
+
+.story .chips button[aria-pressed="true"] {
+  background: var(--navy);
+  color: #ffffff;
+}
+
+.ribbon {
+  animation: drift 9s linear infinite;
+}
+
+@keyframes drift {
+  to {
+    transform: translateX(-480px);
+  }
+}
+
+/* They dance while someone speaks */
+.talking .art {
+  animation: sway 0.42s infinite alternate ease-in-out;
+}
+
+@keyframes sway {
+  to {
+    translate: 0 -16px;
+  }
+}
+
+.story .mic {
+  z-index: 6;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow:
+    0 calc(8 * var(--u)) 0 var(--blue-edge),
+    0 0 0 calc(12 * var(--u)) #ffffff80;
+}
+
+.mic svg {
+  width: 48%;
+}
+
+.talking .mic {
+  animation: pulse 0.5s infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    box-shadow:
+      0 calc(8 * var(--u)) 0 var(--blue-edge),
+      0 0 0 calc(26 * var(--u)) #ffffff80;
+  }
+}
+
+.said {
+  display: flex;
+  align-items: center;
+  min-height: calc(150 * var(--u));
+}
+
+.said::after {
+  left: 20%;
+  top: calc(100% - 2px);
+  bottom: auto;
+  border-color: #ffffff transparent transparent;
+}
+
+.unheard {
+  opacity: 0;
+}
+
+/* ---- His notebook. Its lines are 48 units apart */
+.book {
+  z-index: 4;
+  aspect-ratio: 430 / 300;
+  rotate: -1.5deg;
+  border-radius: calc(12 * var(--u));
+  background:
+    linear-gradient(90deg, transparent calc(56 * var(--u)), #f29a9a calc(56 * var(--u)) calc(58 * var(--u)), transparent calc(58 * var(--u))),
+    repeating-linear-gradient(#fffef8 0 calc(46 * var(--u)), var(--rule) calc(46 * var(--u)) calc(48 * var(--u)));
+  box-shadow:
+    0 2px 0 #ddd3bd,
+    0 5px 0 #ffffff,
+    0 7px 0 #ddd3bd,
+    0 16px 16px #1b235055;
+  padding: calc(48 * var(--u)) calc(8 * var(--u)) 0 calc(70 * var(--u));
+  color: var(--blue);
+  font-family: var(--font-hand), cursive;
+  font-size: calc(19.8 * var(--u));
+  line-height: calc(48 * var(--u));
+}
+
+.book svg {
+  position: absolute;
+  left: 3%;
+  top: calc(-13 * var(--u));
+  width: 94%;
+}
+
+.book p {
+  position: relative;
+  height: calc(48 * var(--u));
+  white-space: nowrap;
+}
+
+.book p:first-of-type {
+  color: var(--navy);
+}
+
+.book b {
+  position: absolute;
+  left: calc(-50 * var(--u));
+  color: var(--green);
+  font-size: 1.35em;
+}
+
+.book em {
+  padding: 0 0.2em;
+  background: linear-gradient(#ffe45c, #ffe45c) 0 60% / 100% 62% no-repeat;
+  color: var(--red);
+  font-style: normal;
+}
+
+.marking {
+  animation: highlight 0.7s 0.5s backwards;
+}
+
+@keyframes highlight {
+  from {
+    background-size: 0 62%;
+  }
+}
+
+.slot::before {
+  content: "";
+  position: absolute;
+  inset: calc(2 * var(--u)) 0 calc(5 * var(--u)) calc(-6 * var(--u));
+  border: 2px dashed #7f93c9;
+  border-radius: 10px;
+}
+
+.book .slot {
+  color: #6d7cae;
+}
+
+.story .strip {
+  z-index: 8;
+  rotate: 2deg;
+  padding: calc(15 * var(--u)) 0;
+  background: #fff3b8;
+  color: #4b5068;
+  box-shadow: 0 7px 9px #1b235050;
+  font-family: var(--font-hand), cursive;
+  font-size: calc(21 * var(--u));
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+}
+
+.idle {
+  animation: invite 2.4s infinite ease-in-out;
+}
+
+@keyframes invite {
+  0%, 55%, 100% {
+    transform: none;
+  }
+  68% {
+    transform: translateY(-14px) rotate(-4deg);
+  }
+  84% {
+    transform: rotate(1deg);
+  }
+}
+
+/* ---- "Pata nahi" */
+.step {
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+.seen {
+  opacity: 1;
+}
+
+.sunrays {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 30s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.steam {
+  animation: rise 1.8s infinite linear;
+}
+
+@keyframes rise {
+  0% {
+    transform: translateY(26px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-34px);
+    opacity: 0;
+  }
+}
+
+.rain {
+  animation: fall 0.8s infinite linear;
+}
+
+@keyframes fall {
+  0% {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(38px);
+    opacity: 0;
+  }
+}
+
+.river {
+  stroke-dasharray: 1200;
+  stroke-dashoffset: 1200;
+  transition: stroke-dashoffset 1.3s ease-in-out;
+}
+
+.flowing {
+  stroke-dashoffset: 0;
+}
+
+.flow {
+  stroke-dasharray: 14 26;
+  animation: dash 1s linear infinite;
+}
+
+@keyframes dash {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
+.story .unsure {
+  z-index: 6;
+  width: auto;
+  padding: 12px 34px;
+  font-size: 26px;
+}
+
+/* What he imagined shrinks into the page, and he moves behind his notebook */
+.view .layer {
+  transform-origin: calc(50vw + var(--shift) * var(--u)) calc(100% - 190 * var(--u));
+  transition:
+    scale 0.9s cubic-bezier(0.6, 0, 0.3, 1),
+    opacity 0.5s 0.4s;
+}
+
+.drawn .layer {
+  scale: 0.28;
+  opacity: 0;
+}
+
+.thinker {
+  z-index: 5;
+  transition:
+    left 0.7s ease,
+    bottom 0.7s ease,
+    width 0.7s ease;
+}
+
+.copy {
+  z-index: 6;
+  height: calc(390 * var(--u));
+  border-radius: calc(26 * var(--u)) calc(26 * var(--u)) 0 0;
+  background:
+    linear-gradient(90deg, transparent calc(50 * var(--u)), #f29a9a calc(50 * var(--u)) calc(52 * var(--u)), transparent calc(52 * var(--u))),
+    repeating-linear-gradient(#ffffff 0 calc(40 * var(--u)), var(--rule) calc(40 * var(--u)) calc(41.5 * var(--u)));
+  box-shadow: 0 -4px 12px #1b235040;
+  opacity: 0;
+  scale: 2.3;
+  pointer-events: none;
+  transition:
+    scale 0.9s cubic-bezier(0.6, 0, 0.3, 1),
+    opacity 0.4s 0.35s;
+}
+
+.drawn .copy {
+  opacity: 1;
+  scale: 1;
+}
+
+.copy p {
+  position: absolute;
+  left: calc(64 * var(--u));
+  top: calc(9 * var(--u));
+  color: #1c3fb0;
+  font: 700 calc(23 * var(--u)) / 1.3 var(--font-hand), cursive;
+}
+
+.copy :global(.sketch) {
+  position: absolute;
+  left: 20.5%;
+  top: calc(42 * var(--u));
+  width: 70%;
+  max-height: none;
+  margin: 0;
+}
+
+/* ---- "?" to "!" */
+.mark {
+  z-index: 7;
+  height: calc(190 * var(--u));
+}
+
+.story .grab {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.hint {
+  z-index: 6;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.hint path {
+  animation: up 1.5s infinite ease-in-out;
+}
+
+@keyframes up {
+  0% {
+    transform: translateY(12px);
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-12px);
+    opacity: 0.2;
+  }
+}
+
+.sticker {
+  position: absolute;
+  z-index: 8;
+  left: calc(50vw + var(--shift) * var(--u));
+  bottom: calc(420 * var(--u));
+  width: calc(110 * var(--u));
+  translate: -50% 0;
+  transform: translate(calc(var(--fly-x) * var(--spread) * var(--u)), calc(var(--fly-y) * -1 * var(--u))) rotate(calc(var(--fly-x) * 0.05deg));
+  pointer-events: none;
+  animation: fly 0.8s ease-out backwards;
+}
+
+.sticker :global(.character) {
+  height: auto;
+  filter: drop-shadow(0 5px 5px #1b235050);
+}
+
+@keyframes fly {
+  0% {
+    scale: 0;
+    transform: none;
+  }
+  60% {
+    scale: 1.2;
+    transform: translate(calc(var(--fly-x) * 1.1 * var(--spread) * var(--u)), calc(var(--fly-y) * -1.3 * var(--u))) rotate(calc(var(--fly-x) * 0.1deg));
+  }
+}
+
+/* ---- Small phones */
+@media (max-width: 899px) and (max-height: 680px) {
+  .story .pill {
+    min-height: 46px;
+    font-size: 18px;
+  }
+  .words {
+    top: 64px;
+  }
+  .board {
+    top: 62px;
+    padding: 12px 14px 16px;
+    border-width: 8px;
+  }
+  .words p,
+  .board p {
+    margin-top: 6px;
+    font-size: 15.5px;
+  }
+}
+
+/* ---- Laptops */
+@media (min-width: 900px) {
+  .story {
+    --shift: 290;
+    --spread: 1;
+    --side: 4vw;
+    --big: clamp(48px, min(5.7vw, 11dvh), 104px);
+  }
+  .words {
+    top: 19dvh;
+    right: auto;
+    width: 44vw;
+  }
+  .words p {
+    margin-top: 18px;
+    font-size: clamp(19px, 1.65vw, 26px);
+  }
+  .actions {
+    right: auto;
+    bottom: calc(74 * var(--u));
+    width: 44vw;
+    justify-content: start;
+  }
+  .story .pill {
+    min-height: 62px;
+    padding: 10px 32px;
+    font-size: 22px;
+  }
+  .foot {
+    text-align: left;
+  }
+  .class {
+    --shift: 0;
+  }
+  .students {
+    --lower: 64;
+  }
+  .board {
+    left: 16vw;
+    right: 16vw;
+    top: 9dvh;
+    padding: 2.6dvh 3vw 3.4dvh;
+    border-width: 16px;
+  }
+  .board h2 {
+    font-size: clamp(40px, min(4.9vw, 9dvh), 88px);
+  }
+  .board p {
+    max-width: 34em;
+    margin-top: 12px;
+    font-size: clamp(19px, 1.65vw, 26px);
+  }
+  .chips {
+    left: var(--side);
+    right: auto;
+    top: 55dvh;
+    bottom: auto;
+    flex-wrap: wrap;
+    width: 42vw;
+    padding: 0;
+    overflow: visible;
+  }
+  .story .next {
+    left: auto;
+    right: var(--side);
+    bottom: 26px;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story *,
+  .story *::before,
+  .story *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+  }
+}

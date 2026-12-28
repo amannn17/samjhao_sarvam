@@ -3,7 +3,7 @@ import type { Line } from "../lessons/types.ts";
 import type { Written } from "./languages.ts";
 
 export type HomeLine =
-  | "wake" // his hair was pulled
+  | "wake" // his "?" became a "!"
   | "language"
   | "name"
   | "topic"

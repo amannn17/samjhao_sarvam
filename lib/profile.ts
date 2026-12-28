@@ -31,9 +31,15 @@ export function saveProfile(profile: Profile) {
   }
 }
 
+/** They have answered his questions, so he goes straight to the topics. */
+export const isKnown = (p: Profile) => p.language !== undefined && p.name !== undefined;
+
+/** Add ?home to the link to see the homepage again. Otherwise it is only for people he doesn't know. */
+export const wantsHomepage = () => new URLSearchParams(location.search).has("home");
+
 /** Runs before the page is first drawn, so that a returning student never sees the opening for a moment.
-    The same test as in readProfile. globals.css hides the opening while "back" is there. */
-export const KNOWN_ALREADY = `try{var p=JSON.parse(localStorage.getItem("${KEY}")||"{}");if(p.language&&typeof p.name=="string")document.documentElement.dataset.back=""}catch(e){}`;
+    The same tests as in isKnown and wantsHomepage. globals.css hides the opening while "back" is there. */
+export const KNOWN_ALREADY = `try{var p=JSON.parse(localStorage.getItem("${KEY}")||"{}");if(p.language&&typeof p.name=="string"&&!new URLSearchParams(location.search).has("home"))document.documentElement.dataset.back=""}catch(e){}`;
 
 /** The app in their language from last time, so that it opens in it at once. */
 export function savedScreen(language: Language): Screen | undefined {

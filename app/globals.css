@@ -1045,7 +1045,8 @@ span.sign {
 /* ---- Before a lesson: one line, one Chiku and one colour, as large as they fit. The sizes ask how
    tall ".fit" is, not the screen: with its bars showing, Safari on an iPhone still answers a media
    query with the height it has without them. Nothing here scrolls, unless there are many topics. */
-[data-back] .fit {
+[data-back] .fit,
+[data-back] .front {
   visibility: hidden;
 }
 
@@ -1223,14 +1224,13 @@ header .chip span {
   --look-y: -8px;
 }
 
-/* Now and then his hair waves, to be pulled */
+/* Now and then his hair waves, to be turned into a "!" */
 .at-start .curl {
   animation: beckon 3.2s 1s infinite ease-in-out;
 }
 
-.pulling .curl {
+.curl.held {
   animation: none;
-  transform: rotate(var(--bend)) scaleY(var(--stretch));
 }
 
 @keyframes beckon {
@@ -1251,8 +1251,8 @@ header .chip span {
   }
 }
 
-/* All of his head and hair. A pull must not scroll the page */
-.tug {
+/* All of his head and hair. A drag must not scroll the page */
+.turn {
   position: absolute;
   z-index: 1;
   top: 0;
@@ -1267,11 +1267,11 @@ header .chip span {
   touch-action: none;
 }
 
-.tug:active {
+.turn:active {
   cursor: grabbing;
 }
 
-.tug:focus-visible {
+.turn:focus-visible {
   outline-offset: -12px;
   border-radius: 40px;
 }

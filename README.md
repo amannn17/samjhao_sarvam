@@ -2,13 +2,15 @@
 
 **You learn a topic by teaching it aloud to Chiku, a curious 8-year-old AI sibling. If Chiku gets it, you've got it.**
 
-**Try it: [samjhao-sarvam.vercel.app](https://samjhao-sarvam.vercel.app)**
+**See it: [samjhao-sarvam.vercel.app](https://samjhao-sarvam.vercel.app)**, a one-minute homepage that leads into the app.
 
-**Watch the 43-second demo.** It was recorded before the new opening and colours. Waits are trimmed, and captions replace most of the sound.
+**Go straight to Chiku: [samjhao-sarvam.vercel.app/start](https://samjhao-sarvam.vercel.app/start)**
+
+**Watch the 43-second demo.** It was recorded before the homepage, the new opening and the new colours. Waits are trimmed, and captions replace most of the sound.
 
 https://github.com/user-attachments/assets/f31de380-84f7-47c1-8280-e32be6b54cbd
 
-<img src="docs/opening.png" alt="Chiku fills the screen, and asks you to pull his hair" width="240"> <img src="docs/home-screen.png" alt="The three topics are characters: a coin, a raindrop and a roti" width="240"> <img src="docs/talk-screen.png" alt="Chiku draws the whole topic in his notebook while he explains it" width="240">
+<img src="docs/homepage.png" alt="The homepage: Chiku leans on a wall at sunrise, under the words: You learn it when you teach it" width="240"> <img src="docs/home-screen.png" alt="The three topics are characters: a coin, a raindrop and a roti" width="240"> <img src="docs/talk-screen.png" alt="Chiku draws the whole topic in his notebook while he explains it" width="240">
 
 *The name and the chat in these pictures are examples we wrote.*
 
@@ -28,9 +30,17 @@ Samjhao is for students aged about 11 to 17, learning alone on a shared or low-c
 
 Three lessons, fixed deposit, the water cycle and fractions, each a full spoken conversation in Hinglish, English or nine more Indian languages.
 
-**First, you wake him up**
+**First, the homepage**
 
-1. Chiku fills the screen. Pull his hair, or tap him, and he wakes up: "Mujhe kuch samajh nahi aata! Tum samjhaoge?" So your role is clear from his first line.
+Seven scenes of cut paper, for someone who has never heard of Samjhao. They say why it exists, and most have something to try: tap a topic and Chiku begs for it, see eleven languages, drag a missing answer into his notebook, or tap "Pata nahi" and he imagines the water cycle, then draws it. In the last one you drag the "?" on his head up into a "!", and night turns into day. "Shuru karo" at the top skips all of it, and the app opens in the same page.
+
+The homepage never listens to you and doesn't call Sarvam. Its chat is an example that we wrote, and the drawing is the lesson's own. A student whom Chiku already knows goes straight to the topics. Add [`?home`](https://samjhao-sarvam.vercel.app/?home) to the link to see it again. It also works with the arrow keys, for presenting.
+
+<img src="docs/opening.png" alt="Chiku fills the screen, and asks you to turn his ? into a !" width="240">
+
+**Next, you wake him up**
+
+1. At [/start](https://samjhao-sarvam.vercel.app/start), Chiku fills the screen. Drag his "?" up into a "!", or tap him, and he wakes up. From the homepage, you have already done that. "Mujhe kuch samajh nahi aata! Tum samjhaoge?" So your role is clear from his first line.
 2. He asks which language to talk in, and what to call you. You tap and type, without the mic. The name can be a nickname, or you can skip it.
 3. The topics are characters: a coin, a raindrop and a roti. Tap the one you want to explain. A small button below them lets you [teach from your own book](#teach-from-your-own-book), an experiment.
 4. "Mujhe FD samjhao na!" The screen takes the topic's colour, and you say yes.
@@ -90,7 +100,7 @@ Hinglish and English are written by us. Marathi, Bengali, Gujarati, Punjabi, Tam
 <img src="docs/languages.png" alt="Chiku asks which language to talk in" width="240">
 
 1. **It switches at once.** We wrote the first words he needs in every language ([`lib/covers.ts`](lib/covers.ts)). They are there the moment a language is tapped, and Chiku says "one minute" in it while the rest arrives. On the next visit the app opens in that language.
-2. **Translated once, then saved.** Mayura translated Chiku's English lines, the buttons and the three lessons, and the result is in [`translations`](translations), one file for each language. The lines of the new opening were written there with Claude instead. So a language opens without waiting, and costs nothing to translate. We corrected some lines there by hand, where the meaning was wrong.
+2. **Translated once, then saved.** Mayura translated Chiku's English lines, the buttons and the three lessons, and the result is in [`translations`](translations), one file for each language. The lines of the opening were written there with Claude instead. So a language opens without waiting, and costs nothing to translate. We corrected some lines there by hand, where the meaning was wrong.
    A new or changed line isn't in those files yet, so Mayura translates it live and the answer is kept. Each lesson loads on its own, and a slow translation continues in the next request, before Vercel's 60 second limit.
 3. **Checked before anyone sees it.** Code in [`lib/translate.ts`](lib/translate.ts) looks for the wrong script, a line that is too long, or an English answer word in a hint. A line that fails twice stays in English.
 4. **School-book words stay in English**, such as "interest" and "evaporation", as in the notebook.
@@ -217,11 +227,11 @@ cp .env.example .env.local   # then add your key to .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. Each lesson also has its own link, such as `/water-cycle` or `/fractions`. The live words need Vercel's connection: use `npx vercel dev` to see them on your computer. With `npm run dev`, everything else works and your words appear after you finish.
+Open http://localhost:3000 for the homepage, or `/start` for the app. Each lesson also has its own link, such as `/water-cycle` or `/fractions`. The live words need Vercel's connection: use `npx vercel dev` to see them on your computer. With `npm run dev`, everything else works and your words appear after you finish.
 
 Checks: `npm test`, `npm run typecheck` and `npm run build`.
 
-To change what Chiku says about the topic, edit its file in [`lessons`](lessons). To add a topic, write a file like those, with its English words in [`lessons/english.ts`](lessons/english.ts), which the other languages are translated from. Then list it in [`lessons/index.ts`](lessons/index.ts), where its name becomes its link, and in [`lessons/syllabus.ts`](lessons/syllabus.ts), which holds the topics on the home screen, with their colour and character. The characters are drawn in [`components/Character.tsx`](components/Character.tsx). What he says in every lesson is in [`lib/lines.ts`](lib/lines.ts), and on the home screen in [`lib/homeLines.ts`](lib/homeLines.ts). To change his voice, edit `VOICES` in [`lib/chiku.ts`](lib/chiku.ts).
+To change what Chiku says about the topic, edit its file in [`lessons`](lessons). To add a topic, write a file like those, with its English words in [`lessons/english.ts`](lessons/english.ts), which the other languages are translated from. Then list it in [`lessons/index.ts`](lessons/index.ts), where its name becomes its link, and in [`lessons/syllabus.ts`](lessons/syllabus.ts), which holds the topics on the home screen, with their colour and character. The characters are drawn in [`components/Character.tsx`](components/Character.tsx). The homepage is in [`components/story`](components/story). What he says in every lesson is in [`lib/lines.ts`](lib/lines.ts), and on the home screen in [`lib/homeLines.ts`](lib/homeLines.ts). To change his voice, edit `VOICES` in [`lib/chiku.ts`](lib/chiku.ts).
 
 ## What our first new user taught us
 
@@ -241,7 +251,8 @@ They never needed "Pata nahi", so that path still has to be tried by a new user.
 
 - **Never hold a button.** Holding a button through a long explanation is tiring, and easy to let go of by accident.
 - **The mic invites, and never rushes.** It opens when it is your turn, and waits quietly if you are not ready. Before it stops, it warns you for a second, and speaking again cancels that.
-- **He needs you before he asks for anything.** The first thing you do is pull his hair, and the first thing he says is that he doesn't get it. We dropped the questions about class and subject, because every class sees the same three lessons.
+- **He needs you before he asks for anything.** The first thing you do is turn his "?" into a "!", which is the idea of the whole app, and the first thing he says is that he doesn't get it. We dropped the questions about class and subject, because every class sees the same three lessons.
+- **The homepage lets you try it.** Each scene has one short line and at most one thing to do. We assume that a visitor gives it a minute.
 - **One line, one Chiku, one colour.** Every screen before a lesson has one large sentence and one thing to do. A topic's colour goes with it into the lesson, and the notebook stays white, so that it is easy to read.
 - **Only Chiku has white in his eyes.** They follow your finger and read along as you type your name. The topics have plain dark eyes, so he is the one who is alive.
 - **Your name, but not in every line.** He says it when he asks for a topic, at his first "Ohhh!" and when he has understood everything.

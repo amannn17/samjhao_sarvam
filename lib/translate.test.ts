@@ -121,7 +121,7 @@ test("the opening is there in every language, without a wait", () => {
   const lines = [
     ...Object.values(HOME_LINES["en-IN"]).map((l) => l.show),
     ...TOPICS.map((t) => t.ask["en-IN"].show),
-    ...(["pull", "orTap", "yourName", "notNow", "goOn", "listen", "changeName", "changeLanguage", "nextTopic"] as const).map((k) => WORDS["en-IN"][k]),
+    ...(["turn", "orTap", "yourName", "notNow", "goOn", "listen", "changeName", "changeLanguage", "nextTopic"] as const).map((k) => WORDS["en-IN"][k]),
   ];
   for (const id of others) for (const english of lines) assert.equal(lineProblem(SAVED[id][english] ?? "", { text: english }, id), null, `${id}: ${english}`);
 });

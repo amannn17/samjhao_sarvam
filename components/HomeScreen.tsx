@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Character } from "./Character";
 import { Chiku, type Mouth, type Pose } from "./Chiku";
 import { BookLanguage, PhotoButtons, PhotoLink, PhotoPage } from "./PhotoPage";
+import { QuestionMark } from "./QuestionMark";
 import { List, Pencil, Speaker } from "./SideButton";
 import { TalkScreen } from "./TalkScreen";
 import type { PhotoLesson } from "@/app/api/page/route";
@@ -25,7 +26,7 @@ import { wakeMeter } from "@/lib/recorder";
 import { Sound } from "@/lib/sound";
 import { problem } from "@/lib/words";
 
-// His hair wakes him up, then he asks for the first two things he doesn't know yet.
+// Turning his "?" into a "!" wakes him up, then he asks for the first two things he doesn't know yet.
 type Field = "language" | "name";
 type Step = "start" | "wake" | Field | "topic" | "ready" | "photo" | "reading";
 type Phase = "idle" | "speaking" | "thinking";
@@ -38,20 +39,19 @@ const PICKED_MS = 240;
 const SURPRISE_MS = 750; // his hair springs up into a "!"
 const READ_MS = 2200; // for a line that has no voice
 
-const FULL_PULL = 90; // pixels
-const TAP = 8; // less than this is a tap
-
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
+/** "awake" means that they come from the homepage, where they have already turned his "?" into a "!". */
+export function HomeScreen({ written, awake = false }: { written: Record<Written, Screen>; awake?: boolean }) {
   const [profile, setProfile] = useState<Profile>({});
-  const [step, setStep] = useState<Step>("start");
+  const [step, setStep] = useState<Step>(awake ? "wake" : "start");
   const [phase, setPhase] = useState<Phase>("idle");
   const [line, setLine] = useState(""); // what he says now
   const [tip, setTip] = useState(""); // a small line, such as a problem
   const [picked, setPicked] = useState<Language | null>(null); // just tapped, and shown in blue for a moment
   const [topic, setTopic] = useState<Topic | null>(null);
+  const [mark, setMark] = useState(0); // his "?", on its way to a "!"
   const [surprised, setSurprised] = useState(false);
   const [mouth, setMouth] = useState<Mouth>("closed");
   const [talking, setTalking] = useState(false); // the lesson is open
@@ -89,6 +89,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
     setProfile(known.current);
     setLearned(readLearned());
     if (nextStep(known.current) === "topic") showTopics("back");
+    else if (awake) introduce(newTurn());
     delete document.documentElement.dataset.back;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the page opens
   }, []);
@@ -318,10 +319,15 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
     setPhase("idle");
     setLine(now().home.wake);
     prepare("wake");
-    if (nextStep(known.current) === "language") prepare("language");
     await wait(SURPRISE_MS);
     if (signal.aborted) return;
     setSurprised(false);
+    await introduce(signal);
+  }
+
+  /** He says what he needs you for, then asks his first question. */
+  async function introduce(signal: AbortSignal) {
+    if (nextStep(known.current) === "language") prepare("language");
     const spoken = await say({ line: "wake", text: now().home.wake }, signal);
     if (spoken === null) return;
     setPhase("idle");
@@ -477,9 +483,9 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
   const chiku = (
     <div className="stage">
       <div className="body" ref={body}>
-        <Chiku pose={pose} mouth={mouth} />
+        <Chiku pose={pose} mouth={mouth} mark={step === "start" ? mark : 0} />
       </div>
-      {step === "start" && <Tug label={words.pull} onGrab={() => prepare("wake")} onPull={wakeUp} />}
+      {step === "start" && <QuestionMark className="turn" label={words.turn} onGrab={() => prepare("wake")} onTurn={setMark} onDone={wakeUp} />}
     </div>
   );
 
@@ -569,7 +575,7 @@ export function HomeScreen({ written }: { written: Record<Written, Screen> }) {
 
         {opening && (
           <div className="panel">
-            <Headline text={step === "start" ? words.pull : line} latin={isWritten(language)} />
+            <Headline text={step === "start" ? words.turn : line} latin={isWritten(language)} />
             {(step === "start" || tip) && <p>{step === "start" ? words.orTap : tip}</p>}
           </div>
         )}
@@ -639,50 +645,6 @@ function Headline({ text, big = false, latin }: { text: string; big?: boolean; l
     <p className={`headline ${big ? "big" : ""} ${latin ? "" : "tall"}`} style={size} aria-live="polite">
       {text}
     </p>
-  );
-}
-
-/** His hair. Pull it and let go, or tap anywhere on him. */
-function Tug({ label, onGrab, onPull }: { label: string; onGrab: () => void; onPull: () => void }) {
-  const from = useRef<{ x: number; y: number } | null>(null);
-  const pulled = useRef(false); // so that the click after a pull doesn't count again
-  const stage = (e: PointerEvent) => e.currentTarget.parentElement!;
-
-  function move(e: PointerEvent) {
-    if (!from.current) return;
-    const [x, y] = [e.clientX - from.current.x, e.clientY - from.current.y];
-    const far = Math.min(1, Math.hypot(x, y) / FULL_PULL);
-    if (Math.hypot(x, y) > TAP) pulled.current = true;
-    stage(e).style.setProperty("--bend", `${Math.max(-50, Math.min(50, x * 0.45)).toFixed(1)}deg`);
-    stage(e).style.setProperty("--stretch", (y > 0 && y > Math.abs(x) ? 1 - 0.45 * far : 1 + 0.55 * far).toFixed(2));
-  }
-
-  function letGo(e: PointerEvent) {
-    if (!from.current) return;
-    from.current = null;
-    stage(e).classList.remove("pulling");
-    if (pulled.current && e.type === "pointerup") onPull();
-  }
-
-  return (
-    <button
-      type="button"
-      className="tug"
-      aria-label={label}
-      onPointerDown={(e) => {
-        from.current = { x: e.clientX, y: e.clientY };
-        pulled.current = false;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        stage(e).classList.add("pulling");
-        stage(e).style.setProperty("--bend", "0deg");
-        stage(e).style.setProperty("--stretch", "1.08");
-        onGrab();
-      }}
-      onPointerMove={move}
-      onPointerUp={letGo}
-      onPointerCancel={letGo}
-      onClick={() => !pulled.current && onPull()}
-    />
   );
 }
 

@@ -1,14 +1,15 @@
-import { HomeScreen } from "@/components/HomeScreen";
-import { screenIn } from "@/lib/local";
+import { Front } from "@/components/Front";
+import { waterCycle } from "@/lessons/water-cycle";
+import { arrange } from "@/lib/layouts";
 import { KNOWN_ALREADY } from "@/lib/profile";
+import { writtenScreens } from "@/lib/screens";
 
-/** Hinglish and English come with the page. The browser asks for any other language when it is chosen. */
+/** The homepage. The app opens from it, without leaving the page. */
 export default async function Page() {
-  const [hinglish, english] = await Promise.all([screenIn("hi-IN"), screenIn("en-IN")]);
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: KNOWN_ALREADY }} />
-      <HomeScreen written={{ "hi-IN": hinglish, "en-IN": english }} />
+      <Front written={await writtenScreens()} drawing={arrange(waterCycle)} />
     </>
   );
 }

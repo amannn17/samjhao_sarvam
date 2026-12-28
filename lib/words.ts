@@ -4,7 +4,7 @@ import type { Written } from "./languages.ts";
 
 const hinglish = {
   // The home screen
-  pull: "Meri choti kheencho!",
+  turn: "Mere ? ko ! bana do!",
   orTap: "Ya tap karo. Volume badha lo!",
   yourName: "Tumhara naam",
   notNow: "Rehne do",
@@ -70,7 +70,7 @@ const hinglish = {
 export type Words = typeof hinglish;
 
 const english: Words = {
-  pull: "Pull my ponytail!",
+  turn: "Turn my ? into a !",
   orTap: "Or tap it. Turn up the volume!",
   yourName: "Your name",
   notNow: "Not now",
