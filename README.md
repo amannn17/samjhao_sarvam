@@ -52,7 +52,7 @@ The homepage never listens to you and doesn't call Sarvam. Its chat is an exampl
 2. Explain in Hindi, English or a mix. Your words appear in pencil in Chiku's notebook while you speak, with Hindi in its own script, and change to English letters when you finish. The nine other languages keep their own script. The mic stops after 2 seconds of silence, or when you tap it.
 3. Each lesson has 3 to 5 key facts. Chiku ticks every fact you explain, in any order, and gives you a hint for one that is missing.
 4. When a fact becomes clear he goes "Ohhh!", the first time with your name, and **your own words** turn from pencil to blue ink where they stand, with a tick in the margin. If you didn't use the proper term for it, he tells you: "Is extra paise ko interest kehte hain." A highlighter sweeps over the term in the notebook, and it stays there a moment before the page turns.
-5. When you have explained them all, he has understood, and so have you. The last page shows your words and the terms together. If something is still open, he offers to try it again.
+5. When you have explained them all, he has understood, and so have you. The last page shows your words and the terms together. If something is still open, he offers to try it again. He never asks the same question twice in a row, unless an answer was off topic.
 6. Once he understands all of it, he sticks the topic's character on the page. The big button then leads to the next topic, and the finished one has a tick.
 
 An example we wrote, to show the idea:
@@ -140,6 +140,7 @@ Sarvam says Prism is [sure of itself less often in Indian languages](https://doc
 Code in [`lib/marking.ts`](lib/marking.ts) then has the last word:
 
 - **Repeating Chiku's question, or reciting his explanation, does not count.** Picking the right number from his question does: "8 tukde hain, maine 1 khaya. Neeche kya likhun?"
+- **The marking knows what he asked.** With a hint or a question from the lesson, Prism and Sarvam-105B also get our own note of what a right answer says, so a short answer can be matched to its fact. That note never counts as the student's words.
 - **A wrong or half-right answer is a "not yet".** The student gets a hint instead.
 - **If the marking itself fails, no hint is used.** The student can send the same answer again.
 - Language, accent, grammar and missing terms are not part of any mark.
@@ -162,7 +163,7 @@ At [/marking-test](https://samjhao-sarvam.vercel.app/marking-test), a person mar
 - 105B's instructions no longer show "no" as the example answer.
 - What counts now follows the person's marks.
 
-The one miss in round 2 is in bold below: Prism said a firm no at 28%, though 105B said yes. So Prism now only says no alone at 15% or less, not 30%. By these numbers that answer would pass and no other would change, but we have not run a third round.
+The one miss in round 2 is in bold below: Prism said a firm no at 28%, though 105B said yes. So Prism now only says no alone at 15% or less, not 30%. By these numbers that answer would pass and no other would change, but we have not run a third round. On 28 December both also began to get our note on what a right answer says, so these results are from before that.
 
 <details>
 <summary>All 16 answers, with Prism's "yes" and what 105B said</summary>
@@ -257,7 +258,7 @@ They never needed "Pata nahi", so that path still has to be tried by a new user.
 - **Only Chiku has white in his eyes.** They follow your finger and read along as you type your name. The topics have plain dark eyes, so he is the one who is alive.
 - **Your name, but not in every line.** He says it when he asks for a topic, at his first "Ohhh!" and when he has understood everything.
 - **Hands-free, like a real chat.** You tap your way to a topic. From then on you and Chiku take turns, and you can see and hear whose turn it is. When the mic opens there is a soft "ting", the button grows, and blue rings flow out of it, even before you speak. They reach further with your voice. When it is off, the button is smaller and still, with a speaker on it while Chiku talks. We changed this after a first-time user wasn't sure if the mic was on.
-- **One fact, one page.** The notebook starts with only the topic and fills in as you talk, so there is no list of blanks to get through. Small ticks at the top show what he already understands.
+- **One fact, one page.** The notebook starts with only the topic and fills in as you talk, so there is no list of blanks to get through. The question on it is always the one he has just asked aloud. Small ticks at the top show what he already understands.
 - **Your words appear as you speak.** You can see that you are being heard. The API key stays on the server: the sound passes through it on the way to Sarvam.
 - **Little waiting.** Your recording is already sent while you pause, "Ohhh!" comes before his next line is ready, and the help you may need next is voiced while you talk. Add `?time` to the link to see how long each step took.
 - **"Pata nahi" is always there on the student's turn.** Not knowing is a normal place to start, not an error.

@@ -427,7 +427,7 @@ h1 {
 /* The student's words, while they speak and while he thinks */
 .page .pencil {
   font-size: 17px;
-  color: #6f748a;
+  color: #4d5268;
   overflow-wrap: anywhere;
 }
 
@@ -436,7 +436,7 @@ h1 {
   color: transparent;
   background:
     linear-gradient(#1c3fb0 0 0) 0 0 / 100% 100% no-repeat,
-    linear-gradient(#6f748a 0 0);
+    linear-gradient(#4d5268 0 0);
   -webkit-background-clip: text;
   background-clip: text;
   animation: ink 0.7s ease-in-out backwards;

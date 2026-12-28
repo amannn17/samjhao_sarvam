@@ -70,8 +70,8 @@ export const fixedDeposit: Lesson = {
         speak: "मान लो मैंने आज सौ रुपये FD में डाले। अब आगे क्या होगा?",
       },
       easy: {
-        show: "Drawing mein ghadi kyun banayi maine?",
-        speak: "Drawing में घड़ी क्यों बनाई मैंने?",
+        show: "Ghadi dekho. Mere paise bank mein kab tak rahenge?",
+        speak: "घड़ी देखो। मेरे पैसे bank में कब तक रहेंगे?",
       },
       answer: {
         show: "Mere sau rupaye 1 saal bank ke paas rahenge. Phir wapas milenge.",
@@ -110,8 +110,8 @@ export const fixedDeposit: Lesson = {
         speak: "मेरी मम्मी ने FD कराई। Time पूरा होने पर उन्हें क्या मिलेगा, और क्यों?",
       },
       easy: {
-        show: "Laal wala sikka mujhe kaun dega, aur kyun?",
-        speak: "लाल वाला सिक्का मुझे कौन देगा, और क्यों?",
+        show: "Neela sikka toh mera hi hai. Phir laal wala kya hai?",
+        speak: "नीला सिक्का तो मेरा ही है। फिर लाल वाला क्या है?",
       },
       answer: {
         show: "Mummy ko apne paise milenge, aur thode extra bhi. Kyunki bank ne unse apna kaam kiya.",
@@ -150,8 +150,8 @@ export const fixedDeposit: Lesson = {
         speak: "मेरी FD एक साल की है। छह महीने में ही पैसे निकाल लूँ, तो?",
       },
       easy: {
-        show: "Is cross wali line mein kya hua?",
-        speak: "इस cross वाली line में क्या हुआ?",
+        show: "Cross wali line dekho. FD beech mein todi, toh kya nuksaan hua?",
+        speak: "Cross वाली line देखो। FD बीच में तोड़ी, तो क्या नुकसान हुआ?",
       },
       answer: {
         show: "Aksar paise mil jaate hain, par extra kam. Kuch FD mein beech mein nikaal hi nahi sakte.",

@@ -2,6 +2,7 @@
    its bottom edge. "--u" is one unit, and everything else is placed in the same units, with ".at".
    On a laptop the words are on the left, so "--shift" moves the middle of the picture to the right. */
 .story {
+  --font-hand: var(--font-story);
   --u: max(calc(100vw / 1440), calc(100dvh / 900));
   --shift: 0;
   --spread: 0.82; /* how far the topics fly. A phone is narrower than the picture */

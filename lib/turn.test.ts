@@ -8,8 +8,8 @@ import { fixedDepositEnglish } from "../lessons/english.ts";
 import { fractions } from "../lessons/fractions.ts";
 import { waterCycle } from "../lessons/water-cycle.ts";
 import { LINES } from "./lines.ts";
-import { askMarker, markingPrompt, quoteProblem } from "./marking.ts";
-import { helpLeft, newMemory, readMemory, type Memory } from "./memory.ts";
+import { askMarker, markingPrompt, quoteProblem, rightAnswer } from "./marking.ts";
+import { helpLeft, newMemory, questionIn, readMemory, type Memory } from "./memory.ts";
 import { MAX_LEFT_IN_ROW, nextStep, type Reply } from "./rules.ts";
 import type { Ask, Decide } from "./sarvam.ts";
 import { saysDontKnow, takeTurn, upNext } from "./turn.ts";
@@ -226,6 +226,47 @@ test("still wrong after the hint: the whole topic, then every question gets a se
   assert.deepEqual(again.explain?.steps.map((s) => s.part), ["time"]);
 });
 
+test("trying an open idea again: never the same question twice in a row", async () => {
+  let memory = newMemory(lesson);
+  let kind = "";
+  let before = "";
+  for (let i = 0; i < 40; i++) {
+    const turn = await takeTurn(memory, kind === "done" ? { retry: true } : { said: `Galat jawab ${i}` }, lesson, { mark: script(marking({})).ask, write: script().ask });
+    ({ memory, kind } = turn);
+    if (kind === "done") continue;
+    assert.notEqual(memory.question, before);
+    before = memory.question;
+  }
+});
+
+test("the notebook only shows a question that he has just asked aloud", async () => {
+  assert.equal(newMemory(waterCycle).question, "Water cycle kya hota hai?");
+  assert.equal(questionIn(waterCycle.ideas[2].hint.show), waterCycle.ideas[2].hint.show, "two words mean nothing alone");
+  for (const l of [lesson, waterCycle, fractions, fixedDepositEnglish]) {
+    let memory = newMemory(l);
+    assert.ok(l.opening.show.includes(memory.question));
+    for (let i = 0; i < 20; i++) {
+      const turn = await takeTurn(memory, { dontKnow: true }, l, { mark: never, write: never });
+      memory = turn.memory;
+      if (turn.kind === "done") break;
+      assert.ok(memory.question.endsWith("?") && turn.line.show.includes(memory.question), memory.question);
+    }
+  }
+});
+
+test("the marking knows what a right answer to his last question says", async () => {
+  const memory = newMemory(lesson);
+  assert.equal(rightAnswer(memory, lesson), null, "his opening has no single answer");
+  const { memory: hinted } = await stuck(memory);
+  assert.deepEqual(rightAnswer(hinted, lesson), { fact: "time", says: time.tell.show });
+  const { memory: asked } = await stuck(hinted);
+  assert.deepEqual(rightAnswer(asked, lesson), { fact: "time", says: time.answer.show });
+  // It is our note, so its words are never the student's
+  asked.turns.push({ who: "student", text: "Haan" });
+  const fake = marking({ time: time.answer.show });
+  assert.deepEqual((await askMarker(asked, lesson, script(fake, fake).ask)).explained, {});
+});
+
 test("after the explanation, short answers count and reciting does not", async () => {
   let { memory } = await stuck(newMemory(lesson));
   ({ memory } = await stuck(memory));
@@ -234,7 +275,7 @@ test("after the explanation, short answers count and reciting does not", async (
   const other = await answer(memory, "Mujhe zyada paise milenge", script(marking({ extra: "zyada paise milenge" })).ask);
   assert.equal(status(other.memory), "notyet clear notyet");
   assert.equal(other.memory.now, "time");
-  assert.equal(other.line.show, time.check.show);
+  assert.equal(other.line.show, time.easy.show, "not the question he has only just asked");
   assert.deepEqual(other.terms, [], "he has already said the word interest");
 
   const short = await answer(memory, "Jaise 1 saal", script(marking({ time: "1 saal" })).ask);

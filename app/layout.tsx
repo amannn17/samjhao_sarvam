@@ -10,6 +10,7 @@ import {
   Baloo_Tammudu_2,
   Baloo_Thambi_2,
   Kalam,
+  Playpen_Sans_Deva,
 } from "next/font/google";
 import { ChikuPaint } from "@/components/Chiku";
 import "./globals.css";
@@ -19,7 +20,10 @@ const baloo = Baloo_2({
   weight: ["500", "600", "700", "800"],
   variable: "--font-ui",
 });
-const kalam = Kalam({ subsets: ["latin", "devanagari"], weight: "700", variable: "--font-hand" });
+// Chiku's notebook. Upright and well spaced, so that it can be read at a glance
+const playpen = Playpen_Sans_Deva({ subsets: ["latin", "devanagari"], weight: "600", variable: "--font-hand" });
+// The handwriting on the homepage
+const kalam = Kalam({ subsets: ["latin", "devanagari"], weight: "700", variable: "--font-story", preload: false });
 
 // The same family in the other scripts. A phone only downloads the ones that are on its screen.
 const bengali = Baloo_Da_2({ subsets: ["bengali"], weight: ["500", "600", "700"], variable: "--font-bengali", preload: false });
@@ -30,7 +34,7 @@ const telugu = Baloo_Tammudu_2({ subsets: ["telugu"], weight: ["500", "600", "70
 const kannada = Baloo_Tamma_2({ subsets: ["kannada"], weight: ["500", "600", "700"], variable: "--font-kannada", preload: false });
 const malayalam = Baloo_Chettan_2({ subsets: ["malayalam"], weight: ["500", "600", "700"], variable: "--font-malayalam", preload: false });
 const odia = Baloo_Bhaina_2({ subsets: ["oriya"], weight: ["500", "600", "700"], variable: "--font-odia", preload: false });
-const fonts = [baloo, kalam, bengali, gujarati, gurmukhi, tamil, telugu, kannada, malayalam, odia];
+const fonts = [baloo, playpen, kalam, bengali, gujarati, gurmukhi, tamil, telugu, kannada, malayalam, odia];
 
 export const metadata: Metadata = {
   title: "Samjhao: Chiku ko samjhao",

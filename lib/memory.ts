@@ -20,7 +20,7 @@ export type Memory = {
   marks: Mark[]; // one for each key fact, in lesson order
   now: string; // the fact he is on
   explained: boolean; // he has explained the whole topic
-  question: string; // what stands beside the "?" now. Empty: the fact's own label.
+  question: string; // what he has just asked aloud. It stands beside the "?" in his notebook
   page: string[]; // facts in his notebook, in the order they appeared
   offTopic: number; // off-topic answers in a row
   guide?: true; // a problem to solve
@@ -28,6 +28,16 @@ export type Memory = {
 };
 
 const MAX_TURNS = 80;
+
+/** The question in a line, without what comes before or after it. */
+export function questionIn(text: string): string {
+  const parts = text.split(/(?<=[?!.…।])\s+/);
+  const at = parts.findLastIndex((p) => p.endsWith("?"));
+  if (at < 0) return text;
+  // "Baadal mein?" means nothing alone, so then the sentence before it comes along
+  const short = parts[at].split(/\s+/).length < 3;
+  return parts.slice(short ? Math.max(0, at - 1) : at, at + 1).join(" ");
+}
 
 export function newMemory(lesson: Lesson): Memory {
   return {
@@ -43,7 +53,7 @@ export function newMemory(lesson: Lesson): Memory {
     })),
     now: lesson.ideas[0].id,
     explained: false,
-    question: "",
+    question: questionIn(lesson.opening.show),
     page: [lesson.ideas[0].id],
     offTopic: 0,
     leftInRow: 0,
@@ -86,7 +96,7 @@ export function readMemory(value: unknown, lesson: Lesson): Memory {
     }),
     now,
     explained: v.explained === true,
-    question: typeof v.question === "string" ? v.question.slice(0, 300) : "",
+    question: typeof v.question === "string" ? v.question.slice(0, 300) : fresh.question,
     page: page.includes(now) ? page : [...page, now],
     offTopic: count(v.offTopic, 50),
     leftInRow: count(v.leftInRow, 50),

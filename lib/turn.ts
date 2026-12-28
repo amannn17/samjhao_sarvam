@@ -4,7 +4,7 @@ import { brokenRule, ECHO, onlyQuestion, parseReply } from "./checkReply.ts";
 import { REPLY_SCHEMA, SAFETY, steerPrompt, systemPrompt } from "./chiku.ts";
 import { closing, GUIDE, join, linesOf } from "./lines.ts";
 import { markChat, type Markers } from "./marking.ts";
-import { plain, tooLong, type Memory } from "./memory.ts";
+import { plain, questionIn, tooLong, type Memory } from "./memory.ts";
 import { MAX_LEFT_IN_ROW, MAX_OFF_TOPIC, nextFact, nextStep, openFact, type Reply } from "./rules.ts";
 import { isWritten, type Written } from "./languages.ts";
 import { numbersIn } from "./numbers.ts";
@@ -97,7 +97,7 @@ export async function takeTurn(
     const printed = numbersIn(lesson.guide.problem);
     if (numbersIn(said).some((n) => !printed.includes(n)) && !memory.turns.some((t) => t.who === "chiku" && t.text === finalAnswer.show)) {
       memory.offTopic = 0;
-      return { line: finalAnswer, kind: "question", prepared: true, memory: say(memory, finalAnswer) };
+      return { line: finalAnswer, kind: "question", prepared: true, memory: asks(memory, finalAnswer) };
     }
   }
   const { step, id } = nextStep(memory, reply, understood);
@@ -124,7 +124,7 @@ export async function takeTurn(
       case "hint": {
         const line = understood ? join(lines.more, idea.hint) : hintLine(memory, lesson, idea, reply === "stuck");
         mark.hinted = true;
-        return { line, kind: "help", prepared: true, hint: true, memory: say(memory, line) };
+        return { line, kind: "help", prepared: true, hint: true, memory: asks(memory, line) };
       }
       case "explain":
         memory.explained = true;
@@ -163,9 +163,8 @@ function guideOn(memory: Memory, lesson: Lesson, id: string, lead: Line): TurnRe
   if (hint) mark.hinted = true;
   else if (!mark.asked) mark.asked = true;
   else mark.again = true;
-  memory.question = hint ? "" : ask.show;
   const line = join(lead, ask);
-  return { line, kind: hint ? "help" : "question", prepared: true, hint, memory: say(memory, line) };
+  return { line, kind: hint ? "help" : "question", prepared: true, hint, memory: asks(memory, line) };
 }
 
 /** Nothing worked for this step. He doesn't know it either, so it stays open for their teacher. */
@@ -184,10 +183,15 @@ function explain(memory: Memory, what: NonNullable<TurnResult["explain"]>, then:
 }
 
 /** Once the topic is explained, his questions are about that explanation. */
-function askAbout(memory: Memory, idea: Idea, line = idea.check): TurnResult {
+function askAbout(memory: Memory, idea: Idea, wanted = idea.check): TurnResult {
+  const line = another(memory, idea, wanted);
   memory.question = line.show;
   return { line, kind: "question", prepared: true, memory: say(memory, line) };
 }
+
+/** Never the same question twice in a row: if he has just asked this one, he asks the other. */
+const another = (memory: Memory, { check, easy }: Idea, wanted: Line) =>
+  wanted.show !== memory.question ? wanted : wanted === easy ? check : easy;
 
 const wholeTopic = (lesson: Lesson): Step[] => [
   { line: linesOf(lesson).explain, part: null },
@@ -234,7 +238,7 @@ export function upNext(memory: Memory, lesson: Lesson): Line[] {
   }
   const after = memory.marks.find((m) => m.status !== "clear" && !m.left && m !== mark);
   return [
-    ...(mark.again ? [tellAnswer(lesson, idea).line] : [join(lines.again, idea.tell), idea.easy]),
+    ...(mark.again ? [tellAnswer(lesson, idea).line] : [join(lines.again, idea.tell), another(memory, idea, idea.easy)]),
     ...(after ? [ideaOf(lesson, after.id).check] : []),
   ];
 }
@@ -254,7 +258,6 @@ const ideaOf = (lesson: Lesson, id: string) => lesson.ideas.find((i) => i.id ===
 function open(memory: Memory, id: string) {
   if (memory.now === id) return;
   memory.now = id;
-  memory.question = "";
   if (!memory.page.includes(id)) memory.page.push(id);
 }
 
@@ -277,19 +280,18 @@ function tryAgain(memory: Memory, lesson: Lesson): TurnResult {
   const idea = ideaOf(lesson, mark.id);
   if (!memory.explained) {
     const line = join(lines.retry, idea.hint);
-    memory.question = "";
-    return { line, kind: "help", prepared: true, hint: true, memory: say(memory, line) };
+    return { line, kind: "help", prepared: true, hint: true, memory: asks(memory, line) };
   }
   // Everything has been explained, so go back to that part first
   const steps = [{ line: join(lines.retry, idea.tell), part: idea.id }];
-  return explain(memory, { whole: false, steps }, (m) => askAbout(m, idea, idea.easy));
+  return explain(memory, { whole: false, steps }, (m) => askAbout(m, idea));
 }
 
 /** Off topic: a live line, checked before Chiku says it. One second chance, then a prepared one. */
 async function steer(memory: Memory, lesson: Lesson, idea: Idea, ask: Ask, before: Memory): Promise<TurnResult> {
   const mark = markOf(memory, idea.id);
   const start = !memory.explained && !mark.hinted;
-  const done = (line: Line, prepared: boolean): TurnResult => ({ line, kind: "question", prepared, memory: say(memory, line) });
+  const done = (line: Line, prepared: boolean): TurnResult => ({ line, kind: "question", prepared, memory: asks(memory, line) });
   const ready = () => {
     const openers = linesOf(lesson).steer;
     const opener = openers[(memory.offTopic - 1) % openers.length];
@@ -328,6 +330,12 @@ function finish(memory: Memory, lesson: Lesson, tired: boolean, lead?: Line): Tu
   const last = lesson.guide && !openFact(memory) ? guideLines(lesson).allDone : closing(memory, lesson, tired);
   const line = lead ? join(lead, last) : last;
   return { line, kind: "done", prepared: true, memory: say(memory, line) };
+}
+
+/** He asks something, so that is what stands in his notebook too. */
+function asks(memory: Memory, line: Line): Memory {
+  memory.question = questionIn(line.show);
+  return say(memory, line);
 }
 
 function say(memory: Memory, line: Line): Memory {
