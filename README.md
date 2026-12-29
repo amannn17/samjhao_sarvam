@@ -16,8 +16,6 @@ https://github.com/user-attachments/assets/f31de380-84f7-47c1-8280-e32be6b54cbd
 
 *Built from scratch for the Sarvam Year-End Hackathon, December 2026. Track: Learn a New Skill.*
 
-**Jump to:** [What works today](#what-works-today) · [Sarvam products](#sarvam-products) · [Fair marking](#fair-marking) · [Run it yourself](#run-it-yourself) · [How testing shaped it](#how-testing-shaped-samjhao) · [Limits](#limits-and-process)
-
 ## Why
 
 I was observing students take a TAP (The Apprentice Project) assessment that included financial literacy. They had been taught fixed deposits, yet they were totally confused about what one was. What surprised me was that these were engaged students.
@@ -28,7 +26,25 @@ I believe part of the reason is that they never had to explain it in their own w
 
 Samjhao is for students aged about 11 to 17, learning alone on a shared or low-cost phone, who are more comfortable speaking Hindi or Hinglish than writing formal answers. It is an independent project, not a TAP product.
 
-## What works today
+## How it works
+
+1. **Pick a topic.** Fixed deposit, the water cycle or fractions, in Hinglish, English or nine more Indian languages.
+2. **Teach Chiku aloud.** The mic opens on your turn, and your words appear in his notebook as you speak.
+3. **He listens for 3 to 5 key facts.** Each one you explain gets a tick, in any order, even without the school-book word.
+4. **Stuck? Say "Pata nahi".** He gives one hint. If that isn't enough, he draws the whole idea, then asks you about a new situation.
+5. **When he gets it, you've got it.** The last page is the topic in your own words.
+
+| Who | Says |
+|---|---|
+| Student | "FD matlab bank mein paise rakhna, jaise meri mummy rakhti hain." |
+| Chiku | "Hmm, thoda aur! Dost ko kitaab di, mahine baad lautana. Bank ko paise diye, toh wapas kab?" |
+| Student | "Ek saal baad, aur thode zyada paise milte hain." |
+| Chiku | "Ohhh!" *(writes)* "Is tay time ko fixed period kehte hain. Is extra paise ko interest kehte hain." |
+
+*An example we wrote.*
+
+<details>
+<summary><b>The full walkthrough, screen by screen</b></summary>
 
 Three lessons, fixed deposit, the water cycle and fractions, each a full spoken conversation in Hinglish, English or nine more Indian languages.
 
@@ -57,16 +73,10 @@ The homepage never listens to you and doesn't call Sarvam. Its chat is an exampl
 5. When you have explained them all, he has understood, and so have you. The last page shows your words, with the terms that you used highlighted and the others in red. If it is longer than the screen, the paper scrolls, and a small arrow says so. If something is still open, he offers to try it again. He never asks the same question twice in a row, unless an answer was off topic.
 6. Once he understands all of it, he sticks the topic's character on the page. The big button then leads to the next topic, and the finished one has a tick.
 
-An example we wrote, to show the idea:
+</details>
 
-| Who | Says |
-|---|---|
-| Student | "FD matlab bank mein paise rakhna, jaise meri mummy rakhti hain." |
-| Chiku | "Hmm, thoda aur! Dost ko kitaab di, mahine baad lautana. Bank ko paise diye, toh wapas kab?" |
-| Student | "Ek saal baad, aur thode zyada paise milte hain." |
-| Chiku | "Ohhh!" *(writes)* "Is tay time ko fixed period kehte hain. Is extra paise ko interest kehte hain." |
-
-### One set of rules for every lesson
+<details>
+<summary><b>The same rules run every lesson</b></summary>
 
 For each key fact there is only one question: **has the student explained it, yes or no?** What Chiku does next depends only on that, never on the topic. The rules are in [`lib/rules.ts`](lib/rules.ts), and each lesson is one file.
 
@@ -85,7 +95,10 @@ For each key fact there is only one question: **has the student explained it, ye
 
 Reciting his explanation does not earn a tick, but a short answer that shows the idea does, even if it is one word.
 
-### Drawings that arrange themselves
+</details>
+
+<details>
+<summary><b>Drawings that arrange themselves</b></summary>
 
 A lesson never places its drawing by hand. It picks a layout and says which icons and words belong to each step, and [`lib/layouts.ts`](lib/layouts.ts) finds a place for everything. All lessons share the 26 icons in [`lib/icons.ts`](lib/icons.ts), so every drawing looks like Chiku's.
 
@@ -95,7 +108,10 @@ A lesson never places its drawing by hand. It picks a layout and says which icon
 | `cycle` | Three or four steps that go round, back to the first | Water cycle |
 | `parts` | One big thing cut into equal parts, with its fraction beside it and smaller ones to compare | Fractions |
 
-### Eleven languages, from one lesson file
+</details>
+
+<details>
+<summary><b>Eleven languages, from one lesson file</b></summary>
 
 Hinglish and English are written by us. Marathi, Bengali, Gujarati, Punjabi, Tamil, Telugu, Kannada, Malayalam and Odia are translated by Sarvam's Mayura, so every lesson opens in all of them without anyone writing it again.
 
@@ -113,7 +129,22 @@ When a student goes off topic in a translated language, Chiku uses a prepared li
 
 **No fluent speaker has checked these nine languages yet.** A line may sound stiff, and a translated hint could say more than it should. The fairness test below was done in Hinglish only. To hide a language, take its line out of [`lib/languages.ts`](lib/languages.ts).
 
+</details>
+
 ## Sarvam products
+
+| Product | Its job |
+|---|---|
+| Saaras | Hears the student: live words while they speak, then the finished text |
+| Prism | Says yes or no for each key fact, and how sure it is |
+| Sarvam-105B | Decides when Prism is unsure, finds the student's own words, and answers off-topic jokes |
+| Bulbul | Chiku's voice |
+| Mayura | Translates Chiku and the lessons into nine languages |
+| Document AI | Reads a photo of a book page (experiment) |
+| Token Factory (Gemma 4) | Checks the lesson made from that page (experiment) |
+
+<details>
+<summary><b>Exact models, and where each one is in the code</b></summary>
 
 | Product | What it does here | Where |
 |---|---|---|
@@ -127,7 +158,64 @@ When a student goes off topic in a translated language, Chiku uses a prepared li
 | Document AI | Reads a photo of the student's own book page. Experiment | `sendPage` in [`lib/sarvam.ts`](lib/sarvam.ts) |
 | Token Factory (`gemma4`) | Checks each lesson made from a photo before the student sees it. Experiment | [`lib/pageChecker.ts`](lib/pageChecker.ts) |
 
+</details>
+
+## How testing shaped Samjhao
+
+I tested on my own phone after most builds, and with my sister, who is a student, and my parents. I watched where they got stuck, then changed it.
+
+### Round 1: my sister, 26 December
+
+- **Chiku was slow to get to the point.** Now: a shorter wait, and one direct hint.
+- **The answer was tiring to read.** Now he draws it.
+
+<img src="docs/testing/hints.png" alt="Before: a second hint, marked 2 of 2. After: one direct hint" width="400"> <img src="docs/testing/drawing.png" alt="Before: the answer as text on a yellow note. After: Chiku draws you, the bank and the money going both ways" width="400">
+
+### Round 2: my sister again, 27 December
+
+- **She wasn't sure if the mic was on.** Now: a soft "ting", and rings around a bigger button.
+- **Key terms were gone too quickly.** Now they are highlighted, and stay longer.
+- **"Why am I the one teaching?"** Now Chiku opens by asking for help.
+
+<img src="docs/testing/mic.png" alt="Before: a plain mic button. After: a bigger button with rings around it" width="400"> <img src="docs/testing/key-terms.png" alt="Before: key terms in red. After: the same terms with a yellow highlight" width="400">
+
+<img src="docs/testing/opening.png" alt="Before: Chiku says hello above a form for language, class and subject. After: he fills the screen and asks you to explain" width="400">
+
+### Round 3: my parents, 28 December
+
+- **They were still reading when Chiku was waiting for an answer.** Now the notebook holds only the student's words.
+- **The handwriting was hard to read.** Now the letters are upright and darker.
+
+<img src="docs/testing/notebook.png" alt="Before: a question and the student's words in the notebook. After: only the student's words" width="400"> <img src="docs/testing/font.png" alt="Before: slanted handwriting. After: upright, clearer letters" width="400">
+
+*Real old and new versions of the app, run again with sample answers.* My family hasn't tried the round 3 changes yet, and three people can show me what to fix, not whether Samjhao improves learning.
+
+<details>
+<summary><b>More on each round, and what I found myself</b></summary>
+
+- **Round 1:** the mic now waits 2 seconds, not 3, and Chiku's lines are shorter.
+- **Round 2:** she allowed the mic, taught Chiku and reached the last page without help. His voice made her laugh. The rings flow even in silence, a highlighter sweeps over each key term, and Chiku's first line says that he doesn't get it and needs you.
+- **Round 3:** they tried the redesigned version. There was too much on the page. The question is now in Chiku's speech bubble, and he says it aloud. The pencil is darker too.
+- **What I found myself:** Chiku repeated my words back to me, unexpected answers threw him off, and room noise confused the mic. I fixed each one, then tried again.
+
+</details>
+
 ## Fair marking
+
+A tick needs the idea, not the right word, language or accent. To test this, I marked 16 [made-up answers](lessons/samples.ts) myself, before seeing what Chiku said. Then I compared.
+
+| | Answers | Chiku agreed with me |
+|---|---|---|
+| Round 1 | 8 | 3 of 8 |
+| Round 2, the same answers | 8 | 7 of 8 |
+| Round 2, new answers | 8 | 6 of 8 as first marked, 8 of 8 after two marks were corrected ² |
+
+² I had marked two wrong answers as right. I corrected them after seeing the results.
+
+**No wrong answer got a tick.** In round 1 he was too strict with good answers, so we fixed that. This is a small test, with only my marks and no real students.
+
+<details>
+<summary><b>How marking works</b></summary>
 
 In Hinglish and English, for each missing fact we ask Prism one yes or no question, and it says how likely "yes" is. Sarvam-105B reads the same chat at the same moment.
 
@@ -149,28 +237,25 @@ Code in [`lib/marking.ts`](lib/marking.ts) then has the last word:
 
 The key facts and what counts for each are in the lesson's file. [`lessons/fixed-deposit.ts`](lessons/fixed-deposit.ts) was checked against [RBI](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12825) and [NCFE](https://ncfe.org.in/faqs/banking/). [`lessons/water-cycle.ts`](lessons/water-cycle.ts) was checked against [NCERT's Class 6 Science book, chapter 8](https://ncert.nic.in/textbook/pdf/fecu108.pdf). [`lessons/fractions.ts`](lessons/fractions.ts) was checked against [NCERT's Class 6 Maths book, chapter 7](https://ncert.nic.in/textbook/pdf/fegp107.pdf). The key terms are the ones in NCERT books, except "penalty", which comes from the [Class 7 Financial Education Workbook](https://ncfe.org.in/wp-content/uploads/2023/12/Class_7th.pdf).
 
-### Is it fair? We tested it
+</details>
 
-At [/marking-test](https://samjhao-sarvam.vercel.app/marking-test), a person marks [answers that we made up](lessons/samples.ts), and only then sees what Prism and Sarvam-105B say. We ran it twice on 26 December.
+<details>
+<summary><b>The full test, with all 16 answers</b></summary>
 
-| | Answers | Chiku agreed with the person |
-|---|---|---|
-| Round 1 | 8 | 3 of 8 |
-| Round 2, the same answers | 8 | 7 of 8 |
-| Round 2, new answers | 8 | 6 of 8 as first marked, 8 of 8 after two marks were corrected ² |
+At [/marking-test](https://samjhao-sarvam.vercel.app/marking-test), you mark [answers that we made up](lessons/samples.ts), and only then see what Prism and Sarvam-105B say. I did it twice on 26 December.
 
 **In both rounds, no wrong answer got a tick.** In round 1 he was too strict with good answers, so we changed three things:
 
 - Each key fact became one plain sentence. Before, some held two or three claims, so a simple right answer looked incomplete.
 - 105B's instructions no longer show "no" as the example answer.
-- What counts now follows the person's marks.
+- What counts now follows my marks.
 
 The one miss in round 2 is in bold below: Prism said a firm no at 28%, though 105B said yes. So Prism now only says no alone at 15% or less, not 30%. By these numbers that answer would pass and no other would change, but we have not run a third round. On 28 December both also began to get our note on what a right answer says, so these results are from before that.
 
 <details>
 <summary>All 16 answers, with Prism's "yes" and what 105B said</summary>
 
-| Answer | Person | Round 1 | Round 2 |
+| Answer | Me | Round 1 | Round 2 |
 |---|---|---|---|
 | "Paise bank ko de do, ek saal tak chhoona nahi hai." | yes | 86%, no | 94%, yes |
 | "FD matlab bank mein paise safe rehte hain." | no ¹ | 27%, no | 32%, no |
@@ -189,20 +274,55 @@ The one miss in round 2 is in bold below: Prism said a firm no at 28%, though 10
 | "Kapde sookhte hain toh unka paani hawa mein chala jaata hai." | yes |  | 69%, yes |
 | "Baadal dhuen se bante hain." | no ² |  | 6%, no |
 
-¹ Marked yes in round 1. We then agreed that it needs something about time.
-² First marked yes. Both answers are wrong, and the person corrected the marks after seeing the results.
+¹ Marked yes in round 1. I then decided that it needs something about time.
+² First marked yes. Both answers are wrong, and I corrected my marks after seeing the results.
 
 </details>
 
-This is a small test: 16 made-up answers and one person's marks. None of them is about fractions, the newest lesson. It says nothing yet about real students or noisy recordings.
+This is a small test: 16 made-up answers and only my marks. None of them is about fractions, the newest lesson. It says nothing yet about real students or noisy recordings.
 
-## Chiku's rules are checked, not only requested
+</details>
+
+<details>
+<summary><b>How Chiku's own lines are checked</b></summary>
 
 Hints, explanations and questions are written by us, in each lesson's file. When the student goes off topic in Hinglish or English, a model writes the line, and the server checks it in [`lib/checkReply.ts`](lib/checkReply.ts) before Chiku says it. It must be one question of 14 words or fewer. It must not just say the student's own words back to them. It must not call the student wrong, or use an answer word such as "interest" before the student has. If a line fails, the model gets one more try. After that, Chiku uses a prepared line.
 
 These are simple word checks, so they catch the common slips and not every possible one.
 
-## Real-life cases handled
+</details>
+
+## Design decisions
+
+- **Never hold a button.** Holding a button through a long explanation is tiring, and easy to let go of by accident.
+- **"Pata nahi" is always there on the student's turn.** Not knowing is a normal place to start, not an error.
+- **No scores and no comments on accent.**
+
+<details>
+<summary><b>More design decisions</b></summary>
+
+- **The mic invites, and never rushes.** It opens when it is your turn, and waits quietly if you are not ready. Before it stops, it warns you for a second, and speaking again cancels that.
+- **He needs you before he asks for anything.** The first thing you do is turn his "?" into a "!", which is the idea of the whole app, and the first thing he says is that he doesn't get it. We dropped the questions about class and subject, because every class sees the same three lessons.
+- **The homepage lets you try it.** Each scene has one short line and at most one thing to do. We assume that a visitor gives it a minute.
+- **One line, one Chiku, one colour.** Every screen before a lesson has one large sentence and one thing to do. A topic's colour goes with it into the lesson, and the notebook stays white, so that it is easy to read.
+- **Only Chiku has white in his eyes.** They follow your finger and read along as you type your name. The topics have plain dark eyes, so he is the one who is alive.
+- **Your name, but not in every line.** He says it when he asks for a topic, at his first "Ohhh!" and when he has understood everything.
+- **Hands-free, like a real chat.** You tap your way to a topic. From then on you and Chiku take turns, and you can see and hear whose turn it is. When the mic opens there is a soft "ting", the button grows, and blue rings flow out of it, even before you speak. They reach further with your voice. When it is off, the button is smaller and still, with a speaker on it while Chiku talks. We changed this after my sister wasn't sure if the mic was on.
+- **One fact, one page.** The notebook starts with only the topic and fills in as you talk, so there is no list of blanks to get through. It holds only the student's words. Chiku's questions are in his speech bubble, so nothing has to be read twice, and a hint there leaves out the small talk that he says aloud. Small ticks at the top show what he already understands.
+- **Your words appear as you speak.** You can see that you are being heard. The API key stays on the server: the sound passes through it on the way to Sarvam.
+- **Little waiting.** Your recording is already sent while you pause, "Ohhh!" comes before his next line is ready, and the help you may need next is voiced while you talk. Add `?time` to the link to see how long each step took.
+- **Chiku's hair shows his mood.** It curls into a "?" when he is curious and winds into a coil when he thinks. It shoots up into a "!" when he gets it.
+- **Small sounds and surprises, no pressure.** The pencil scratches, each tick pops and pages rustle, and a soft "ting" says that the mic has opened. None of them plays while it records. If you are quiet for 6 seconds, Chiku plays with his hair or drops his pencil, and the first sound you make brings him back.
+- **A tick is only ever earned.** A topic without one shows nothing, not an empty space.
+
+</details>
+
+## When things go wrong
+
+A noisy room, a blocked mic or lost internet each gets its own simple fix, and the student never has to repeat an answer after a lost connection.
+
+<details>
+<summary><b>All the real-life cases handled</b></summary>
 
 | What happens | What the student gets |
 |---|---|
@@ -220,90 +340,14 @@ These are simple word checks, so they catch the common slips and not every possi
 | A long answer | Recording stops at 25 seconds, with a warning 5 seconds before |
 | A mention of danger or serious distress | The model is asked to flag it. The game then stops and points them to a trusted adult |
 
-## Run it yourself
-
-You need Node 22.18 or newer and a [Sarvam API key](https://dashboard.sarvam.ai).
-
-```bash
-npm install
-cp .env.example .env.local   # then add your key to .env.local
-npm run dev
-```
-
-Open http://localhost:3000 for the homepage, or `/start` for the app. Each lesson also has its own link, such as `/water-cycle` or `/fractions`. The live words need Vercel's connection: use `npx vercel dev` to see them on your computer. With `npm run dev`, everything else works and your words appear after you finish.
-
-Checks: `npm test`, `npm run typecheck` and `npm run build`.
-
-To change what Chiku says about the topic, edit its file in [`lessons`](lessons). To add a topic, write a file like those, with its English words in [`lessons/english.ts`](lessons/english.ts), which the other languages are translated from. Then list it in [`lessons/index.ts`](lessons/index.ts), where its name becomes its link, and in [`lessons/syllabus.ts`](lessons/syllabus.ts), which holds the topics on the home screen, with their colour and character. The characters are drawn in [`components/Character.tsx`](components/Character.tsx). The homepage is in [`components/story`](components/story). What he says in every lesson is in [`lib/lines.ts`](lib/lines.ts), and on the home screen in [`lib/homeLines.ts`](lib/homeLines.ts). To change his voice, edit `VOICES` in [`lib/chiku.ts`](lib/chiku.ts).
-
-## How testing shaped Samjhao
-
-I tested on my own phone after most builds, and with my sister, who is a student, and my parents. I watched where they paused or got stuck, and each round led to the next changes.
-
-*These are the real old and new versions of the app, run again with sample answers. Nothing in them is what my family said. Tap a picture to enlarge it.*
-
-### Round 1: my sister, 26 December
-
-- **Replies were slow, and Chiku took too long to get to the point.** The mic now waits 2 seconds, not 3. He gives one direct hint, not two, in shorter lines.
-- **The answer was text to read, which was tiring and not much fun.** Now Chiku draws the idea in his notebook while he explains it.
-
-<img src="docs/testing/hints.png" alt="Before: a second hint, marked 2 of 2. After: one direct hint" width="400"> <img src="docs/testing/drawing.png" alt="Before: the answer as text on a yellow note. After: Chiku draws you, the bank and the money going both ways" width="400">
-
-### Round 2: my sister again, 27 December
-
-She allowed the mic, taught Chiku and reached the last page without help. His voice made her laugh.
-
-- **She wasn't sure if the mic was on.** It now opens with a soft "ting", and rings flow out of a bigger button, even in silence.
-- **The key terms were gone too quickly.** A highlighter now sweeps over each term, and it stays on the page longer.
-- **She asked, "Why am I the one teaching?"** Chiku now says why in his first line: he doesn't get it, and needs you.
-
-<img src="docs/testing/mic.png" alt="Before: a plain mic button. After: a bigger button with rings around it" width="400"> <img src="docs/testing/key-terms.png" alt="Before: key terms in red. After: the same terms with a yellow highlight" width="400">
-
-<img src="docs/testing/opening.png" alt="Before: Chiku says hello above a form for language, class and subject. After: he fills the screen and asks you to explain" width="400">
-
-### Round 3: my parents, 28 December
-
-They tried the redesigned version.
-
-- **They were still reading when the mic was on and Chiku was waiting for an answer.** There was too much on the page. Now the notebook holds only the student's words. The question is in Chiku's speech bubble, and he says it aloud.
-- **The handwriting was hard to read.** The letters are now upright and clearer, and the pencil is darker.
-
-<img src="docs/testing/notebook.png" alt="Before: a question and the student's words in the notebook. After: only the student's words" width="400"> <img src="docs/testing/font.png" alt="Before: slanted handwriting. After: upright, clearer letters" width="400">
-
-### What I found myself
-
-Chiku repeated my words back to me, unexpected answers threw him off, and room noise confused the mic. I fixed each one, then tried again.
-
-### What this doesn't show
-
-My family hasn't tried the changes from round 3 yet. Three family members can show me what to fix, not whether Samjhao improves learning.
-
-## Design decisions
-
-- **Never hold a button.** Holding a button through a long explanation is tiring, and easy to let go of by accident.
-- **The mic invites, and never rushes.** It opens when it is your turn, and waits quietly if you are not ready. Before it stops, it warns you for a second, and speaking again cancels that.
-- **He needs you before he asks for anything.** The first thing you do is turn his "?" into a "!", which is the idea of the whole app, and the first thing he says is that he doesn't get it. We dropped the questions about class and subject, because every class sees the same three lessons.
-- **The homepage lets you try it.** Each scene has one short line and at most one thing to do. We assume that a visitor gives it a minute.
-- **One line, one Chiku, one colour.** Every screen before a lesson has one large sentence and one thing to do. A topic's colour goes with it into the lesson, and the notebook stays white, so that it is easy to read.
-- **Only Chiku has white in his eyes.** They follow your finger and read along as you type your name. The topics have plain dark eyes, so he is the one who is alive.
-- **Your name, but not in every line.** He says it when he asks for a topic, at his first "Ohhh!" and when he has understood everything.
-- **Hands-free, like a real chat.** You tap your way to a topic. From then on you and Chiku take turns, and you can see and hear whose turn it is. When the mic opens there is a soft "ting", the button grows, and blue rings flow out of it, even before you speak. They reach further with your voice. When it is off, the button is smaller and still, with a speaker on it while Chiku talks. We changed this after my sister wasn't sure if the mic was on.
-- **One fact, one page.** The notebook starts with only the topic and fills in as you talk, so there is no list of blanks to get through. It holds only the student's words. Chiku's questions are in his speech bubble, so nothing has to be read twice, and a hint there leaves out the small talk that he says aloud. Small ticks at the top show what he already understands.
-- **Your words appear as you speak.** You can see that you are being heard. The API key stays on the server: the sound passes through it on the way to Sarvam.
-- **Little waiting.** Your recording is already sent while you pause, "Ohhh!" comes before his next line is ready, and the help you may need next is voiced while you talk. Add `?time` to the link to see how long each step took.
-- **"Pata nahi" is always there on the student's turn.** Not knowing is a normal place to start, not an error.
-- **Chiku's hair shows his mood.** It curls into a "?" when he is curious and winds into a coil when he thinks. It shoots up into a "!" when he gets it.
-- **Small sounds and surprises, no pressure.** The pencil scratches, each tick pops and pages rustle, and a soft "ting" says that the mic has opened. None of them plays while it records. If you are quiet for 6 seconds, Chiku plays with his hair or drops his pencil, and the first sound you make brings him back.
-- **A tick is only ever earned.** A topic without one shows nothing, not an empty space.
-- **No scores and no comments on accent.**
-
-## Limits and process
-
-- We have not measured whether this improves learning.
-- This app does not save audio or conversations. Your language, your name if you gave one, and which topics have a tick are kept on your own phone, with the app's text in your language. The name is sent to Sarvam when Chiku says it aloud, so a nickname is fine. Our server doesn't keep it. The chat stays in the browser until it is closed. Speech and text are sent to Sarvam to be processed.
-- Designed by a product designer and built with Claude during the hackathon.
+</details>
 
 ## Teach from your own book
+
+An experiment: photograph a page, and Chiku asks to be taught it. No person has checked these lessons, and the app says so.
+
+<details>
+<summary><b>How it works, and what the first pages taught us</b></summary>
 
 An experiment, in Hinglish and English. The student photographs one page, and Chiku asks to be taught it. No person has checked these lessons, and the app says so.
 
@@ -316,6 +360,56 @@ An experiment, in Hinglish and English. The student photographs one page, and Ch
 **What the first pages taught us.** Real textbook pages failed at first, for small reasons: a short page had only two ideas when we asked for three, or one badly written line cost the whole lesson. Now two ideas are enough, good lines are kept from every try, and simple lines replace bad ones. We then tried six pages of our own on the live app. Three became lessons, one didn't, and two stopped because we had sent too many requests at once. Several hints didn't fit their idea. So Chiku's lines for a lesson are now written together, in one request. We have not yet tried that version with real pages, which is why this is a quiet button below our own lessons.
 
 The lesson lasts for one chat. The browser keeps it locked, and our server stores nothing ([`lib/pass.ts`](lib/pass.ts)). Sarvam keeps the photo for [45 days by default](https://docs.sarvam.ai/doc-ai/resources/data-retention), so Chiku asks for a photo with no people in it.
+
+</details>
+
+## Run it yourself
+
+You need [Node](https://nodejs.org) 22.18 or newer and a [Sarvam API key](https://dashboard.sarvam.ai).
+
+1. Get the code and install it:
+
+   ```bash
+   git clone https://github.com/amannn17/samjhao_sarvam.git
+   cd samjhao_sarvam
+   npm install
+   cp .env.example .env.local
+   ```
+
+2. Open `.env.local` and paste your key after `SARVAM_API_KEY=`.
+3. Start it:
+
+   ```bash
+   npm run dev
+   ```
+
+4. Open [localhost:3000/start](http://localhost:3000/start), allow the mic and teach Chiku.
+
+On your computer, your words appear after you finish speaking. To see them live, use `npx vercel dev` instead of `npm run dev`.
+
+<details>
+<summary><b>Other links, checks and how to add a topic</b></summary>
+
+Open http://localhost:3000 for the homepage, or `/start` for the app. Each lesson also has its own link, such as `/water-cycle` or `/fractions`. The live words need Vercel's connection: use `npx vercel dev` to see them on your computer. With `npm run dev`, everything else works and your words appear after you finish.
+
+Checks: `npm test`, `npm run typecheck` and `npm run build`.
+
+To change what Chiku says about the topic, edit its file in [`lessons`](lessons). To add a topic, write a file like those, with its English words in [`lessons/english.ts`](lessons/english.ts), which the other languages are translated from. Then list it in [`lessons/index.ts`](lessons/index.ts), where its name becomes its link, and in [`lessons/syllabus.ts`](lessons/syllabus.ts), which holds the topics on the home screen, with their colour and character. The characters are drawn in [`components/Character.tsx`](components/Character.tsx). The homepage is in [`components/story`](components/story). What he says in every lesson is in [`lib/lines.ts`](lib/lines.ts), and on the home screen in [`lib/homeLines.ts`](lib/homeLines.ts). To change his voice, edit `VOICES` in [`lib/chiku.ts`](lib/chiku.ts).
+
+</details>
+
+## Limits and process
+
+- We have not measured whether this improves learning.
+- This app doesn't save audio or conversations. Speech and text go to Sarvam to be processed.
+- Designed by a product designer and built with Claude during the hackathon.
+
+<details>
+<summary><b>What is kept, and where</b></summary>
+
+This app does not save audio or conversations. Your language, your name if you gave one, and which topics have a tick are kept on your own phone, with the app's text in your language. The name is sent to Sarvam when Chiku says it aloud, so a nickname is fine. Our server doesn't keep it. The chat stays in the browser until it is closed. Speech and text are sent to Sarvam to be processed.
+
+</details>
 
 ## Next
 
