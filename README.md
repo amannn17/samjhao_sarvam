@@ -6,7 +6,7 @@
 
 **Go straight to Chiku: [samjhao-sarvam.vercel.app/start](https://samjhao-sarvam.vercel.app/start)**
 
-**Watch the 43-second demo.** It was recorded before the homepage, the new opening and the new colours. Waits are trimmed, and captions replace most of the sound.
+**Watch a quick demo.**
 
 
 https://github.com/user-attachments/assets/a0f0c4a8-39c7-406f-877c-ea24e3fb4dd8
