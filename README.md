@@ -8,7 +8,9 @@
 
 **Watch the 43-second demo.** It was recorded before the homepage, the new opening and the new colours. Waits are trimmed, and captions replace most of the sound.
 
-https://github.com/user-attachments/assets/f31de380-84f7-47c1-8280-e32be6b54cbd
+
+https://github.com/user-attachments/assets/a0f0c4a8-39c7-406f-877c-ea24e3fb4dd8
+
 
 <img src="docs/homepage.png" alt="The homepage: Chiku leans on a wall at sunrise, under the words: You learn it when you teach it" width="240"> <img src="docs/home-screen.png" alt="The three topics are characters: a coin, a raindrop and a roti" width="240"> <img src="docs/talk-screen.png" alt="Chiku draws the whole topic in his notebook while he explains it" width="240">
 
