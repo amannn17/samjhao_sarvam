@@ -16,6 +16,8 @@ https://github.com/user-attachments/assets/f31de380-84f7-47c1-8280-e32be6b54cbd
 
 *Built from scratch for the Sarvam Year-End Hackathon, December 2026. Track: Learn a New Skill.*
 
+**Jump to:** [What works today](#what-works-today) · [Sarvam products](#sarvam-products) · [Fair marking](#fair-marking) · [Run it yourself](#run-it-yourself) · [How testing shaped it](#how-testing-shaped-samjhao) · [Limits](#limits-and-process)
+
 ## Why
 
 I was observing students take a TAP (The Apprentice Project) assessment that included financial literacy. They had been taught fixed deposits, yet they were totally confused about what one was. What surprised me was that these were engaged students.
@@ -234,19 +236,47 @@ Checks: `npm test`, `npm run typecheck` and `npm run build`.
 
 To change what Chiku says about the topic, edit its file in [`lessons`](lessons). To add a topic, write a file like those, with its English words in [`lessons/english.ts`](lessons/english.ts), which the other languages are translated from. Then list it in [`lessons/index.ts`](lessons/index.ts), where its name becomes its link, and in [`lessons/syllabus.ts`](lessons/syllabus.ts), which holds the topics on the home screen, with their colour and character. The characters are drawn in [`components/Character.tsx`](components/Character.tsx). The homepage is in [`components/story`](components/story). What he says in every lesson is in [`lib/lines.ts`](lib/lines.ts), and on the home screen in [`lib/homeLines.ts`](lib/homeLines.ts). To change his voice, edit `VOICES` in [`lib/chiku.ts`](lib/chiku.ts).
 
-## What our first new user taught us
+## How testing shaped Samjhao
 
-On 27 December, a student who had never seen Samjhao tried one lesson, with no help from us. That is one person, so it shows us what to fix, not that the app works for everyone.
+I tested on my own phone after most builds, and with my sister, who is a student, and my parents. I watched where they paused or got stuck, and each round led to the next changes.
 
-They allowed the mic, taught Chiku and reached the last page alone. The mic never cut them off, and Chiku's voice made them laugh.
+*These are the real old and new versions of the app, run again with sample answers. Nothing in them is what my family said. Tap a picture to enlarge it.*
 
-| What we saw | What we did |
-|---|---|
-| At one point they weren't sure if the mic was on | A soft "ting" when it opens, a bigger button and rings that flow even in silence. While Chiku talks, the button is small and shows a speaker |
-| The key terms were gone too quickly | A highlighter sweeps over each term with a small sound, and it stays on the page longer |
-| At the end they asked, "Why am I the one teaching?" | Chiku now says why in his first line, before he asks for anything: he doesn't get it, and needs you. No new user has tried this yet |
+### Round 1: my sister, 26 December
 
-They never needed "Pata nahi", so that path still has to be tried by a new user. So do the changes above.
+- **Replies were slow, and Chiku took too long to get to the point.** The mic now waits 2 seconds, not 3. He gives one direct hint, not two, in shorter lines.
+- **The answer was text to read, which was tiring and not much fun.** Now Chiku draws the idea in his notebook while he explains it.
+
+<img src="docs/testing/hints.png" alt="Before: a second hint, marked 2 of 2. After: one direct hint" width="400"> <img src="docs/testing/drawing.png" alt="Before: the answer as text on a yellow note. After: Chiku draws you, the bank and the money going both ways" width="400">
+
+### Round 2: my sister again, 27 December
+
+She allowed the mic, taught Chiku and reached the last page without help. His voice made her laugh.
+
+- **She wasn't sure if the mic was on.** It now opens with a soft "ting", and rings flow out of a bigger button, even in silence.
+- **The key terms were gone too quickly.** A highlighter now sweeps over each term, and it stays on the page longer.
+- **She asked, "Why am I the one teaching?"** Chiku now says why in his first line: he doesn't get it, and needs you.
+
+<img src="docs/testing/mic.png" alt="Before: a plain mic button. After: a bigger button with rings around it" width="400"> <img src="docs/testing/key-terms.png" alt="Before: key terms in red. After: the same terms with a yellow highlight" width="400">
+
+<img src="docs/testing/opening.png" alt="Before: Chiku says hello above a form for language, class and subject. After: he fills the screen and asks you to explain" width="400">
+
+### Round 3: my parents, 28 December
+
+They tried the redesigned version.
+
+- **They were still reading when the mic was on and Chiku was waiting for an answer.** There was too much on the page. Now the notebook holds only the student's words. The question is in Chiku's speech bubble, and he says it aloud.
+- **The handwriting was hard to read.** The letters are now upright and clearer, and the pencil is darker.
+
+<img src="docs/testing/notebook.png" alt="Before: a question and the student's words in the notebook. After: only the student's words" width="400"> <img src="docs/testing/font.png" alt="Before: slanted handwriting. After: upright, clearer letters" width="400">
+
+### What I found myself
+
+Chiku repeated my words back to me, unexpected answers threw him off, and room noise confused the mic. I fixed each one, then tried again.
+
+### What this doesn't show
+
+My family hasn't tried the changes from round 3 yet. Three family members can show me what to fix, not whether Samjhao improves learning.
 
 ## Design decisions
 
@@ -257,7 +287,7 @@ They never needed "Pata nahi", so that path still has to be tried by a new user.
 - **One line, one Chiku, one colour.** Every screen before a lesson has one large sentence and one thing to do. A topic's colour goes with it into the lesson, and the notebook stays white, so that it is easy to read.
 - **Only Chiku has white in his eyes.** They follow your finger and read along as you type your name. The topics have plain dark eyes, so he is the one who is alive.
 - **Your name, but not in every line.** He says it when he asks for a topic, at his first "Ohhh!" and when he has understood everything.
-- **Hands-free, like a real chat.** You tap your way to a topic. From then on you and Chiku take turns, and you can see and hear whose turn it is. When the mic opens there is a soft "ting", the button grows, and blue rings flow out of it, even before you speak. They reach further with your voice. When it is off, the button is smaller and still, with a speaker on it while Chiku talks. We changed this after a first-time user wasn't sure if the mic was on.
+- **Hands-free, like a real chat.** You tap your way to a topic. From then on you and Chiku take turns, and you can see and hear whose turn it is. When the mic opens there is a soft "ting", the button grows, and blue rings flow out of it, even before you speak. They reach further with your voice. When it is off, the button is smaller and still, with a speaker on it while Chiku talks. We changed this after my sister wasn't sure if the mic was on.
 - **One fact, one page.** The notebook starts with only the topic and fills in as you talk, so there is no list of blanks to get through. It holds only the student's words. Chiku's questions are in his speech bubble, so nothing has to be read twice, and a hint there leaves out the small talk that he says aloud. Small ticks at the top show what he already understands.
 - **Your words appear as you speak.** You can see that you are being heard. The API key stays on the server: the sound passes through it on the way to Sarvam.
 - **Little waiting.** Your recording is already sent while you pause, "Ohhh!" comes before his next line is ready, and the help you may need next is voiced while you talk. Add `?time` to the link to see how long each step took.
